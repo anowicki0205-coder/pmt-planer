@@ -2568,7 +2568,7 @@ async function start() {
   kurtyna = startKurtyna();
   szkla.forEach(el => { ro && ro.observe(el); });
   mierz(); ustawSwiatlo(); poMotywieUI();
-  dzwiek.init(doc, { naStartDomyslny: () => pokazToast('Gra podkład muzyczny — wyłączysz go nutką u góry') }); zdarzenia();
+  dzwiek.init(doc); zdarzenia();
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { /* bez trwałego magazynu też działa */ }      // prosi przeglądarkę, by nie czyściła danych użytkownika (Safari/iOS i Chrome zwykle zgadzają się dla zainstalowanej aplikacji)
   const pomoc = zainstalujPomoc({ $, doc, otworzArkusz, naglowekArkusza, zamknijArkusz, arkTresc, bezZnacznikow, pokazToast, zamknijDymki });
   zainstalujZywe({

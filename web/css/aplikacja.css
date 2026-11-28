@@ -281,7 +281,7 @@ html.soczewka .szklo.ma-soczewke{-webkit-backdrop-filter:var(--soczewka);backdro
 .konto-dane{display:flex;align-items:center;gap:.7rem;padding:.55rem .6rem .7rem}
 .konto-dane b{display:block;font-size:.98rem;font-weight:620}
 .konto-dane span{font-size:.8rem;color:var(--t2)}
-.przel{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:16px;background:var(--wneka);box-shadow:inset 0 0 0 1px var(--k08)}
+.przel{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:4px;padding:4px;border-radius:16px;background:var(--wneka);box-shadow:inset 0 0 0 1px var(--k08)}
 .przel button{height:2.75rem;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:.45rem;font-size:.88rem;font-weight:560;color:var(--t2)}
 .przel button[aria-pressed="true"]{background:var(--k12);color:var(--t1);box-shadow:inset 0 0 0 1px var(--k16),0 4px 12px -6px var(--n55)}
 

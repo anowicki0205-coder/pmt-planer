@@ -497,6 +497,8 @@ button.znaczek.zmien:hover .ik,button.znaczek.zmien:focus-visible .ik{opacity:1}
 .d-glowa{min-width:0;display:flex;flex-direction:column;gap:.1rem}
 .d-meta{font-size:.78rem;color:var(--t2);white-space:nowrap;display:flex;gap:.7rem}
 .d-meta b{color:var(--t1);font-weight:600}
+.d-przyklad{grid-column:1/-1;margin:.45rem 0 0;padding:.32rem .65rem;border-radius:12px;font-size:.74rem;line-height:1.3;color:var(--t2);background:rgb(255 255 255/.16);box-shadow:inset 0 0 0 1px rgb(255 255 255/.22)}
+.d-przyklad b{color:var(--t1);font-weight:600}
 .przystanki{margin-top:clamp(.5rem,2.6cqh,1rem);flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-between;gap:2px;overflow:auto;scrollbar-width:none;position:relative}
 .przystanki::-webkit-scrollbar{display:none}
 .przystanki.przewijana{-webkit-mask:linear-gradient(180deg,var(--czern) calc(100% - 1.6rem),transparent);mask:linear-gradient(180deg,var(--czern) calc(100% - 1.6rem),transparent)}

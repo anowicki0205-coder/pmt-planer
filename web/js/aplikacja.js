@@ -284,6 +284,8 @@ let M = null;                // aktywny miesiąc (patrz zbudujModel)
 let wybrany = 0;             // wybrany dzień miesiąca (1..N) albo 0
 let PLAN = null;             // plan wizyt (z importu listy sklepów), zapisany na urządzeniu
 let PLAN_DZIS = [], PLAN_DATA = null, PLAN_DZIEN = null;   // wizyty dnia, który pokazuje kafel „Dziś"
+let PRZYKLAD_OKOLICY = null;   // przykład ułożony dla okolicy domu użytkownika (patrz „przykład dla okolicy domu”): pokazywany w kaflu Dziś, dopóki nie ma własnego planu
+let PLAN_WYMYSLONY = false;    // kafel Dziś pokazuje wymyślone sklepy z okolicy (nie ma sensu nawigować ani liczyć wizyt naprawdę)
 
 const dzienTyg = d => (new Date(M.rok, M.mies - 1, d).getDay() + 6) % 7;   // 0 = poniedziałek
 const polDla = d => M && M.polecenia.find(p => d >= p.od && d <= p.do);
@@ -746,8 +748,11 @@ function kolorSieci(nazwa) {
 }
 /** Dzień planu na dziś albo najbliższy późniejszy; wizyty z godzinami szacunkowymi i odhaczeniami z urządzenia. */
 function zbudujPlanDzis() {
-  PLAN_DZIS = []; PLAN_DATA = null; PLAN_DZIEN = null;
-  if (!PLAN) return;
+/** Plan, który pokazuje kafel Dziś: własny; bez niego — przykład z okolicy domu (gdy jest gotowy); inaczej nic. */
+function planDoPokazania() { if (PLAN) return PLAN; const pr = przykladDzis(); return pr ? pr.plan : null; }
+  PLAN_DZIS = []; PLAN_DATA = null; PLAN_DZIEN = null; PLAN_WYMYSLONY = false;
+  const P = planDoPokazania(); if (!P) return;
+  PLAN_WYMYSLONY = !!P.przyklad;
   const dzis = isoDzis(); let najb = null;
   for (const m of PLAN.miesiace) for (const d of m.dni) if (d.data >= dzis && (!najb || d.data < najb.data)) najb = d;
   if (M && M.demo) najb = PLAN.miesiace[0].dni[0] || null;      // przykład: pierwszy dzień przykładowego planu (daty przykładu są z przeszłości)
@@ -762,7 +767,7 @@ function zbudujPlanDzis() {
 }
 /* pusty stan „Dziś”: bezszelestna zapowiedź listy — trzy wiersze wjeżdżają jeden po drugim, pierwszy zostaje odhaczony (bez żadnych zmyślonych danych) */
 const DUCH_LISTY = '<div class="duch-lista" aria-hidden="true">' + [0, 1, 2].map(i => `<i style="--s:${i}"><span class="dl-znak"></span><span class="dl-pasek"></span><span class="dl-godz"></span></i>`).join('') + '</div>';
-const sklepowWPlanie = () => { const z = new Set(); if (PLAN) for (const m of PLAN.miesiace) for (const d of m.dni) for (const w of d.wizyty) z.add(w.adres); return z.size; };
+const sklepowWPlanie = () => { const z = new Set(), P = planDoPokazania(); if (P) for (const m of P.miesiace) for (const d of m.dni) for (const w of d.wizyty) z.add(w.adres); return z.size; };
 let dataRysowania = '';      // dzień, dla którego narysowano kafel „Dziś” (aplikacja na telefonie wraca z tła bez przeładowania, także następnego dnia)
 const nowyDzien = () => { if (isoDzis() === dataRysowania) return false; rysujDzis(); return true; };
 function rysujDzis() {
@@ -770,7 +775,8 @@ function rysujDzis() {
   const lista = $('#przystanki'), plan = $('#d-plan'), os = $('#d-os');
   const dataTxt = PLAN_DATA ? (() => { const t = new Date(PLAN_DATA + 'T12:00:00'); return `${DK[(t.getDay() + 6) % 7]} ${dwa(t.getDate())}.${dwa(t.getMonth() + 1)}`; })() : '';
   { const bl = $('#kD .blask'); if (bl) bl.dataset.d = String(PLAN_DATA ? Number(PLAN_DATA.slice(8, 10)) : new Date().getDate()); }
-  $('#d-tyt').innerHTML = `${M && M.demo ? 'Przykład' : PLAN_DATA && PLAN_DATA !== isoDzis() ? 'Najbliższy dzień' : 'Dziś'} <span id="d-data">${dataTxt ? '· ' + dataTxt : ''}</span>`;
+  $('#d-tyt').innerHTML = `${(M && M.demo) || przykladDzis() ? 'Przykład' : PLAN_DATA && PLAN_DATA !== isoDzis() ? 'Najbliższy dzień' : 'Dziś'} <span id="d-data">${dataTxt ? '· ' + dataTxt : ''}</span>`;
+  { const pb = $('#d-przyklad'), P = planDoPokazania(); if (pb) { pb.hidden = !(P && P.przyklad); pb.innerHTML = P && P.przyklad ? `<b>${bezZnacznikow(P.okolica || '')} i okolice</b> · sklepy wymyślone, prawdziwe ułoży „Plan”` : ''; } }      // przykład z okolicy domu: jasno, że to dane pokazowe
   if (!PLAN_DZIS.length) {
     $('#d-pier-t').textContent = '–'; $('#d-pier').style.setProperty('--p', '0'); $('#kD').classList.remove('komplet');
     $('#d-meta').innerHTML = `<span>${PLAN ? 'plan zakończony' : 'brak planu wizyt'}</span>`;
@@ -1698,7 +1704,7 @@ function otworzMojeDane(pierwsze) {
     let planDni = 0; if (planZPliku) { try { planDni = await wgrajPlanZProgramu(planZPliku, odhaczeniaZPliku, sklepyZPliku); } catch (err) { planDni = 0; } }      // gotowy plan z programu: kafel Dziś od razu ma wizyty
     if (M && M.stan === 'plan' && silnikZPliku != null) M.silnik = PROFIL.silnik_powyzej_900;      // auto z pliku programu; bez pliku pulpit zostaje przy swoim wyborze
     zamknijArkusz(); odswiezProfilWNaglowku(); if (M && M.demo) await wyjdzZPrzykladu(true); else await przeladujMiesiac(M.rok, M.mies, true);
-    if (planDni) rysujDzis();
+    if (planDni) rysujDzis(); else zapewnijPrzykladOkolicy();      // nowy adres = nowy przykład z jego okolicy
     pokazToast(planDni ? `Zapisano Twoje dane. Plan wizyt z programu (${planDni} ${planDni === 1 ? 'dzień' : 'dni'}) jest już w kaflu Dziś.` : sklepyZPliku && sklepyZPliku.length ? `Zapisano Twoje dane. Lista ${sklepyZPliku.length} sklepów z programu jest gotowa — ułóż z niej plan.` : 'Zapisano Twoje dane'); sygnal('profil');
     if (!planDni && sklepyZPliku && sklepyZPliku.length) setTimeout(() => { if (!arkuszOtwarty) arkuszPlan(); }, 900);      // lista sklepów z programu: od razu pokazujemy okno „Plan wizyt” z gotową listą (zostaje „Ułóż plan”)
   });
@@ -1928,6 +1934,49 @@ async function dniRoboczeZSilnika(rok, mies, trybWym) {
   pokazToast('Nie udało się wczytać dni miesiąca — odśwież stronę');
   return { dni: [] };
 }
+/* ====================== przykład dla okolicy domu ======================
+   Kto podał adres, ma przykład z SWOJEJ okolicy (prawdziwe miejscowości z bazy silnika, wymyślone sklepy, godziny i kilometry z prawdziwego planera i prawdziwych tras — bez dokumentów PDF),
+   a nie z Legionowa. Liczy go silnik w tle (osobny wątek; nic nie zacina interfejsu), wynik leży w zaszyfrowanym magazynie konta (nie jest nigdzie wysyłany), więc kolejne wejścia są natychmiastowe.
+   Dane przykładowe NIE wchodzą w liczenie delegacji, rejestr miejscowości, wysyłki ani dziennik: silnik liczy je OFFLINE i nie dotyka niczego poza własnym wynikiem, a aplikacja nie woła przy nich żadnego z dostep.*. */
+const PRZYKLAD_OKOLICY_WERSJA = 1;
+const przykladOkolicyPrace = new Map(), przykladOkolicyBrak = new Set();      // trwające obliczenia i klucze, dla których silnik odpowiedział „nie da się” (nie ponawiamy w tej sesji)
+const poprzedniMiesiac = () => { const d = new Date(); let r = d.getFullYear(), m = d.getMonth(); if (m === 0) { r--; m = 12; } return { r, m }; };      // miesiąc, który minął (tak startuje aplikacja)
+const kluczPrzykladuOkolicy = () => { if (!PROFIL || !PROFIL.adres) return null; const { r, m } = poprzedniMiesiac(); return [PRZYKLAD_OKOLICY_WERSJA, PROFIL.adres, `${r}-${m}`, trybDom(PROFIL), PROFIL.silnik_powyzej_900 === false ? 0 : 1].join('|'); };
+const przykladOkolicyAktualny = () => { const k = kluczPrzykladuOkolicy(); return !!(k && PRZYKLAD_OKOLICY && PRZYKLAD_OKOLICY.klucz === k); };
+/** Przykład do kafla Dziś: tylko bez własnego planu i poza przykładowym miesiącem; stary przykład (ten sam adres, inny miesiąc/tryb) zostaje widoczny, dopóki nie powstanie nowy. */
+function przykladDzis() {
+  if (PLAN || (M && M.demo) || !PROFIL || !PROFIL.adres || !PRZYKLAD_OKOLICY || pamiec.get('przyklad') === 'nie') return null;
+  return PRZYKLAD_OKOLICY.wersja === PRZYKLAD_OKOLICY_WERSJA && PRZYKLAD_OKOLICY.adres === PROFIL.adres ? PRZYKLAD_OKOLICY : null;
+}
+function wczytajPrzykladOkolicyZPamieci() {
+  PRZYKLAD_OKOLICY = null;
+  try { const z = magUst.daj('przyklad-okolicy', null); if (z && z.wersja === PRZYKLAD_OKOLICY_WERSJA && z.adres && z.plan && z.miesiac) PRZYKLAD_OKOLICY = z; } catch (e) { PRZYKLAD_OKOLICY = null; }
+}
+/** Gotowy przykład dla bieżącego adresu: z pamięci albo z silnika (w tle). null = nie ma (brak miejscowości w bazie offline, przerwanie, błąd) — wtedy zostaje dotychczasowy widok. */
+async function zbudujPrzykladOkolicy() {
+  const kl = kluczPrzykladuOkolicy(); if (!kl) return null;
+  if (przykladOkolicyAktualny()) return PRZYKLAD_OKOLICY;
+  if (przykladOkolicyPrace.has(kl)) return przykladOkolicyPrace.get(kl);
+  const [r, m] = kl.split('|')[2].split('-').map(Number), adres = PROFIL.adres;
+  const praca = (async () => {
+    try {
+      const w = await silnik.przykladOkolicy({ adres, rok: r, miesiac: m, tryb: trybDom(PROFIL), silnik_powyzej_900: PROFIL.silnik_powyzej_900 !== false, wymus_typ: PROFIL.typ_adresu || undefined });
+      if (!w || !w.ok) { przykladOkolicyBrak.add(kl); return null; }
+      if (kluczPrzykladuOkolicy() !== kl) return null;      // adres albo miesiąc zmieniły się w trakcie liczenia
+      w.plan.okolica = w.okolica; w.plan.przyklad = true;
+      const rec = { klucz: kl, wersja: PRZYKLAD_OKOLICY_WERSJA, adres, okolica: w.okolica, miesiac: w.miesiac, plan: w.plan };
+      PRZYKLAD_OKOLICY = rec; magUst.ustaw('przyklad-okolicy', rec); return rec;
+    } catch (e) { return null; }      // przerwanie silnika albo błąd: bez śladu dla użytkownika, spróbujemy przy następnej okazji
+    finally { przykladOkolicyPrace.delete(kl); }
+  })();
+  przykladOkolicyPrace.set(kl, praca); return praca;
+}
+/** Wywoływane po starcie, po zapisaniu Moich danych i po usunięciu planu: jeśli kafel Dziś nie ma własnego planu, a przykład z okolicy jest nieaktualny — policz go w tle i odśwież kafel. */
+function zapewnijPrzykladOkolicy() {
+  if (PLAN || generowanie || (M && M.demo) || !PROFIL || !PROFIL.adres || pamiec.get('przyklad') === 'nie') return;
+  const kl = kluczPrzykladuOkolicy(); if (!kl || przykladOkolicyAktualny() || przykladOkolicyBrak.has(kl) || przykladOkolicyPrace.has(kl)) return;
+  zbudujPrzykladOkolicy().then(rec => { if (rec && przykladDzis() && !arkuszOtwarty) przejscie(() => rysujDzis(), null, 'dzis'); else if (rec && przykladDzis()) rysujDzis(); });
+}
 /* ====================== przykład na pierwsze uruchomienie ====================== */
 /** Zamiast pustego programu użytkownik, który nie ma jeszcze żadnych danych, widzi przykładowy, w pełni wygenerowany miesiąc (przyklad/*.json: wynik prawdziwego silnika dla wymyślonej osoby).
     Dane przykładowe nie są nigdzie zapisywane i znikają przy pierwszym własnym kroku (Moje dane, zmiana miesiąca). Dokumenty PDF w przykładzie nie istnieją — przyciski prowadzą do własnych danych. */
@@ -1938,15 +1987,22 @@ async function wczytajPrzyklad() {
   catch (e) { console.error('PRZYKLAD-BLAD ' + (e && e.message)); PRZYKLAD = false; }
   return PRZYKLAD;
 }
-const wizytaDaj = (data, adres) => M && M.demo ? (WIZYTY_DEMO[`${data}|${adres}`] || null) : magWizyty.daj(data, adres);
+const wizytaDaj = (data, adres) => (M && M.demo) || przykladDzis() ? (WIZYTY_DEMO[`${data}|${adres}`] || null) : magWizyty.daj(data, adres);      // odhaczenia przykładu (także tego w samym kaflu Dziś) żyją tylko w pamięci strony
 function wizytaUstaw(data, adres, ok, godz) {
-  if (M && M.demo) { if (ok) WIZYTY_DEMO[`${data}|${adres}`] = { ok: true, godz: godz || '' }; else delete WIZYTY_DEMO[`${data}|${adres}`]; }
+  if ((M && M.demo) || przykladDzis()) { if (ok) WIZYTY_DEMO[`${data}|${adres}`] = { ok: true, godz: godz || '' }; else delete WIZYTY_DEMO[`${data}|${adres}`]; }
   else magWizyty.ustaw(data, adres, ok, godz);
 }
 function opuscPrzyklad() { if (!M || !M.demo) return; root.classList.remove('przyklad'); PLAN = magPlan.wczytaj(); WIZYTY_DEMO = {}; const b = $('#pokaz-przyklad'); if (b) b.hidden = false; }
 async function pokazPrzyklad() {
   if (generowanie) return false;
-  const pr = await wczytajPrzyklad(); if (!pr || generowanie) return false;
+  let pr = null;
+  if (PROFIL && PROFIL.adres && pamiec.get('przyklad') !== 'nie') {      // dom znany: przykładowy miesiąc z jego okolicy (zwykle gotowy w pamięci; za pierwszym razem liczy się kilka sekund)
+    if (!przykladOkolicyAktualny() && !PRZYKLAD_OKOLICY) pokazToast('Układam przykład dla Twojej okolicy…');
+    const o = await zbudujPrzykladOkolicy() || (PRZYKLAD_OKOLICY && PRZYKLAD_OKOLICY.adres === PROFIL.adres ? PRZYKLAD_OKOLICY : null);
+    if (generowanie) return false;
+    if (o) pr = { miesiac: o.miesiac, plan: o.plan };
+  }
+  if (!pr) pr = await wczytajPrzyklad(); if (!pr || generowanie) return false;
   const nr = ++nrLadowania; celLadowania = null;
   const { rok, mies, params, wynik } = pr.miesiac;
   const r0 = await dniRoboczeZSilnika(rok, mies, params.tryb);
@@ -2057,7 +2113,7 @@ async function arkuszPlan() {
     info.innerHTML = `Wczytano <b>${w.pozycje.length}</b> adresów z pliku <b>${bezZnacznikow(f.name)}</b>. Rozpoznane kolumny: ${w.kolumny.map(k => nazwyRol[k] || k).join(', ')}.`;
   });
   const usun = $('#plan-usun', arkTresc);
-  usun && usun.addEventListener('click', () => { magPlan.usun(); PLAN = null; zamknijArkusz(); rysujDzis(); pokazToast('Usunięto plan wizyt'); });
+  usun && usun.addEventListener('click', () => { magPlan.usun(); PLAN = null; zamknijArkusz(); rysujDzis(); pokazToast('Usunięto plan wizyt'); zapewnijPrzykladOkolicy(); });
   ulozBtn.addEventListener('click', async () => {
     if (!POZYCJE_PLANU) return;
     const cyklicznie = $('[data-cykl][aria-pressed="true"]', arkTresc).dataset.cykl === '1', horyzont = Number($('#plan-hor', arkTresc).value), cykl2 = Number($('#plan-cyk', arkTresc).value);
@@ -2254,6 +2310,7 @@ function zdarzenia() {
   const krok1 = $('#krok1');
   krok1.addEventListener('click', () => { if (krok1.classList.contains('zmien')) arkuszUstawienia(); });
   krok1.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && krok1.classList.contains('zmien')) { e.preventDefault(); arkuszUstawienia(); } });
+    if (nav && PLAN_WYMYSLONY) { pokazToast('To przykład — po wczytaniu planu „Nawiguj” poprowadzi do prawdziwych sklepów'); return; }      // wymyślone adresy: nie otwieramy Map
   const kwotaKlik = $('#b-kwota-w');
   kwotaKlik.addEventListener('click', kliknietoKwote);
   kwotaKlik.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); kliknietoKwote(); } });
@@ -2544,7 +2601,7 @@ async function start() {
   if (dek && !magCzytelny()) await arkuszUszkodzonychDanych();      // zaszyfrowany magazyn nie daje się odczytać właściwym kluczem: dane uszkodzone albo zmienione — nie nadpisujemy ich po cichu
   if (dek) magMigruj().catch(() => {});
   pokazLadowanie = true; ladowanie(true, postepStartu[0], postepStartu[1]);
-  PROFIL = magProfil.wczytaj(); PLAN = magPlan.wczytaj();
+  PROFIL = magProfil.wczytaj(); PLAN = magPlan.wczytaj(); wczytajPrzykladOkolicyZPamieci();
   try {
     await silnikGotowy;
     if ((() => { try { return localStorage.getItem('pmt-silnik-wlasciciel'); } catch (e) { return null; } })() !== kodKonta) await czyscSilnik();      // pamięć silnika należała do innego konta (albo do nikogo)
@@ -2579,6 +2636,7 @@ async function start() {
     klikGlowny, etapMiesiaca, przeladujMiesiac, pokazPrzyklad, przykladDostepny, pokazToast, przejscie, wyloguj: wylogujICzysc
   });
   kurtyna && kurtyna.dane && kurtyna.dane();
+  zapewnijPrzykladOkolicy();      // przykład z okolicy domu (kafel Dziś bez planu): liczy się w tle, dopiero gdy wejście na pulpit się uspokoiło
   ladowanie(false); app.classList.remove('zamknieta');
   await pierwszaKlatka();
   app.classList.remove('czeka');

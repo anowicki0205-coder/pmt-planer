@@ -372,11 +372,11 @@ button.znaczek.zmien:hover .ik,button.znaczek.zmien:focus-visible .ik{opacity:1}
 .ku-zapas i::before{content:"";position:absolute;inset:0 30%;border-radius:3px 3px 0 0;background:linear-gradient(0deg,var(--kur-1),var(--kur-2) 55%,var(--kur-3));opacity:.85}
 .kurtyna.bez-gl .ku-zapas{display:flex}
 .kurtyna.bez-gl #kurtyna-gl{display:none}
-.ku-os{position:relative;height:1.1rem;margin-top:.55rem;font-size:.75rem;color:var(--t1)}
+.ku-os{position:relative;flex:none;height:1.1rem;margin-top:.55rem;font-size:.75rem;color:var(--t1)}
 .ku-os span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;line-height:1.1rem}
 .ku-os span.wyb{color:var(--a-cyan);font-weight:650}
 .ku-os .urlop{transform:none;text-align:center;border-bottom:1px solid var(--k20);font-size:.75rem;letter-spacing:.04em;line-height:1rem;color:var(--t2)}
-.ku-pol{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));margin-top:.3rem;min-height:1.35rem}
+.ku-pol{display:grid;flex:none;grid-template-columns:repeat(30,minmax(0,1fr));margin-top:.3rem;min-height:1.35rem}      /* flex:none: w niskim kaflu oś dni nie może się skurczyć i nachodzić na kreski poleceń */
 .ku-pol>span{grid-row:1;margin:0 2px;padding-top:.28rem;text-align:center;font-size:.75rem;color:var(--t2);white-space:nowrap;position:relative;border-top:1.5px solid var(--k28);transition:border-color .3s,color .3s;cursor:default}
 .ku-pol>span b{color:var(--t1);font-weight:620;margin-right:.3rem}
 .ku-pol>span.swiec{border-color:var(--mieta);color:var(--t1)}
@@ -385,6 +385,8 @@ button.znaczek.zmien:hover .ik,button.znaczek.zmien:focus-visible .ik{opacity:1}
 /* polecenie obejmujące kilka dni ma wąski pasek: bez kwoty i procentu, żeby opisy sąsiednich poleceń nie nachodziły na siebie */
 .ku-pol>span.w1 :is(.dl,.kr){display:none!important}
 .ku-pol>span.w2 .dl{display:none!important}
+/* kwota ma 6 kolumn mozaiki (hologram dokumentów dostał 3): w wąskim kaflu etykiety krótkich poleceń (do 2 dni) zostają tylko jako kreska — numer pokazuje dymek po najechaniu */
+@container kafel (max-width:560px){.ku-pol>span.w1 b{display:none}}
 .ku-pol>span.w2 .kr{display:inline!important}
 .ku-pole:focus-visible{outline-offset:6px}
 /* wspólny dymek danych (kurtyna, kalendarz, fiolki) */

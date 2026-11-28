@@ -37,6 +37,7 @@ const WYKRYJ = () => {
   const SZYBKO = !!process.env.SZYBKO; const p = t.p; let kod = 0;
   await p.goto(t.adres + '/index.html');
   if (process.env.PRZYKLAD) await p.waitForFunction(() => document.documentElement.classList.contains('przyklad'), null, { timeout: 120000, polling: 300 }); else await p.waitForSelector('#arkusz-tlo.otwarty', { timeout: 120000 });
+  if (process.env.CSS_DODATKOWY) await p.addStyleTag({ content: process.env.CSS_DODATKOWY });   // np. dawny układ mozaiki, żeby porównać wyniki przed/po zmianie siatki
   if (process.env.STRES) await p.addStyleTag({ content: '*{letter-spacing:.02em!important;word-spacing:.04em!important}' });   // szersze pismo niż w Chromium (Firefox bywa szerszy)
   if (process.env.PRZYKLAD) await p.waitForTimeout(6000);
   else {

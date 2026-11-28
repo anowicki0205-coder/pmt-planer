@@ -122,7 +122,8 @@
 @container (max-height:215px){.h-podpis,.h-rozl{display:none}.holo .fiolka{gap:.45em;padding-top:.8em}}
 @container (max-height:165px){.h-limit span{display:none}.h-okres{display:none}}
 
-/* ---- układ: telefon (zakładka „Dokumenty”, kafel na całą szerokość) ---- */
+/* ---- układ: telefon (zakładka „Dokumenty”, kafel na całą szerokość i stałą wysokość siatki — okno sceny wypełnia to, co zostaje pod nagłówkiem, bez przewijania strony) ---- */
 @media (max-width:899px){
-  .holo{flex:none;height:clamp(17rem,76cqi,23rem)}
+  .holo{min-height:9.5rem}
+  .aplikacja[data-tab="dokumenty"] .k-dok{min-height:15.5rem}
 }

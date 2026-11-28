@@ -17,7 +17,7 @@ const svg = (nazwa, atr = {}) => { const e = document.createElementNS(NS, nazwa)
  *  Kropki zapalają się JEDNA PO DRUGIEJ (nie wszystkie naraz, gdy silnik skoczy w postępie), każda razem ze swoją nutą, a pokaz wyników czeka, aż zapali się ostatnia. */
 export function widowisko(opcje = {}) {
   const fmt = opcje.fmt || (x => Number(x).toFixed(2).replace('.', ','));
-  let root = null, sciezka = null, kropki = [], faza = null, proc = null, razem = null, wachlarz = null;
+  let root = null, sciezka = null, kropki = [], faza = null, proc = null, razem = null, wachlarz = null, etapyEl = null, etapyLi = [], etapNr = -1;
   let vRzecz = 0, vWid = 0, zegar = 0, pominiete = false, czekanie = null, liczenie = null, zapalone = 0, przydzielone = 0, ostatniaKropka = -Infinity, zegaryKropek = [];
 
   /** Przydziela kropce i-tej chwilę zapalenia: pyta o dźwięk (ma zagrać nutę i podać, za ile zabrzmi) i zapala kropkę dokładnie wtedy; kolejne zawsze później niż poprzednia (kolejność i odstęp). */
@@ -48,7 +48,19 @@ export function widowisko(opcje = {}) {
     if (liczenie) liczenie(); if (czekanie) czekanie();      // przerwanie w trakcie pokazu nie zostawia wiszącej obietnicy
     clearInterval(zegar); zegar = 0; document.removeEventListener('click', pominWKliku, true); document.removeEventListener('keydown', pominWKliku, true);
     zegaryKropek.forEach(clearTimeout); zegaryKropek = [];
-    if (root) root.remove(); root = null; kropki = [];
+    if (root) root.remove(); root = null; kropki = []; etapyEl = null; etapyLi = []; etapNr = -1;
+  }
+  /** Lista etapów pod tytułem (np. Trasy · Drogi · Kwoty i godziny · Dokumenty): trwający świeci, ukończone mają ptaszek. Wywołujący zna kolejność, pokaz tylko ją rysuje. */
+  function etapy(lista) {
+    if (!root) return;
+    if (etapyEl) etapyEl.remove();
+    etapyEl = el('ol', 'gen-etapy'); etapNr = -1; etapyLi = (lista || []).map(t => { const li = el('li', '', t); etapyEl.appendChild(li); return li; });
+    const gora = root.querySelector('.gen-gora'); if (gora) gora.after(etapyEl); etap(0);
+  }
+  function etap(nr) {      // tylko do przodu: etapu nie cofamy, gdy kolejne zgłoszenia przychodzą w innej kolejności
+    if (!root || !etapyLi.length) return;
+    etapNr = Math.max(etapNr, nr);
+    etapyLi.forEach((li, i) => { li.className = i < etapNr ? 'ok' : (i === etapNr ? 'teraz' : ''); });
   }
 
   function start() {
@@ -74,7 +86,7 @@ export function widowisko(opcje = {}) {
   /** Pokaz wyników: stos rozkłada się w wachlarz dokumentów z prawdziwymi kwotami; kwoty i suma liczą się w górę. Wraca, gdy pokaz się skończy (albo użytkownik go pominie). */
   async function zakoncz(d) {
     if (!root) return;
-    clearInterval(zegar); zegar = 0; vRzecz = vWid = 1; rysuj(); faza.textContent = 'Gotowe';      // rysuj() przydziela też kropki, które jeszcze czekają w kolejce
+    clearInterval(zegar); zegar = 0; vRzecz = vWid = 1; rysuj(); faza.textContent = 'Gotowe'; etap(etapyLi.length);      // rysuj() przydziela też kropki, które jeszcze czekają w kolejce
     document.addEventListener('click', pominWKliku, true); document.addEventListener('keydown', pominWKliku, true);      // pominięcie działa już podczas dogrywania kropek
     if (zapalone < PUNKTY && !pominiete) await czekaj(Math.max(0, ostatniaKropka - performance.now()) + 250);      // ostatnia kropka zapala się razem z ostatnią nutą — dopiero potem wyniki
     if (!root) return;
@@ -109,5 +121,5 @@ export function widowisko(opcje = {}) {
     if (root && !pominiete) { root.classList.add('gen-znika'); await czekaj(300, false); }
     usun();
   }
-  return { start, postep, zakoncz, przerwij: usun };
+  return { start, postep, etapy, etap, zakoncz, przerwij: usun };
 }

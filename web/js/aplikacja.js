@@ -1859,22 +1859,32 @@ async function generuj() {
   btn.style.setProperty('--hh', (btn.offsetHeight / 2) + 'px'); postepGeneracji('', 0.02); zorza && zorza.flara(.35); dzwiek.efekt('gen-start');
   const wid = zycie && !matchMedia('(prefers-reduced-motion: reduce)').matches ? widowisko({ fmt, naPunkt: (i, n) => dzwiek.punkt(i, n), naKoniec: () => dzwiek.efekt('gen-koniec') }) : null;      // „życie”: pokaz tego, co robi silnik (jak ruch kalendarza i fiolek), nie dla osób z „Ogranicz ruch”
   wid && wid.start();
+  /* Etapy generowania mają jeden, ciągły pasek: układ tras (pierwszy przebieg silnika) 4–20 %, drogi z domu (odpytywanie Google) 20–32 %, reszta (kwoty, godziny, dokumenty) 32–100 %.
+     Wcześniej pierwszy przebieg i Google nie zgłaszały postępu, więc pokaz stał na ok. 6 %, a wolniejszy komputer i prawdziwe Google robiły z tego kilkanaście sekund ciszy. */
+  const zDrogami = dostep.gotowyDoDrog(), NR_KW = zDrogami ? 2 : 1;      // numer etapu „Kwoty i godziny”; bez dróg z domu etapów jest trzy
+  wid && wid.etapy(zDrogami ? ['Trasy', 'Drogi', 'Kwoty i godziny', 'Dokumenty'] : ['Trasy', 'Kwoty i godziny', 'Dokumenty']);
+  const skala = (a, b) => v => a + (b - a) * Math.max(0, Math.min(1, Number(v) || 0));
+  let najwyzej = 0;      // pasek i licznik tylko rosną (silnik w drugim przebiegu potrafi zgłosić niższą wartość niż w pierwszym)
+  const pokaz = (t, v, nr) => { najwyzej = Math.max(najwyzej, v); postepGeneracji(t, najwyzej); if (wid) { wid.postep(t, najwyzej); if (nr !== undefined) wid.etap(nr); } };
   let w;
   try {
     const rej = await zajetePytanie;      // gotowe zwykle zanim użytkownik kliknął „Generuj”; brak rejestru (sieć, konto) = dawny sposób (klin z PESEL-u)
     let parGen = rej && rej.ok ? { ...par, zajete: rej.zajete } : par;
-    if (dostep.gotowyDoDrog()) {      // dokładne drogi z Google dla odcinków z adresu zamieszkania: pierwszy przebieg silnika zna te odcinki, drugi dostaje ich kilometry
+    if (zDrogami) {      // dokładne drogi z Google dla odcinków z adresu zamieszkania: pierwszy przebieg silnika zna te odcinki, drugi dostaje ich kilometry
       try {
-        postepGeneracji('Sprawdzam drogi z domu…', 0.04); wid && wid.postep('Sprawdzam drogi z domu…', 0.06);
-        const tr = await silnik.trasyDomowe(parGen);
+        const sk1 = skala(.04, .20), sk2 = skala(.20, .32);
+        pokaz('Układam trasy z domu…', .04, 0);
+        const tr = await silnik.trasyDomowe(parGen, (t, v) => pokaz('Układam trasy z domu…', sk1(v)));
         if (tr && Array.isArray(tr.pary) && tr.pary.length) {
-          const g = await dostep.drogiGoogle(tr.pary), google = [];
+          pokaz('Sprawdzam drogi z domu…', .20, 1);
+          const g = await dostep.drogiGoogle(tr.pary, undefined, (n, m) => pokaz(`Sprawdzam drogi z domu (${n} z ${m})…`, sk2(m ? n / m : 1))), google = [];
           if (g.ok) tr.pary.forEach((p, i) => { if (g.wyniki[i] > 0) google.push([...p, g.wyniki[i]]); });
           if (google.length) parGen = { ...parGen, google };
         }
       } catch (e) { if (e && e.przerwano) throw e; /* dokładne drogi to dodatek: bez nich zostaje tabela dróg */ }
     }
-    w = await silnik.generuj(parGen, (t, v) => { postepGeneracji(t, v); wid && wid.postep(t, v); });
+    const sk3 = zDrogami ? skala(.32, 1) : skala(0, 1);
+    w = await silnik.generuj(parGen, (t, v) => pokaz(t, sk3(v), v >= .85 ? NR_KW + 1 : (zDrogami || v >= .40 ? NR_KW : 0)));      // silnik: 0,10 GPS · 0,40 trasy · 0,85 PDF
   } catch (e) {
     wid && wid.przerwij(); koniecGenerowania();
     if (e.przerwano) { pokazToast('Przerwano — nic nie zostało zapisane'); } else {

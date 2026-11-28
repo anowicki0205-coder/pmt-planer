@@ -363,30 +363,8 @@ export function zainstalujZywe(k) {
     lista.addEventListener('pointerleave', zgas);
   }
 
-  /* ============================================================ FIOLKI ============================================================ */
-  {
-    const fio = $('#fiolki');
-    /* puste probówki pokazujemy tylko, gdy kafel ma na nie miejsce (nic nie nachodzi na tekst i legendę) */
-    const miesci = () => {
-      const g = $('.duch-fiolki', fio); if (!g) return; g.hidden = false;
-      const r = fio.getBoundingClientRect(), z = [...g.parentElement.children].map(c => c.getBoundingClientRect());
-      g.hidden = Math.min(...z.map(q => q.top)) < r.top - 1 || Math.max(...z.map(q => q.bottom)) > r.bottom + 1;
-    };
-    const duchFiolek = () => {
-      const p = $('.pusty-stan', fio); if (!p) return;
-      if (!$('.duch-fiolki', p)) p.insertAdjacentHTML('afterbegin', `<div class="duch-fiolki" aria-hidden="true">${[.62, .8, .45, .7, 1].map((h, i) => `<i style="--s:${i};--h:${h}"><b></b></i>`).join('')}</div>`);
-      miesci(); requestAnimationFrame(miesci);
-    };
-    try { new ResizeObserver(() => miesci()).observe(fio); } catch (e) { addEventListener('resize', () => requestAnimationFrame(miesci)); }      // przy każdej zmianie rozmiaru kafla, jeszcze przed namalowaniem
-    if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(() => miesci()).catch(() => {});
-    const babelki = () => {
-      const { M } = S(); if (!M || M.stan !== 'gotowe') { duchFiolek(); return; }
-      $$('.f-ciecz', fio).forEach((c, i) => { if ($('.babel', c)) return; for (let b = 0; b < 8; b++) c.appendChild(el('i', 'babel')).style.cssText = `--x:${14 + ((b * 23 + i * 13) % 66)}%;--r:${3 + (b * 3 + i) % 4}px;--t:${2.8 + ((b * 7 + i * 5) % 11) / 3}s;--o:${-((b * 17 + i * 11) % 36) / 10}s`; });
-    };
-    slucha('fiolki', babelki);
-    if ($('.f-ciecz', fio)) babelki();      // fiolki narysowane, zanim moduł się załadował (sygnał już przeminął) — bąbelki dokładamy od razu
-    /* Probówki się nie kołyszą (ani same, ani za kursorem): napełnianie cieczy i bąbelki robi sam CSS (html.zyje, zycie-napelnij / zycie-babel). */
-  }
+  /* ============================================================ DOKUMENTY ============================================================ */
+  /* Kafel „Dokumenty” to hologram (js/holo.js): sam buduje się, obraca i animuje; tu nie ma już nic do dołożenia. */
 
   /* ============================================================ PALETA POLECEŃ ============================================================ */
   const paleta = el('div', 'paleta-tlo', `<div class="paleta szklo dym" role="dialog" aria-modal="true" aria-label="Szukaj polecenia"><div class="pod" aria-hidden="true"></div>
@@ -408,7 +386,7 @@ export function zainstalujZywe(k) {
     dodaj('Odtwórz trasę dnia', 'Pojazd przejedzie cały dzień na mapie', 'i-graj', 'film pokaz mapa jazda play', () => { idz('#kE', 'miesiac'); setTimeout(startFilmu, telefon() ? 700 : 250); }, gotowe && !graj.disabled);
     dodaj('Dziś — plan wizyt', 'Lista sklepów na dziś', 'i-cel', 'dzis dzisiaj sklepy nawiguj', () => idz('#kD', 'dzis'));
     dodaj('Kalendarz miesiąca', 'Dni, urlop, poziom kwoty', 'i-kal', 'dni miesiac wolne urlop', () => idz('#kC', 'miesiac'));
-    dodaj('Dokumenty i limity', 'Probówki poleceń wobec limitu', 'i-dok', 'fiolki polecenia limit podpisy', () => idz('#kF', 'dokumenty'));
+    dodaj('Dokumenty i limity', 'Hologram poleceń wobec limitu', 'i-dok', 'fiolki hologram polecenia limit podpisy', () => idz('#kF', 'dokumenty'));
     dodaj('Następny miesiąc', '', 'i-prawo', 'dalej miesiac', () => $('#m-dalej').click());
     dodaj('Poprzedni miesiąc', '', 'i-lewo', 'wstecz miesiac', () => $('#m-wstecz').click());
     dodaj('Przegląd roku', 'Wszystkie miesiące na jednym ekranie', 'i-kal', 'rok miesiace lista', () => k.arkuszRok(M ? M.rok : new Date().getFullYear()));

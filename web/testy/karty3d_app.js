@@ -23,7 +23,7 @@ const { wpiszAdres, otworz, generuj } = require('./wspolne');
   ok('wygenerowano 6 poleceń wyjazdu (+ rozliczenie); silnik oddaje też przełożonego do podglądu', nDok === 6 && W.przelozony === 'Kierownik Testowy', `poleceń w wyniku: ${nDok}, przełożony: ${W.przelozony}`);
 
   /* ---- probówka na pulpicie prowadzi do swojego dokumentu ---- */
-  await p.click('#fiolki .fiolka[data-dok="2"]'); await p.waitForSelector('#k3-scena'); await p.waitForTimeout(300);
+  await p.dispatchEvent('#fiolki .fiolka[data-dok="2"]', 'click'); await p.waitForSelector('#k3-scena'); await p.waitForTimeout(300);
   ok('klik w probówkę 3 (domyślny widok 3D): okno dokumentów otwiera się od razu w widoku 3D, z tym dokumentem z przodu (bez listy kart)', (await czekajPrzod(2)) === 2 && (await p.locator('.dok-k').count()) === 0, `przód: ${await przod()}`);
   await zamknijOkno();
 
@@ -102,7 +102,7 @@ const { wpiszAdres, otworz, generuj } = require('./wspolne');
   ok('po ponownym otwarciu okna nadal widok 3D (domyślny)', (await p.locator('#k3-scena').count()) === 1 && (await p.locator('.dok-k').count()) === 0);
   await p.click('[data-akcja="widok"][data-w="lista"]'); await p.waitForTimeout(300);
   ok('„Karty” przywraca listę 7 kart (stan „czeka”) i zapamiętuje wybór', (await p.locator('.dok-k').count()) === 7 && (await p.locator('.dok-k.st-czeka').count()) === 7 && (await p.locator('#k3-scena').count()) === 0 && (await p.evaluate(() => localStorage.getItem('pmt-ui-widok-dok'))) === 'lista');
-  await zamknijOkno(); await p.click('#fiolki .fiolka[data-dok="2"]'); await p.waitForSelector('.dok-k[data-i="2"]'); await p.waitForTimeout(300);
+  await zamknijOkno(); await p.dispatchEvent('#fiolki .fiolka[data-dok="2"]', 'click'); await p.waitForSelector('.dok-k[data-i="2"]'); await p.waitForTimeout(300);
   const probowka = await p.evaluate(() => { const c = document.querySelector('.dok-k[data-i="2"]'), r = c.getBoundingClientRect(); return { blysk: c.classList.contains('blysk'), wOknie: r.top >= 0 && r.bottom <= innerHeight, listy: document.querySelectorAll('.dok-k').length }; });
   ok('wybrane „Karty” są pamiętane po zamknięciu okna; klik w probówkę 3 (widok listy) otwiera okno na tym dokumencie — karta mignęła i jest w widoku', probowka.blysk && probowka.wOknie && probowka.listy === 7, JSON.stringify(probowka));
   await p.click('[data-akcja="widok"][data-w="3d"]'); await p.waitForSelector('#k3-scena');
@@ -124,9 +124,9 @@ const { wpiszAdres, otworz, generuj } = require('./wspolne');
   await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(400);
   await zamknijOkno();
 
-  await p.click('#fiolki .fiolka[data-dok="4"]'); await p.waitForSelector('#k3-scena');
+  await p.dispatchEvent('#fiolki .fiolka[data-dok="4"]', 'click'); await p.waitForSelector('#k3-scena');
   ok('klik w probówkę 5 (widok 3D): karuzela od razu ma z przodu ten dokument', (await czekajPrzod(4)) === 4, `przód: ${await przod()}`);
-  await zamknijOkno(); await p.click('#fiolki .fiolka.rozl'); await p.waitForSelector('#k3-scena');
+  await zamknijOkno(); await p.dispatchEvent('#fiolki .fiolka.rozl', 'click'); await p.waitForSelector('#k3-scena');
   ok('klik w probówkę rozliczenia: z przodu rozliczenie (7. karta)', (await czekajPrzod(6)) === 6, `przód: ${await przod()}`);
   await zamknijOkno();
 

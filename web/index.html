@@ -20,6 +20,7 @@
 <meta name="format-detection" content="telephone=no">
 <link rel="preload" href="vendor/czcionki/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/aplikacja.css">
+<link rel="stylesheet" href="css/holo.css">
 </head>
 <body>
 
@@ -205,8 +206,8 @@
         <ol class="przystanki" id="przystanki" aria-live="polite"></ol>
         <div class="d-plan" id="d-plan"></div>
         <div class="d-os" id="d-os" aria-hidden="true"></div>
-      </div>
         <p class="d-przyklad" id="d-przyklad" hidden></p>
+      </div>
     </section>
 
     <!-- KALENDARZ -->
@@ -242,7 +243,7 @@
       </div>
     </section>
 
-    <!-- DOKUMENTY · fiolki -->
+    <!-- DOKUMENTY · hologram (js/holo.js) -->
     <section class="kafel szklo k-dok" id="kF" data-soczewka="mroz" style="--i:4" aria-labelledby="f-tyt">
       <div class="pod" aria-hidden="true"></div><div class="blask" aria-hidden="true"></div>
       <svg class="obwod" aria-hidden="true"><rect pathLength="100"/></svg><div class="szron" aria-hidden="true"></div>
@@ -251,8 +252,7 @@
           <h2 class="tyt" id="f-tyt">Dokumenty</h2>
           <p class="dok-podp num"><span class="dok-kolka" id="dok-kolka" aria-hidden="true"></span><span><b><span id="podp-ile">0</span> z <span id="podp-ile-z">5</span></b> podpisanych</span></p>
         </div>
-        <div class="fiolki" id="fiolki"></div>
-        <p class="lim-leg num"><i aria-hidden="true"></i><span id="lim-pol"></span></p>
+        <div class="holo" id="fiolki" role="group" aria-label="Dokumenty do podpisu"></div>
       </div>
     </section>
 

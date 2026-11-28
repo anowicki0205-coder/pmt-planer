@@ -1,10 +1,11 @@
 // PMT Planer (web) — service worker: aplikacja działa bez internetu po pierwszym uruchomieniu.
 // Plik sw.js jest GENEROWANY (narzedzia/zbuduj_sw.py): lista plików i wersja wynikają z zawartości katalogu.
-const WERSJA = '10798ccdc973';
+const WERSJA = 'e738aa986794';
 const CACHE = 'pmt-web-' + WERSJA;
 const PLIKI = [
  "./",
  "./css/aplikacja.css",
+ "./css/holo.css",
  "./ikony/ikona-180.png",
  "./ikony/ikona-maskable-192.png",
  "./ikony/ikona-maskable-512.png",
@@ -18,6 +19,7 @@ const PLIKI = [
  "./js/dostep.js",
  "./js/dzwiek.js",
  "./js/folder.js",
+ "./js/holo.js",
  "./js/karuzela.js",
  "./js/krypto_js.js",
  "./js/magazyn.js",
@@ -64,20 +66,22 @@ const PLIKI = [
  "./vendor/qr/qrcode.mjs"
 ];
 const SKROTY = {
- "./css/aplikacja.css": "d6bbcf31739bf31b",
+ "./css/aplikacja.css": "964a238cc8965ac4",
+ "./css/holo.css": "1d8f85be46ea7d2e",
  "./ikony/ikona-180.png": "18889881dd7c13bd",
  "./ikony/ikona-maskable-192.png": "cb65f20940d626f2",
  "./ikony/ikona-maskable-512.png": "dbd3a136a5efdb96",
  "./ikony/logo-128.webp": "b6d1105a5f46f0b2",
  "./ikony/logo-192.png": "6f1af7c8a362f1aa",
  "./ikony/logo-512.png": "d14d554fd2207fee",
- "./index.html": "74819a3465b1a193",
+ "./index.html": "9bcf0279554542fa",
  "./js/adres.js": "810fcdd2ef8c6172",
- "./js/aplikacja.js": "656d0396599703fc",
+ "./js/aplikacja.js": "35f556f67b05e4fb",
  "./js/dokument_atrapa.js": "dd6c781d71e04fc8",
  "./js/dostep.js": "633c2381e8178916",
  "./js/dzwiek.js": "0438d8855ca0e7db",
  "./js/folder.js": "b706cb1ab7b81f8c",
+ "./js/holo.js": "eb9f5ed9175a869e",
  "./js/karuzela.js": "d64507d7e8c41a91",
  "./js/krypto_js.js": "d5adbfd578434c89",
  "./js/magazyn.js": "4b50220968cf07cf",
@@ -90,14 +94,14 @@ const SKROTY = {
  "./js/pomoc.js": "14a7187c8781a211",
  "./js/przeniesienie.js": "6a373490ec3038b5",
  "./js/sejf.js": "c9969d31c10a7ed6",
- "./js/silnik.js": "351dd56e7ae31fb3",
- "./js/silnik.worker.js": "bad1561c0f326bec",
+ "./js/silnik.js": "24dffcabc4f5282c",
+ "./js/silnik.worker.js": "f3fc038ad985c53d",
  "./js/upuszczanie.js": "315130764a52dfd4",
  "./js/weryfikacja.js": "3f3d2ed71b5ded1e",
- "./js/widowisko.js": "ecc005f90ad86ff2",
+ "./js/widowisko.js": "110a89d20184fb5a",
  "./js/zipaes.js": "c1dee26cba7fd40e",
  "./js/zipklasyczny.js": "7e7f284e5079f43d",
- "./js/zywe.js": "abd7fe819a8cc514",
+ "./js/zywe.js": "a322ced0b5b5a502",
  "./manifest.webmanifest": "6ee157d9cfb7b428",
  "./przyklad/miesiac.json": "2c799e98b3922cc8",
  "./przyklad/plan.json": "7de1a4627f7fe5e5",
@@ -105,7 +109,7 @@ const SKROTY = {
  "./silnik/drogi.bin": "5942897d136699d2",
  "./silnik/fonty/LiberationSans-Bold.ttf": "3973aa5054fb467d",
  "./silnik/fonty/LiberationSans-Regular.ttf": "4659bc0c58c5028d",
- "./silnik/most.py": "e7e38049bc53821f",
+ "./silnik/most.py": "2d53b4ae6ba9c7ac",
  "./silnik/pmt_silnik.py": "8f0ead6f8906a70c",
  "./silnik/sieci_cel.txt": "d252e908cd50d2e5",
  "./vendor/czcionki/geist-latin-ext-wght-normal.woff2": "824f485b5d26e2f2",
@@ -122,7 +126,7 @@ const SKROTY = {
  "./vendor/pyodide/pyodide.mjs": "23213d27e9dacbda",
  "./vendor/pyodide/python_stdlib.zip": "4298b6ee445cb724",
  "./vendor/qr/qrcode.mjs": "86e07bd03bcfd50b",
- "./": "74819a3465b1a193"
+ "./": "9bcf0279554542fa"
 };
 /* Poprzednie pamięci z mapą skrótów (zapisaną na końcu udanej instalacji): plik o tym samym skrócie jest identyczny, więc można go skopiować. */
 async function pamieciPoprzednie() {

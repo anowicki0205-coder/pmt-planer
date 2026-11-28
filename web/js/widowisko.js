@@ -6,9 +6,25 @@
 const NS = 'http://www.w3.org/2000/svg';
 const PUNKTY = 7;
 const PROGI = [0.10, 0.40, 0.85, 1];      // kroki zgłaszane przez silnik (most.py: generuj)
-const ODSTEP_KROPEK = 330;      // ms między kolejnymi kropkami, gdy nie gra dźwięk (z dźwiękiem odstęp wyznacza siatka ósemek podkładu: ok. 312 ms)
+const ODSTEP_KROPEK = 330;      // ms między kolejnymi kropkami, gdy nie gra dźwięk (z dźwiękiem kropkę zapala moment, w którym zabrzmi jej nuta)
 const SCIEZKA = 'M18 108C82 18 140 138 226 72S372 8 504 54';
 const ogranicz = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const bity = (n, r) => { let s = ''; for (let i = 0; i < n; i++) s += (r() < .5 ? '0' : '1') + (i < n - 1 ? '\n' : ''); return s; };
+
+/** Cyfrowy deszcz z zer i jedynek (jak w „Matrixie”) WEWNĄTRZ panelu pokazu (wypełnia puste pole pod i za krzywą trasy): kolumny cyfr przesuwają się w dół, każda z jasną „głową” i gasnącym ogonem. Koszt: tylko transform (karta graficzna),
+ *  bez canvasa na pełny ekran i bez filtrów. Każda kolumna ma dwie identyczne połowy o wysokości będącej wielokrotnością okresu wzoru jasności, więc pętla nie ma szwu.
+ *  lekki (grafika liczona procesorem): kilkanaście kolumn i bez migotania cyfr. Zwraca { box, kolumny, L }. */
+function zbudujDeszcz(lekki) {
+  const box = el('div', 'gen-deszcz'), szer = Math.min(560, (window.innerWidth || 600) * .92), wys = 300;      // panel pokazu ma do 560 px szerokości i ok. 200–260 px wysokości
+  const N = Math.max(8, Math.min(lekki ? 12 : 24, Math.round(szer / (lekki ? 46 : 24)))), minL = Math.ceil(wys / 17.25) + 4, kolumny = [];
+  let ziarno = 5; const r = () => { ziarno = (ziarno * 9301 + 49297) % 233280; return ziarno / 233280; };
+  for (let i = 0; i < N; i++) {
+    const m = 14 + Math.floor(r() * 18), dl = Math.round(m * (.55 + r() * .3)), L = m * Math.ceil(minL / m), k = el('i', 'gen-kol');
+    k.style.cssText = `left:${((i + .15 + r() * .7) / N * 100).toFixed(2)}%;--P:${(m * 1.15).toFixed(2)}em;--s:${(dl * 1.15).toFixed(2)}em;--t:${(4 + r() * 5).toFixed(2)}s;--d:${(-r() * 9).toFixed(2)}s;--o:${(.45 + r() * .5).toFixed(2)}`;
+    const polowa = bity(L, r); k.dataset.l = String(L); k.textContent = polowa + '\n' + polowa; box.appendChild(k); kolumny.push(k);
+  }
+  return { box, kolumny };
+}
 const el = (nazwa, klasa, tekst) => { const e = document.createElement(nazwa); if (klasa) e.className = klasa; if (tekst !== undefined) e.textContent = tekst; return e; };
 const svg = (nazwa, atr = {}) => { const e = document.createElementNS(NS, nazwa); for (const k in atr) e.setAttribute(k, atr[k]); return e; };
 
@@ -18,6 +34,7 @@ const svg = (nazwa, atr = {}) => { const e = document.createElementNS(NS, nazwa)
 export function widowisko(opcje = {}) {
   const fmt = opcje.fmt || (x => Number(x).toFixed(2).replace('.', ','));
   let root = null, sciezka = null, kropki = [], faza = null, proc = null, razem = null, wachlarz = null, etapyEl = null, etapyLi = [], etapNr = -1;
+  let deszcz = null, zegarDeszczu = 0;
   let vRzecz = 0, vWid = 0, zegar = 0, pominiete = false, czekanie = null, liczenie = null, zapalone = 0, przydzielone = 0, ostatniaKropka = -Infinity, zegaryKropek = [];
 
   /** Przydziela kropce i-tej chwilę zapalenia: pyta o dźwięk (ma zagrać nutę i podać, za ile zabrzmi) i zapala kropkę dokładnie wtedy; kolejne zawsze później niż poprzednia (kolejność i odstęp). */
@@ -46,7 +63,7 @@ export function widowisko(opcje = {}) {
   const pominWKliku = e => { if (e.type === 'keydown' && e.key !== 'Escape') return; e.preventDefault(); e.stopPropagation(); pominiete = true; if (liczenie) liczenie(); if (czekanie) czekanie(); };      // bez czekania na klatkę animacji: pominięcie działa od razu, także gdy strona jest obciążona
   function usun() {
     if (liczenie) liczenie(); if (czekanie) czekanie();      // przerwanie w trakcie pokazu nie zostawia wiszącej obietnicy
-    clearInterval(zegar); zegar = 0; document.removeEventListener('click', pominWKliku, true); document.removeEventListener('keydown', pominWKliku, true);
+    clearInterval(zegar); zegar = 0; clearInterval(zegarDeszczu); zegarDeszczu = 0; deszcz = null; document.removeEventListener('click', pominWKliku, true); document.removeEventListener('keydown', pominWKliku, true);
     zegaryKropek.forEach(clearTimeout); zegaryKropek = [];
     if (root) root.remove(); root = null; kropki = []; etapyEl = null; etapyLi = []; etapNr = -1;
   }
@@ -65,7 +82,8 @@ export function widowisko(opcje = {}) {
 
   function start() {
     if (root) return;
-    root = el('div', 'gen-scena faza-gps'); root.id = 'gen-scena'; root.setAttribute('aria-hidden', 'true');
+    root = el('div', 'gen-scena faza-gps' + (opcje.lekki ? ' gen-lekki' : '')); root.id = 'gen-scena'; root.setAttribute('aria-hidden', 'true');
+    deszcz = zbudujDeszcz(!!opcje.lekki);
     const panel = el('div', 'gen-panel'), gora = el('div', 'gen-gora'), plansza = el('div', 'gen-plansza'), dol = el('div', 'gen-dol');
     faza = el('b', 'gen-faza', 'Start…'); proc = el('span', 'gen-proc num', '0%'); gora.append(faza, proc);
     const rys = svg('svg', { class: 'gen-trasa', viewBox: '0 0 520 130', preserveAspectRatio: 'xMidYMid meet' }), punkty = svg('g', { class: 'gen-punkty' });
@@ -73,7 +91,8 @@ export function widowisko(opcje = {}) {
     rys.append(svg('path', { d: SCIEZKA, class: 'gen-sciezka-tlo' }), sciezka, punkty);
     const stos = el('div', 'gen-stos'); for (let i = 0; i < 4; i++) { const k = el('i'); k.style.setProperty('--k', String(i)); stos.appendChild(k); }
     wachlarz = el('div', 'gen-wachlarz'); razem = el('span', 'gen-razem'); dol.appendChild(razem);
-    plansza.append(rys, stos, wachlarz); panel.append(gora, plansza, dol); root.append(el('div', 'gen-tlo'), panel); document.body.appendChild(root);
+    plansza.append(rys, stos, wachlarz); panel.append(deszcz.box, gora, plansza, dol); root.append(el('div', 'gen-tlo'), panel); document.body.appendChild(root);
+    if (!opcje.lekki) zegarDeszczu = setInterval(() => { if (document.hidden || !deszcz) return; for (let j = 0; j < 2; j++) { const k = deszcz.kolumny[Math.floor(Math.random() * deszcz.kolumny.length)], p = bity(Number(k.dataset.l), Math.random); k.textContent = p + '\n' + p; } }, 320);      // migotanie: dwie kolumny co 0,32 s dostają nowe cyfry
     const dl = sciezka.getTotalLength ? sciezka.getTotalLength() : 0;      // punkty leżą na ścieżce (długość da się zmierzyć dopiero po wstawieniu do strony)
     for (let i = 0; i < PUNKTY; i++) { const p = dl ? sciezka.getPointAtLength(dl * i / (PUNKTY - 1)) : { x: 18 + i * 81, y: 70 }; const c = svg('circle', { cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: '5.5' }); punkty.appendChild(c); kropki.push(c); }
     vRzecz = vWid = 0; zapalone = przydzielone = 0; ostatniaKropka = -Infinity; zegaryKropek = []; pominiete = false; rysuj(); zegar = setInterval(krok, 90);

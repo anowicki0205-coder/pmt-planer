@@ -17,7 +17,8 @@ const nachodza = u => { const k = Object.entries(u), z = []; for (let i = 0; i <
     await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(900);
     const u = await p.evaluate(uklad), n = Object.keys(u).sort().join(',');
     const pion = k => u[k] && u[k].h > u[k].w * 1.1, poziom = k => u[k] && u[k].w > u[k].h * 1.5;
-    ok(`${w}×${h}: mozaika — „Dziś” i „Dokumenty” są pionowe, kwota i „Dzień” poziome`, pion('k-dzis') && pion('k-dok') && poziom('k-bohater') && u['k-dzien'].w > u['k-dzien'].h, Object.entries(u).map(([k, v]) => `${k} ${v.w}×${v.h}`).join(', '));
+    const kw = u['k-dok'] ? u['k-dok'].h / u['k-dok'].w : 0;      // hologram dokumentów potrzebuje szerokości: kafel ma 3 kolumny i jest zbliżony do kwadratu
+    ok(`${w}×${h}: mozaika — „Dziś” jest pionowe, „Dokumenty” (hologram, 3 kolumny) prawie kwadratowe i nie węższe niż 240 px, kwota i „Dzień” poziome`, pion('k-dzis') && u['k-dok'] && u['k-dok'].w >= 240 && kw > .75 && kw < 1.5 && poziom('k-bohater') && u['k-dzien'].w > u['k-dzien'].h, Object.entries(u).map(([k, v]) => `${k} ${v.w}×${v.h}`).join(', '));
     ok(`${w}×${h}: jest kafel „Na telefon” z kodem QR (nie znika w niskim oknie)`, !!u['k-qr'] && u['k-qr'].w >= 70 && u['k-qr'].h >= 120, u['k-qr'] ? `${u['k-qr'].w}×${u['k-qr'].h}` : 'brak');
     ok(`${w}×${h}: wszystkich 7 kafli, żaden nie nachodzi na inny ani nie wychodzi poza okno`, n === 'k-bohater,k-dok,k-dzien,k-dzis,k-kal,k-kontrola,k-qr' && !nachodza(u).length && Object.values(u).every(v => v.l >= 0 && v.t >= 0 && v.r <= w && v.d <= h), nachodza(u).join(' ') + ' ' + n);
     const strona = await p.evaluate(() => { const s = document.scrollingElement; return s.scrollHeight > innerHeight + 1 || s.scrollWidth > innerWidth + 1; });

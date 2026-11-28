@@ -390,6 +390,10 @@ SILNIK
   (7) KTO ZŁOŻYŁ (od 23.11): po kliknięciu „Wyślij” aplikacja zgłasza do zakładki „Zlozone” samo zdarzenie (miesiąc, liczba plików, skrót paczki, sposób) — bez dokumentów i bez danych osobowych. To moment kliknięcia, nie potwierdzenie
   doręczenia do księgowości. Przegląd „kto złożył, kto nie”: w edytorze Apps Script uruchom funkcję odswiezKompletnosc() (albo ustaw dla niej wyzwalacz czasowy, np. codziennie rano) — powstanie zakładka „Kompletnosc”, najpierw osoby,
   które nie złożyły poprzedniego miesiąca. Zakładka powstaje też sama przy funkcji inicjalizuj.
+  (8) WYGLĄD (28.11): kafel „Dokumenty” to teraz HOLOGRAM — obrotowy pierścień kartek (po jednej na polecenie i na rozliczenie) z okresem, kwotą, paskiem zużycia limitu i miejscem na podpis; podpisana kartka zielenieje,
+  a podłoga zapala łuk. Strzałki w dolnych rogach i klawisze ←/→ obracają pierścień, klik w kartkę otwiera okno podpisu. Po wysłaniu kartki zsuwają się w paczkę, która odlatuje. Kafel ma 3 kolumny (kwota 6). Dawne probówki zniknęły.
+  W pokazie liczenia tras (panel „Układam trasy…”) leci CYFROWY DESZCZ ZER I JEDYNEK. Komunikat „Animacje mogą być wolne” usunięty — na słabej grafice aplikacja sama upraszcza deszcz (14 kolumn zamiast ok. 24, bez migotania).
+  Ruch kafla i deszczu to tylko transform/opacity; przy „Ogranicz ruch” w systemie stoją. Szczegóły i pomiary: STAN.md (wpisy 28.11).
 
 TESTY (wymagają Node + Playwright)
   testy/silnik_przegladarka.js  — silnik w przeglądarce: kwota co do grosza, limity, 5 PDF

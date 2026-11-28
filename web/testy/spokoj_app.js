@@ -23,12 +23,12 @@ const { wpiszAdres, otworz, generuj } = require('./wspolne');
   const kursor = await p.evaluate(() => ({ przechyl: [...document.querySelectorAll('.kafel')].filter(k => k.style.transform).length, iskry: document.querySelectorAll('.iskra').length, magnes: [...document.querySelectorAll('.przycisk,.kropla')].filter(e => e.style.translate).length, pylek: (document.querySelector('#pylek') || { style: {} }).style.transform || '' }));
   ok('ruch kursora nie uruchamia efektów (światło kafli, przechylanie, magnes, iskry)', (await swiatlo()) === sw0 && kursor.przechyl === 0 && kursor.iskry === 0 && kursor.magnes === 0, JSON.stringify(kursor));
 
-  // aplikacja na grafice programowej (testy) potrafi pokazać jednorazowe okno „Animacje mogą być wolne” — zamykamy je jak użytkownik, zanim zaczniemy klikać
-  const zamknijInfo = async () => { if (await p.locator('#arkusz-tlo.otwarty').count()) { await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('#arkusz-tlo.otwarty'), null, { timeout: 5000, polling: 100 }).catch(() => {}); } };
-  await zamknijInfo();
+  // decyzja właściciela: użytkownik NIE dostaje komunikatu „Animacje mogą być wolne” (dawniej okno po 3,5 s na grafice programowej, taką mają też testy) — nic nie wyskakuje, aplikacja dobiera ruch po cichu
+  await p.waitForTimeout(4500);
+  ok('brak okna „Animacje mogą być wolne” i jakiegokolwiek okna nad pulpitem na grafice programowej', !(await p.locator('#arkusz-tlo.otwarty').count()) && !/Animacje mogą być wolne/.test(await p.locator('body').innerText()));
   // funkcje bez zmian
   await p.fill('#kwota-in', '3095,26'); await p.press('#kwota-in', 'Enter'); await p.waitForTimeout(1200);
-  await zamknijInfo(); await generuj(p); await p.waitForTimeout(2500);
+  await generuj(p); await p.waitForTimeout(2500);
   ok('generowanie dokumentów działa', (await p.locator('#fiolki .fiolka').count()) >= 3);
   ok('cyfry kwoty od razu pokazują wynik (bez staczania)', (await p.locator('#b-kwota-w').getAttribute('aria-label')).replace(/\s/g, '') === '3095,26zł' && (await p.locator('#kwota .slot').count()) >= 5);
   await p.click('#podpisz'); await p.waitForSelector('#dok-siatka', { timeout: 20000 });

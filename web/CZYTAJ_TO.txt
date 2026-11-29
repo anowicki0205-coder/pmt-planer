@@ -394,6 +394,10 @@ SILNIK
   a podłoga zapala łuk. Strzałki w dolnych rogach i klawisze ←/→ obracają pierścień, klik w kartkę otwiera okno podpisu. Po wysłaniu kartki zsuwają się w paczkę, która odlatuje. Kafel ma 3 kolumny (kwota 6). Dawne probówki zniknęły.
   W pokazie liczenia tras (panel „Układam trasy…”) leci CYFROWY DESZCZ ZER I JEDYNEK. Komunikat „Animacje mogą być wolne” usunięty — na słabej grafice aplikacja sama upraszcza deszcz (14 kolumn zamiast ok. 24, bez migotania).
   Ruch kafla i deszczu to tylko transform/opacity; przy „Ogranicz ruch” w systemie stoją. Szczegóły i pomiary: STAN.md (wpisy 28.11).
+  (9) DELEGACYJAI (29.11, PROTOTYP — jeszcze niewdrożony): okno rozmowy z lokalnym asystentem. Przycisk z dymkiem w nagłówku (na telefonie „Zapytaj DelegacyjAI” w menu konta, a także Ctrl+K → „Zapytaj DelegacyjAI”).
+  Odpowiada z danych na urządzeniu: limity poleceń, dni i trasy („gdzie jadę jutro / w piątek / 16.09”), plan wizyt, sumy, podpisy, wysyłka, miejscowości, dni wolne — i podpowiada, jak coś zrobić (generowanie, podpis, wysyłka,
+  urlop, kwota, pliki, instalacja, hasło, motyw). Nie jest to model językowy: pytanie spoza listy dostaje uczciwe „nie wiem” i przycisk „Napisz uwagę”. Rozmowa zostaje w pamięci strony (znika po odświeżeniu albo po
+  „Wyczyść rozmowę”), niczego nie wysyła; migawka danych nie zawiera PESEL-u ani adresu. Kod: js/delegacyjai.js (silnik), js/rozmowa.js (okno), css/rozmowa.css. Testy: testy/delegacyjai_test.js, testy/delegacyjai_app.js.
 
 TESTY (wymagają Node + Playwright)
   testy/silnik_przegladarka.js  — silnik w przeglądarce: kwota co do grosza, limity, 5 PDF

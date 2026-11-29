@@ -6,6 +6,7 @@ import * as dostep from './dostep.js';
 import * as przen from './przeniesienie.js';
 import { zainstalujZywe } from './zywe.js';
 import { zainstalujPomoc } from './pomoc.js';
+import { zainstalujRozmowe } from './rozmowa.js';
 import { zainstalujPodpis } from './podpis.js';
 import { widowisko } from './widowisko.js';
 import { zainstalujHolo } from './holo.js';
@@ -1463,6 +1464,34 @@ function ustawStatus(t, kl) {
   for (const s of [$('#status'), $('#status-tel')]) { s.classList.toggle('podpisane', !!kl); $('span', s).textContent = t; }
 }
 
+/* ====================== migawka danych dla DelegacyjAI ====================== */
+/** Zwykły obiekt (bez DOM-u i bez zdjęć trasy) z tym, co asystent może wiedzieć: miesiąc na ekranie, plan wizyt i limity. Format: opis na początku js/delegacyjai.js. */
+function kontekstRozmowy() {
+  const dzis = isoDzis();
+  const dataPl = iso => { const d = new Date(iso); if (isNaN(d.getTime())) return ''; return `${dwa(d.getDate())}.${dwa(d.getMonth() + 1)}.${d.getFullYear()} ${dwa(d.getHours())}:${dwa(d.getMinutes())}`; };
+  let m = null;
+  if (M) {
+    m = { rok: M.rok, mies: M.mies, demo: !!M.demo, stan: M.stan, etap: etapMiesiaca(), kwota: M.kwota, suma: M.suma, stawka: M.stawka, silnik: M.silnik, tryb: M.tryb,
+      wolne: [...M.wolne].sort((a, b) => a - b), robocze: M.robocze.size,
+      dni: M.dniT.map(d => { const t = M.trasy[d]; return { d, data: t.data, km: t.km, suma: t.suma, etapy: t.etapy }; }),
+      polecenia: M.polecenia.map(p => ({ nr: p.nr, od: p.od, do: p.do, kw: p.kw })), rozliczenie: !!M.rozliczenie, podpisane: [...M.podpisane],
+      wyslane: !!M.wyslane, wyslaneKiedy: M.wyslane ? dataPl(M.wyslaneKiedy) : '' };
+  }
+  let plan = null; const P = planDoPokazania();
+  if (P) {
+    const dni = [];
+    for (const mm of P.miesiace) for (const d of mm.dni) {
+      const powt = new Map();
+      dni.push({ data: d.data, km: d.km, wizyty: d.wizyty.map((w, i) => {
+        const n = powt.get(w.adres) || 0; powt.set(w.adres, n + 1); const rec = wizytaDaj(d.data, n ? `${w.adres}#${n}` : w.adres);
+        return { g: (d.godziny && d.godziny[i]) || '', s: w.siec || w.nazwa || '', m: w.miasto || '', a: (w.adres || '').split(',')[0] || '', ok: !!(rec && rec.ok) };
+      }) });
+    }
+    plan = { przyklad: !!P.przyklad, okolica: P.okolica || '', dni: P.przyklad && dni.length ? [{ ...dni[0], data: dzis }] : dni };      // przykład: jego pierwszy dzień jest „dzisiaj” — tak jak na kaflu „Dziś”
+  }
+  return { dzis, imie: PROFIL && PROFIL.imie ? PROFIL.imie : '', fmt, limit: { pol: LIMIT_POL, dzien: LIMIT_DZIEN, min: MIN_KWOTA }, m, plan };
+}
+
 /* ====================== arkusze (okna z treścią) ====================== */
 let arkuszOtwarty = null, arkuszPoZamknieciu = null, fokusPrzed = null;
 const arkTlo = $('#arkusz-tlo'), arkTresc = $('#arkusz-tresc');
@@ -2598,8 +2627,12 @@ async function start() {
   dzwiek.init(doc); zdarzenia();
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { /* bez trwałego magazynu też działa */ }      // prosi przeglądarkę, by nie czyściła danych użytkownika (Safari/iOS i Chrome zwykle zgadzają się dla zainstalowanej aplikacji)
   const pomoc = zainstalujPomoc({ $, doc, otworzArkusz, naglowekArkusza, zamknijArkusz, arkTresc, bezZnacznikow, pokazToast, zamknijDymki });
+  /* DelegacyjAI (js/rozmowa.js + js/delegacyjai.js): lokalny asystent rozmowy. Dostaje MIGAWKĘ danych z tego urządzenia i niczego nie wysyła. */
+  const rozmowa = zainstalujRozmowe({ $, doc, root, otworzArkusz, naglowekArkusza, zamknijArkusz, arkTresc, ik, kontekst: kontekstRozmowy, zamknijDymki, pomoc,
+    arkuszPodpis, arkuszWyslij, otworzMojeDane, arkuszZmianyHasla, ustawZakladke, wybierzDzien, ustawMotyw, motywTeraz });
+  if (window.__testy) window.__pmtAI = { kontekst: kontekstRozmowy, rozmowa };      // tylko dla testów
   zainstalujZywe({
-    $, $$, doc, root, app, bento, pomoc, ruchOkno: v => { RUCH.zewn = v; }, fmt, dwa, cap, DK, DN, MIES, MIES_D, minuty, hhmm, czas, spokoj, anim, iskry, falaDotyku, pamiec, E_SPR, E_WYJ,
+    $, $$, doc, root, app, bento, pomoc, rozmowa, ruchOkno: v => { RUCH.zewn = v; }, fmt, dwa, cap, DK, DN, MIES, MIES_D, minuty, hhmm, czas, spokoj, anim, iskry, falaDotyku, pamiec, E_SPR, E_WYJ,
     stan: () => ({ M, wybrany, PROFIL, PLAN, LIMIT_DZIEN, LIMIT_POL, MIN_KWOTA, skupiony, arkuszOtwarty: !!arkuszOtwarty || dostepBlokada }),
     zorza: () => zorza, odcinkiDnia, czasyDnia,
     wybierzDzien, przelaczWolne, ustawWolne, ustawKwote, ustawZakladke, ustawMotyw, motywTeraz, skupienie, otworzMojeDane, arkuszPlan, arkuszRok, arkuszZmianyHasla, arkuszPodpis,

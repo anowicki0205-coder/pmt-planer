@@ -21,6 +21,7 @@
 <link rel="preload" href="vendor/czcionki/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/aplikacja.css">
 <link rel="stylesheet" href="css/holo.css">
+<link rel="stylesheet" href="css/rozmowa.css">
 </head>
 <body>
 
@@ -71,6 +72,7 @@
     <symbol id="i-graj" viewBox="0 0 24 24"><path d="M8.2 5.6v12.8L18.8 12z"/></symbol>
     <symbol id="i-pauza" viewBox="0 0 24 24"><path d="M8.6 6.2v11.6M15.4 6.2v11.6"/></symbol>
     <symbol id="i-pobierz" viewBox="0 0 24 24"><path d="M12 4v10M8 10.5l4 4 4-4M5 19h14"/></symbol>
+    <symbol id="i-rozmowa" viewBox="0 0 24 24"><path d="M5.5 4.5h13a2 2 0 0 1 2 2v8.2a2 2 0 0 1-2 2h-6.2L8 20v-3.3H5.5a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2z"/><path d="M12 7.6l.85 1.95 1.95.85-1.95.85L12 13.2l-.85-1.95-1.95-.85 1.95-.85z"/></symbol>
     <symbol id="i-szukaj" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.6 15.6 20 20"/></symbol>
     <symbol id="i-drukuj" viewBox="0 0 24 24"><path d="M7.5 9V4.5h9V9M7.5 17.5h-2a1.5 1.5 0 0 1-1.5-1.5v-5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5a1.5 1.5 0 0 1-1.5 1.5h-2M7.5 14.5h9v5h-9z"/></symbol>
     <symbol id="i-wyslij" viewBox="0 0 24 24"><path d="M20.5 4 3.5 10.8l6.3 2.6 2.6 6.3zM9.8 13.4 20.5 4"/></symbol>
@@ -92,6 +94,7 @@
       <span class="status" id="status" role="status"><i></i><span>Do wygenerowania</span></span>
     </div>
     <div class="prawa pigulka szklo" data-soczewka="pigulka" style="--i:2">
+      <button class="ai-wejscie ikb" type="button" id="ai" aria-label="Zapytaj DelegacyjAI" title="DelegacyjAI — zapytaj o limity, trasy i podpisy"><svg class="ik"><use href="#i-rozmowa"/></svg></button>
       <button class="szukaj ikb" type="button" id="szukaj" aria-label="Szukaj poleceń (Ctrl+K)"><svg class="ik"><use href="#i-szukaj"/></svg></button>
       <button class="dzwonek ikb" type="button" id="dzwonek" aria-label="Powiadomienia: 2 nowe" aria-expanded="false" aria-controls="dymek"><svg class="ik"><use href="#i-dzwonek"/></svg><b>2</b></button>
       <button class="uzytkownik" type="button" id="konto" aria-label="Konto" aria-expanded="false" aria-controls="konto-menu"><span class="awatar" id="awatar">?</span><span class="imie" id="imie-pasek">Moje dane</span></button>
@@ -108,6 +111,7 @@
       <div class="w">
         <div class="konto-dane"><span class="awatar" id="awatar-menu">?</span><div><b id="konto-imie">Moje dane</b><span id="konto-opis"></span></div></div>
         <button class="przycisk" type="button" id="moje-dane" style="width:100%">Moje dane</button>
+        <button class="przycisk konto-ai" type="button" id="ai-menu" style="width:100%"><svg class="ik"><use href="#i-rozmowa"/></svg>Zapytaj DelegacyjAI</button>
         <button class="przycisk konto-szukaj" type="button" id="szukaj-menu" style="width:100%"><svg class="ik"><use href="#i-szukaj"/></svg>Szukaj poleceń</button>
         <button class="przycisk" type="button" id="pokaz-przyklad" style="width:100%"><svg class="ik"><use href="#i-oko"/></svg>Pokaż przykładowy miesiąc</button>
         <div class="konto-akcje"><button class="przycisk" type="button" id="uwagi"><svg class="ik"><use href="#i-info"/></svg>Napisz uwagę</button><button class="przycisk" type="button" id="instaluj"><svg class="ik"><use href="#i-pobierz"/></svg>Na telefon</button></div>

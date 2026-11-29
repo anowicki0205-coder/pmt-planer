@@ -158,8 +158,13 @@ table{border-spacing:0}
 .gw{position:absolute;inset:-10px;opacity:var(--gwiazdy-op);transition:opacity .6s;will-change:transform}
 #gwiazdy,#migot{position:absolute;inset:10px;width:calc(100% - 20px);height:calc(100% - 20px)}
 #migot{opacity:.8}      /* migotanie prowadzi skrypt zorzy (jeden zegar zamiast osobnej animacji pełnoekranowej) */
-.horyzont{position:absolute;left:0;right:0;bottom:0;width:100%;height:14vh}
-.horyzont .g0{fill:color-mix(in srgb,var(--las-1) 70%,var(--niebo-2));opacity:.55;transition:fill .6s}
+.horyzont{position:absolute;left:0;right:0;bottom:0;width:100%;height:22vh;--mgla-hz:#4a7fa8;--snieg-hz:#dff4ff}
+.horyzont .g0{fill:color-mix(in srgb,var(--las-1) 62%,var(--niebo-2));opacity:.8;transition:fill .6s}
+.horyzont .g0c{fill:var(--las-2);opacity:.38}
+.horyzont .g0s{fill:var(--snieg-hz);opacity:.5}
+.horyzont .g0k,.horyzont .g1k{fill:none;stroke:var(--snieg-hz);stroke-width:1;opacity:.22;vector-effect:non-scaling-stroke}
+.horyzont .g1c{fill:var(--las-2);opacity:.45}
+.horyzont .hz-mgla{fill:url(#hz-mgla)}
 .horyzont .g1{fill:var(--las-1);transition:fill .6s}
 .horyzont .g2{fill:var(--las-2);transition:fill .6s}
 .mgla{position:absolute;inset:0;background:
@@ -1623,7 +1628,7 @@ html:not(.szklo-blur) .toast.szklo{--tinta:var(--tinta-toast)}
 @media (prefers-color-scheme:light){html:not(.szklo-blur):root:not([data-theme="dark"]) .arkusz-tlo{background:rgb(228 233 246/.62)}html:not(.szklo-blur):root:not([data-theme="dark"]) .paleta-tlo{background:rgb(228 233 246/.58)}}
 
 /* sylwet lasu jest statyczny, więc miękkie rozmycie kosztuje raz (warstwa w pamięci) — wygląda jak dalsza mgła i nie „rysuje się” ostro przez przezroczyste szkło */
-.horyzont{filter:blur(3px)}
+.horyzont{filter:none}
 html:not(.szklo-blur):root[data-theme="light"] .horyzont{opacity:.85}
 
 /* ============ BENTO v2: kolory wyraziste, jak w przykładzie (nasycone bloki zamiast ciemnego, dymnego szkła) ============ */
@@ -2474,3 +2479,14 @@ html.okno .scena{filter:saturate(.7)}
 .as-folder-pobierania summary{cursor:pointer;font-weight:650;min-height:2rem;display:flex;align-items:center}
 .as-folder-pobierania p{margin:.35rem 0 0}
 .as-gov-awaria{margin:.2rem 0 0;font-size:.84rem;opacity:.9}
+
+/* ============ PARALAKSA SCENY (tylko pełny ruch) ============ */
+/* kamera patrzy za kursorem: sceny dalekie przesuwają się mało, bliskie dużo (przeciwnie do kursora); własność translate nie koliduje z animacjami transform */
+@media (prefers-reduced-motion:no-preference){
+html.zyje .scena{--px:0;--py:0}
+html.zyje .scena #gw{translate:calc(var(--px)*-5px) calc(var(--py)*-2px);scale:1.03;transition:translate .7s cubic-bezier(.2,.7,.2,1)}
+html.zyje .scena #zorza{translate:calc(var(--px)*-10px) calc(var(--py)*-4px);transition:translate .7s cubic-bezier(.2,.7,.2,1)}
+html.zyje .horyzont .pl0{translate:calc(var(--px)*-9px) calc(var(--py)*-2px);transition:translate .7s cubic-bezier(.2,.7,.2,1)}
+html.zyje .horyzont .pl1{translate:calc(var(--px)*-20px) calc(var(--py)*-5px);transition:translate .7s cubic-bezier(.2,.7,.2,1)}
+html.zyje .horyzont .pl2{translate:calc(var(--px)*-38px) calc(var(--py)*-9px);transition:translate .7s cubic-bezier(.2,.7,.2,1)}
+}

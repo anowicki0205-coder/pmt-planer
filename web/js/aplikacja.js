@@ -1106,9 +1106,9 @@ void main(){
   float h=1.+u*u*1.1+u*.08;
   vec2 q=rd.xz*(h/max(rd.y,.02));
   float d=wst(q,t,1.70,.30,2.5,1.3,.04)+.72*wst(q,t*.9,2.9,.35,1.9,5.3,.06)+.62*wst(q,t*.8,4.9,.75,1.15,9.1,.13);
-  float r=.6*n1(q.x*13.+t*.5)+.4*n1(q.x*29.-t*.35);
+  float r=.6*n1(q.x*6.5+uv.y*2.4+t*.5)+.4*n1(q.x*13.-uv.y*3.1-t*.35);
   float r3=n1(q.x*4.5+t*.2);
-  float dens=d*(.3+1.45*r*r)*(.4+r3*1.);
+  float dens=d*(.62+.85*r*r)*(.4+r3*1.);
   float wag=(2.2*u+.08)*.8+.06;
   float pad=exp(-u*3.)*(1.+3.2*exp(-u*18.));
   vec3 c=mix(cZ,cC,smoothstep(.06,.5,u));
@@ -1160,8 +1160,8 @@ float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 void main(){
   vec2 uv=gl_FragCoord.xy/uOut; vec3 c=bic(uv);
   /* drobne promienie zorzy liczone dopiero tu, w pełnej rozdzielczości ekranu (pole zorzy ma 0,3 piksela, więc sam tego detalu nie niesie): tylko tam, gdzie zorza świeci, nocą */
-  float lum=max(c.r,max(c.g,c.b)); float xx=uv.x*uOut.x/uOut.y; float ray=vn(xx*340.+uT*.03)*(.55+.45*vn(xx*95.-uT*.02))+.5*vn(xx*820.);
-  c*=1.+(ray-.55)*.55*smoothstep(.12,.5,lum)*(1.-uDzien)*(1.-uv.y*.35);
+  float lum=max(c.r,max(c.g,c.b)); float xx=uv.x*uOut.x/uOut.y; float ray=vn(xx*70.+uv.y*5.+uT*.03)*(.6+.4*vn(xx*23.-uv.y*3.-uT*.02));
+  c*=1.+(ray-.5)*.2*smoothstep(.12,.5,lum)*(1.-uDzien)*(1.-uv.y*.35);
   c+=(h(gl_FragCoord.xy)+h(gl_FragCoord.yx*1.7)-1.)/255.*1.1;
   gl_FragColor=vec4(c,1.);
 }`;
@@ -1337,36 +1337,61 @@ function rysujGwiazdy() {
     if (jasna) { g.shadowColor = g.fillStyle; g.shadowBlur = 6 * dpr; } else g.shadowBlur = 0;
     g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
   }
-  /* kilka najjaśniejszych gwiazd z krzyżem dyfrakcyjnym (migoczą razem z warstwą „migot”) */
+  /* kilka najjaśniejszych gwiazd: miękka poświata i drobny jasny rdzeń, bez krzyża (jak w oku, nie jak na rysunku) — migoczą razem z warstwą „migot” */
   gb.shadowBlur = 0;
-  for (let i = 0; i < Math.max(5, Math.round(pole / 160000)); i++) {
-    const x = (.06 + rnd() * .88) * W, y = (.04 + rnd() * .5) * H, L = (10 + rnd() * 22) * dpr, c = kol[rnd() < .7 ? 0 : 3];
-    const gr = gb.createRadialGradient(x, y, 0, x, y, L * .5); gr.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},.95)`); gr.addColorStop(.18, `rgba(${c[0]},${c[1]},${c[2]},.35)`); gr.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},0)`);
-    gb.fillStyle = gr; gb.beginPath(); gb.arc(x, y, L * .5, 0, Math.PI * 2); gb.fill();
-    gb.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},.5)`; gb.lineWidth = Math.max(1, .6 * dpr);
-    gb.beginPath(); gb.moveTo(x - L, y); gb.lineTo(x + L, y); gb.moveTo(x, y - L); gb.lineTo(x, y + L); gb.stroke();
+  for (let i = 0; i < Math.max(6, Math.round(pole / 120000)); i++) {
+    const x = (.04 + rnd() * .92) * W, y = (.03 + rnd() * .62) * H, L = (7 + rnd() * 15) * dpr, c = kol[rnd() < .62 ? 0 : rnd() < .5 ? 3 : 1];
+    const gr = gb.createRadialGradient(x, y, 0, x, y, L);
+    gr.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},.9)`); gr.addColorStop(.1, `rgba(${c[0]},${c[1]},${c[2]},.34)`); gr.addColorStop(.35, `rgba(${c[0]},${c[1]},${c[2]},.07)`); gr.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},0)`);
+    gb.fillStyle = gr; gb.beginPath(); gb.arc(x, y, L, 0, Math.PI * 2); gb.fill();
+    gb.fillStyle = 'rgba(255,255,255,.95)'; gb.beginPath(); gb.arc(x, y, (.9 + rnd() * .7) * dpr, 0, Math.PI * 2); gb.fill();
   }
 }
 function rysujHoryzont() {
-  const svg = $('#horyzont'), W = Math.max(1, innerWidth), H = Math.max(40, Math.round(innerHeight * 0.14));
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  const rnd = mulberry(77);
-  let d1 = `M0 ${H}`;
-  for (let x = 0; x <= W + 8; x += 8) d1 += ` L${x} ${(H * .5 + Math.sin(x * .0036 + 1) * H * .13 + Math.sin(x * .011) * H * .05).toFixed(1)}`;
-  d1 += ` L${W} ${H} Z`;
-  let d2 = `M0 ${H}`, x = -4;
-  const baza = x => H * .80 + Math.sin(x * .0028 + 2) * H * .07 + Math.sin(x * .009) * H * .025;
-  while (x < W + 10) {
-    const tw = 4 + rnd() * 7, th = 5 + Math.pow(rnd(), 1.4) * H * .34, b0 = baza(x);
-    d2 += ` L${x.toFixed(1)} ${b0.toFixed(1)} L${(x + tw * .5).toFixed(1)} ${(b0 - th).toFixed(1)} L${(x + tw).toFixed(1)} ${baza(x + tw).toFixed(1)}`;
-    x += tw * (0.55 + rnd() * 0.5);
+  /* Trzy plany gór z reliefem + mgła między nimi + las z drzewami o piętrach.
+     Dalszy plan: ostre granie (szum „żebrowy”), czapy śniegu na szczytach, ciemniejsze strony stoków (światło z lewej), jasna kreska krawędzi.
+     Wszystko statyczne (SVG rysowane raz). */
+  const svg = $('#horyzont'), W = Math.max(1, innerWidth), H = Math.max(60, Math.round(innerHeight * 0.22));
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.overflow = 'visible';
+  const szum = seed => { const r = mulberry(seed), v = Array.from({ length: 1024 }, () => r()); return x => { const i = Math.floor(x), f = x - i, k = f * f * (3 - 2 * f); return v[i & 1023] * (1 - k) + v[(i + 1) & 1023] * k; }; };
+  const zebro = (n, x, f0, ok) => { let s = 0, a = .5, f = f0, sum = 0; for (let o = 0; o < ok; o++) { s += a * (1 - Math.abs(2 * n(x * f + o * 17.3) - 1)); sum += a; a *= .5; f *= 2.05; } return s / sum; };
+  const linia = (n, base, amp, f0, ok, krok) => { const p = []; for (let x = -90; x <= W + 90; x += krok) p.push([x, base - amp * zebro(n, x, f0, ok)]); return p; };
+  const sciezka = (p, dol) => 'M' + p[0][0] + ' ' + dol + p.map(q => ` L${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join('') + ` L${p[p.length - 1][0]} ${dol} Z`;
+  const kreska = p => 'M' + p.map(q => `${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join(' L');
+  /* plan 0 (najdalszy): wysokie granie */
+  const p0 = linia(szum(31337), H * .74, H * .62, .0042, 5, 3);
+  let snieg = '', cien0 = '';
+  for (let i = 1; i < p0.length - 1; i++) {
+    const [x, y] = p0[i];
+    const szczyt = y < H * .30 && y < p0[i - 1][1] && y <= p0[i + 1][1];
+    if (szczyt) {
+      const gl = (H * .30 - y) * .55 + 4;
+      const dl = gl * (1.2 + (x * 7 % 5) / 10);
+      snieg += `M${(x - dl).toFixed(1)} ${(y + dl * .75).toFixed(1)} L${(x - dl * .35).toFixed(1)} ${(y + dl * .55).toFixed(1)} L${(x - dl * .1).toFixed(1)} ${(y + dl * .82).toFixed(1)} L${x.toFixed(1)} ${(y + dl * .5).toFixed(1)} L${(x + dl * .22).toFixed(1)} ${(y + dl * .78).toFixed(1)} L${(x + dl * .5).toFixed(1)} ${(y + dl * .6).toFixed(1)} L${(x + dl * .9).toFixed(1)} ${(y + dl * .8).toFixed(1)} L${(x + dl * .35).toFixed(1)} ${(y + dl * .12).toFixed(1)} L${x.toFixed(1)} ${y.toFixed(1)} L${(x - dl * .5).toFixed(1)} ${(y + dl * .2).toFixed(1)} Z `;
+    }
+    const sk = (p0[i + 1][1] - p0[i - 1][1]) / (p0[i + 1][0] - p0[i - 1][0]);
+    if (sk < -.25) cien0 += `M${x.toFixed(1)} ${y.toFixed(1)} L${(x + 22).toFixed(1)} ${(y + 22 * Math.min(2.2, -sk * 1.5) + 4).toFixed(1)} L${(x + 4).toFixed(1)} ${(y + 22 * Math.min(2.2, -sk * 1.5) + 12).toFixed(1)} Z `;
   }
-  d2 += ` L${W} ${H} Z`;
-  /* dalszy plan: blada grań górska (dwa przebiegi, drobne postrzępienie), przed nią dwa dotychczasowe plany */
-  const rnd0 = mulberry(31337); let d0 = `M0 ${H}`;
-  for (let x = 0; x <= W + 4; x += 3) d0 += ` L${x} ${(H * .30 + Math.sin(x * .0021 + .4) * H * .11 + Math.sin(x * .0067 + 2) * H * .05 + Math.sin(x * .021) * H * .018 + (rnd0() - .5) * H * .012).toFixed(1)}`;
-  d0 += ` L${W} ${H} Z`;
-  svg.innerHTML = `<path class="g0" d="${d0}"/><path class="g1" d="${d1}"/><path class="g2" d="${d2}"/>`;
+  /* plan 1: niższe, łagodniejsze pasmo */
+  const p1 = linia(szum(4242), H * .86, H * .34, .0075, 4, 3);
+  let cien1 = '';
+  for (let i = 1; i < p1.length - 1; i++) { const sk = (p1[i + 1][1] - p1[i - 1][1]) / (p1[i + 1][0] - p1[i - 1][0]); if (sk > .3) cien1 += `M${p1[i][0].toFixed(1)} ${p1[i][1].toFixed(1)} L${(p1[i][0] + 16).toFixed(1)} ${(p1[i][1] + 14 + sk * 10).toFixed(1)} L${(p1[i][0] - 4).toFixed(1)} ${(p1[i][1] + 16).toFixed(1)} Z `; }
+  /* plan 2: las — drzewa o trzech piętrach, skupiska i prześwity */
+  const rnd = mulberry(77), kep = szum(909);
+  const baza = x => H * .93 + Math.sin(x * .0028 + 2) * H * .03 + Math.sin(x * .009) * H * .012;
+  let d2 = `M-100 ${H}`, x = -90;
+  while (x < W + 96) {
+    const k = kep(x * .012), th = (8 + Math.pow(rnd(), 1.5) * H * .2) * (.5 + 1.05 * k), tw = 6 + th * (.34 + rnd() * .12), b0 = baza(x), c = x + tw / 2, h0 = tw / 2, h1 = h0 * .72, h2 = h0 * .5;
+    d2 += ` L${(c - h0).toFixed(1)} ${b0.toFixed(1)} L${(c - h0 * .4).toFixed(1)} ${(b0 - th * .22).toFixed(1)} L${(c - h1).toFixed(1)} ${(b0 - th * .3).toFixed(1)} L${(c - h1 * .4).toFixed(1)} ${(b0 - th * .55).toFixed(1)} L${(c - h2).toFixed(1)} ${(b0 - th * .6).toFixed(1)} L${c.toFixed(1)} ${(b0 - th).toFixed(1)} L${(c + h2).toFixed(1)} ${(b0 - th * .6).toFixed(1)} L${(c + h1 * .4).toFixed(1)} ${(b0 - th * .55).toFixed(1)} L${(c + h1).toFixed(1)} ${(b0 - th * .3).toFixed(1)} L${(c + h0 * .4).toFixed(1)} ${(b0 - th * .22).toFixed(1)} L${(c + h0).toFixed(1)} ${b0.toFixed(1)}`;
+    x += tw * (.55 + rnd() * .5);
+  }
+  d2 += ` L${W + 110} ${H} Z`;
+  svg.innerHTML = '<defs><linearGradient id="hz-mgla" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--mgla-hz);stop-opacity:0"/><stop offset=".55" style="stop-color:var(--mgla-hz);stop-opacity:.5"/><stop offset="1" style="stop-color:var(--mgla-hz);stop-opacity:.15"/></linearGradient></defs>'
+    + `<g class="pl0"><path class="g0" d="${sciezka(p0, H)}"/><path class="g0c" d="${cien0}"/><path class="g0s" d="${snieg}"/><path class="g0k" d="${kreska(p0)}"/></g>`
+    + `<rect class="hz-mgla" x="-100" y="${(H * .35).toFixed(0)}" width="${W + 200}" height="${(H * .55).toFixed(0)}"/>`
+    + `<g class="pl1"><path class="g1" d="${sciezka(p1, H)}"/><path class="g1c" d="${cien1}"/><path class="g1k" d="${kreska(p1)}"/></g>`
+    + `<rect class="hz-mgla" x="-100" y="${(H * .6).toFixed(0)}" width="${W + 200}" height="${(H * .4).toFixed(0)}"/>`
+    + `<g class="pl2"><path class="g2" d="${d2}"/></g>`;
 }
 
 /* ====================== światło krawędzi + pochylenie ====================== */
@@ -1375,6 +1400,16 @@ function mierz() { for (const el of szkla) rects.set(el, el.getBoundingClientRec
 const sw = { x: 0, y: 0, cx: 0, cy: 0 };
 const domyslne = () => { sw.cx = innerWidth * 0.28; sw.cy = -innerHeight * 0.22; };
 domyslne(); sw.x = sw.cx; sw.y = sw.cy;
+/* paralaksa sceny: kursor przesuwa warstwy (gwiazdy, zorza, trzy plany gór, las) o różne wartości — głębia bez kosztu (same przesunięcia gotowych warstw, bez przerysowania).
+   Wartości trafiają do zmiennych --px/--py na scenie, resztę robi CSS (tylko przy html.zyje). */
+let parRaf = 0, parX = 0, parY = 0;
+function paralaksa(x, y) {
+  parX = x; parY = y;
+  if (parRaf) return;
+  parRaf = requestAnimationFrame(() => { parRaf = 0; const sc = $('.scena'); if (!sc) return; sc.style.setProperty('--px', parX.toFixed(3)); sc.style.setProperty('--py', parY.toFixed(3)); });
+}
+/* świadomy wyjątek od trybu spokojnego (prośba właściciela: głębia 3D): tylko mysz, tylko przesunięcia gotowych warstw; przy „Ogranicz ruch” w systemie CSS niczego nie rusza */
+addEventListener('pointermove', e => { if (e.pointerType === 'touch' || doc.hidden) return; paralaksa(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); }, { passive: true });
 let hover = null; const pochyl = new Map();
 let petla = 0, ostP = 0;
 /* połysk krawędzi podąża za kursorem. Każda zmiana przemalowuje krawędź szkła (maska + gradienty), a to najdroższa rzecz na komputerach bez karty graficznej —

@@ -530,3 +530,9 @@ Część backend / silnik / program / CI — zrobiona (każdy pakiet z recenzją
       LIMITY: dwie osoby z tej samej okolicy i podobnym kierunkiem nadal mogą mieć wspólne miejscowości (najwięcej ok. 85%); pewność dałby tylko wspólny rejestr na serwerze (Apps Script) — nie budowany, bo trzeba by go
       udostępnić wszystkim użytkownikom. Skrajność: 6000 zł w samych oknach wieczornych z Radomia, Poznania, Rzeszowa (kwota nadal niepełna, ok. 150–480 zł brakuje, z powtórkami) i Białegostoku, Gdańska (z powtórkami).
       Test testy_pmt.py: 3 bazy × 6 osób, średnia wspólnych w parach ≤ 65%, zero powtórek, kwoty pełne.
+
+## Tło v3 (29.11) — wdrożone
+- Gwiazdy: do 4K, pył + Droga Mleczna; najjaśniejsze z miękką poświatą (bez krzyża dyfrakcyjnego).
+- Zorza: miękkie, pochylone smugi zamiast równych pionowych słupków (shader FS i FS_POW).
+- Góry: trzy plany (granie ze śniegiem i cieniami stoków, niższe pasmo, las z drzewami o piętrach) + mgła; pas 22% wysokości ekranu, SVG rysowany raz.
+- Paralaksa sceny (świadomy wyjątek od trybu spokojnego): tylko mysz, `translate` warstw przez zmienne `--px/--py` na `.scena`; wyłączona przy „Ogranicz ruch”.

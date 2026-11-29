@@ -19,7 +19,7 @@ const WYKRYJ = () => {
     const p = pole(a.k, b.k); const mn = Math.min((a.k.r - a.k.l) * (a.k.b - a.k.t), (b.k.r - b.k.l) * (b.k.b - b.k.t));
     if (p > 6 && p / mn > 0.12) wyn.push({ rodzaj: 'NAKŁADA', a: `${opis(a.e)}„${a.t}"`, b: `${opis(b.e)}„${b.t}"`, p: Math.round(p) });
   }
-  const przyciski = [...document.querySelectorAll('button,input,select,img,.dz')].filter(widoczny);
+  const przyciski = [...document.querySelectorAll('button,input,select,img,.dz')].filter(e => e.id !== 'ai' && widoczny(e));      // #ai: pływający przycisk DelegacyjAI „wisi” nad interfejsem z założenia i da się go przesunąć; czy nie zasłania PRZYCISKÓW w pozycji domyślnej, sprawdza delegacyjai_app.js
   for (const a of tek) for (const o of przyciski) {
     if (o === a.e || o.contains(a.e) || a.e.contains(o)) continue; const r = o.getBoundingClientRect(); const k = przytnij(r, o); if (!k) continue;
     const p = pole(a.k, k); if (p > 30 && p / ((a.k.r - a.k.l) * (a.k.b - a.k.t)) > 0.2) wyn.push({ rodzaj: 'NA OBIEKCIE', a: `${opis(a.e)}„${a.t}"`, b: opis(o), p: Math.round(p) });

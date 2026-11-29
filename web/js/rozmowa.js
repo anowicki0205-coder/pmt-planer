@@ -97,8 +97,9 @@ export function zainstalujRozmowe(k) {
     let x = 0, y = 0;
     const polozenie = (nx, ny) => { const r = zakres(); x = lim(nx, MARG, r.x1); y = lim(ny, MARG, r.y1); przycisk.style.left = x.toFixed(1) + 'px'; przycisk.style.top = y.toFixed(1) + 'px'; };
     const domyslna = () => {      // prawy dolny róg; na telefonie tuż nad paskiem zakładek (jeśli jest widoczny)
-      const r = zakres(), nav = $('#zakladki'); let dol = r.y1 - 16 - PODNIES;
-      if (nav && nav.offsetHeight) { const t = nav.getBoundingClientRect().top; if (t > innerHeight * 0.5 && t < innerHeight) dol = t - r.h - 12 - PODNIES; }
+      const r = zakres(), nav = $('#zakladki'), podnies = innerHeight >= 700 ? PODNIES : 0;      // na niskich ekranach (np. 360×640) 2 cm zasłoniłoby przyciski („Plan”, strzałki kalendarza) — tam zostaje niżej
+      let dol = r.y1 - 16 - podnies;
+      if (nav && nav.offsetHeight) { const t = nav.getBoundingClientRect().top; if (t > innerHeight * 0.5 && t < innerHeight) dol = t - r.h - 12 - podnies; }
       return { x: r.x1 - 16, y: Math.min(r.y1, dol) };
     };
     const pokaz = () => { const r = zakres(); if (poz) polozenie(MARG + poz.fx * (r.x1 - MARG), MARG + poz.fy * (r.y1 - MARG)); else { const d = domyslna(); polozenie(d.x, d.y); } };

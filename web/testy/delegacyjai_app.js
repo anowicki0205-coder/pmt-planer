@@ -16,7 +16,7 @@ const { otworz } = require('./wspolne'); const fs = require('fs');
 
   ok('komputer: pływający okrągły przycisk jest widoczny; w nagłówku nie ma już ani dużego chipa, ani małej ikony', await p.locator('#ai').isVisible() && (await p.locator('.naglowek #ai, .naglowek .ai-start, .naglowek .ai-wejscie').count()) === 0 && (await p.locator('#ai-fab, #ai-menu').count()) === 0);
   { const g = await p.evaluate(() => { const e = document.querySelector('#ai'), b = e.getBoundingClientRect(), cs = getComputedStyle(e), bg = getComputedStyle(e).backgroundImage; return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height, pos: cs.position, rad: cs.borderRadius, vw: innerWidth, vh: innerHeight, bg, kolor: cs.color }; });
-    ok('prawy dolny róg: przycisk „wisi” (position: fixed) przy prawej i dolnej krawędzi okna, w całości na ekranie', g.pos === 'fixed' && g.vw - g.r >= 8 && g.vw - g.r <= 40 && g.vh - g.b >= 8 && g.vh - g.b <= 40, JSON.stringify(g));
+    ok('prawy dolny róg: przycisk „wisi” (position: fixed) przy prawej krawędzi okna, 2 cm (≈ 76 px) wyżej niż dolna krawędź (odstęp ≈ 100 px), w całości na ekranie', g.pos === 'fixed' && g.vw - g.r >= 8 && g.vw - g.r <= 40 && Math.abs((g.vh - g.b) - (24 + 2 / 2.54 * 96)) < 3, JSON.stringify(g));
     ok('forma: okrągły (promień 50 %), szerokość = wysokość ≥ 64 px, zielone tło', Math.abs(g.w - g.h) < 0.5 && g.w >= 66 && g.rad === '50%' && /rgb\(0, 228, 161\)|rgb\(0, 168, 114\)/.test(g.bg), JSON.stringify({ w: g.w, h: g.h, rad: g.rad, bg: g.bg.slice(0, 120) })); }
   /* powiększanie przy zbliżaniu kursora: 1 daleko, rośnie przy zbliżeniu (do ≈ 1,3 nad przyciskiem), wraca po oddaleniu */
   { const skala = () => p.evaluate(() => new Promise(ok => { const czytaj = () => { const m = getComputedStyle(document.querySelector('#ai')).transform; return m === 'none' ? 1 : parseFloat(m.match(/matrix\(([^,]+)/)[1]); };      // czeka, aż przejście się skończy (skala ta sama przez 8 klatek)
@@ -98,7 +98,7 @@ const { otworz } = require('./wspolne'); const fs = require('fs');
     const f = await otworz({ w: 390, h: 844, mobile: true, dsf: 2, przyklad: true }); const q = f.p;
     await q.goto(f.adres + '/index.html'); await q.waitForFunction(() => document.documentElement.classList.contains('przyklad'), null, { timeout: 120000 }); await q.waitForTimeout(1500);
     { const g = await q.evaluate(() => { const r = s => { const b = document.querySelector(s).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height }; }; return { ai: r('#ai'), nav: r('#zakladki'), vw: innerWidth, vh: innerHeight, rad: getComputedStyle(document.querySelector('#ai')).borderRadius }; });
-      ok('telefon: okrągły przycisk (≥ 66 px) wisi w prawym dolnym rogu, tuż nad paskiem zakładek, w całości na ekranie', g.ai.w >= 66 && Math.abs(g.ai.w - g.ai.h) < 0.5 && g.rad === '50%' && g.ai.b <= g.nav.t + 0.5 && g.nav.t - g.ai.b < 40 && g.vw - g.ai.r >= 8 && g.vw - g.ai.r <= 40, JSON.stringify(g)); }
+      ok('telefon: okrągły przycisk (≥ 66 px) wisi w prawym dolnym rogu, 2 cm nad paskiem zakładek, w całości na ekranie', g.ai.w >= 66 && Math.abs(g.ai.w - g.ai.h) < 0.5 && g.rad === '50%' && g.ai.b <= g.nav.t + 0.5 && Math.abs((g.nav.t - g.ai.b) - (12 + 2 / 2.54 * 96)) < 4 && g.vw - g.ai.r >= 8 && g.vw - g.ai.r <= 40, JSON.stringify(g)); }
     ok('telefon: pasek zakładek nadal ma trzy zakładki i działa (dotknięcie „Miesiąc” przełącza widok)', (await q.locator('.zakladka').count()) === 3 && await (async () => { await q.tap('.zakladka[data-tab="miesiac"]'); await q.waitForTimeout(500); return (await q.getAttribute('#aplikacja', 'data-tab')) === 'miesiac'; })());
     await q.tap('.zakladka[data-tab="dzis"]'); await q.waitForTimeout(400);
     { const cdp = await f.ctx.newCDPSession(q), start = await q.locator('#ai').boundingBox(), sx = start.x + start.width / 2, sy = start.y + start.height / 2;
@@ -125,10 +125,10 @@ const { otworz } = require('./wspolne'); const fs = require('fs');
     const srodek = async () => { const b = await q.locator('#ai').boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, b }; };
     for (const [sz, wy] of [[900, 700], [1024, 600], [1280, 800], [1920, 1080]]) {
       await q.setViewportSize({ width: sz, height: wy });
-      await q.waitForFunction(([a, b]) => innerWidth === a && innerHeight === b && Math.abs(innerWidth - document.querySelector('#ai').getBoundingClientRect().right - 24) < 20 && Math.abs(innerHeight - document.querySelector('#ai').getBoundingClientRect().bottom - 24) < 20, [sz, wy], { timeout: 15000, polling: 200 }).catch(() => {});      // duże okno renderuje się wolno (zorza liczona programowo)
+      await q.waitForFunction(([a, b]) => innerWidth === a && innerHeight === b && Math.abs(innerWidth - document.querySelector('#ai').getBoundingClientRect().right - 24) < 20 && Math.abs(innerHeight - document.querySelector('#ai').getBoundingClientRect().bottom - 100) < 20, [sz, wy], { timeout: 15000, polling: 200 }).catch(() => {});      // duże okno renderuje się wolno (zorza liczona programowo)
       await q.mouse.move(8, 8); await q.waitForTimeout(400);
       const g = await q.evaluate(() => { const b = document.querySelector('#ai').getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, vw: innerWidth, vh: innerHeight }; });
-      ok(`okno ${sz}×${wy}: przycisk w całości na ekranie, w prawym dolnym rogu`, g.l >= 8 && g.t >= 8 && g.vw - g.r >= 8 && g.vw - g.r <= 40 && g.vh - g.b >= 8 && g.vh - g.b <= 40, JSON.stringify(g));
+      ok(`okno ${sz}×${wy}: przycisk w całości na ekranie, w prawym dolnym rogu (2 cm nad dolną krawędzią)`, g.l >= 8 && g.t >= 8 && g.vw - g.r >= 8 && g.vw - g.r <= 40 && Math.abs((g.vh - g.b) - 100) < 4, JSON.stringify(g));
     }
     await q.setViewportSize({ width: 1440, height: 900 }); await q.waitForTimeout(500);
     let c = await srodek(); await q.mouse.move(c.x, c.y); await q.mouse.down(); await q.mouse.move(c.x - 100, c.y - 100, { steps: 6 });

@@ -88,7 +88,7 @@ export function zainstalujRozmowe(k) {
      Pozycja to ułamki zakresu ruchu (0…1), więc po zmianie rozmiaru okna przycisk zostaje w tym samym „miejscu” i zawsze w całości na ekranie; zapis tylko na urządzeniu (try/catch: w trybie prywatnym może go nie być). */
   const przycisk = $('#ai');
   if (przycisk) {
-    const KLUCZ = 'pmt-ui-ai-poz', MARG = 8, PROG = 6, KROK = 24;
+    const KLUCZ = 'pmt-ui-ai-poz', MARG = 8, PROG = 6, KROK = 24, PODNIES = 2 / 2.54 * 96;      // domyślna pozycja jest 2 cm (≈ 75,6 px CSS) wyżej niż sam róg — prośba właściciela
     const lim = (v, a, b) => Math.min(b, Math.max(a, v));
     let poz = null;
     try { const z = JSON.parse(localStorage.getItem(KLUCZ) || 'null'); if (z && isFinite(z.fx) && isFinite(z.fy)) poz = { fx: lim(z.fx, 0, 1), fy: lim(z.fy, 0, 1) }; } catch (e) { /* bez zapisu: pozycja domyślna */ }
@@ -97,8 +97,8 @@ export function zainstalujRozmowe(k) {
     let x = 0, y = 0;
     const polozenie = (nx, ny) => { const r = zakres(); x = lim(nx, MARG, r.x1); y = lim(ny, MARG, r.y1); przycisk.style.left = x.toFixed(1) + 'px'; przycisk.style.top = y.toFixed(1) + 'px'; };
     const domyslna = () => {      // prawy dolny róg; na telefonie tuż nad paskiem zakładek (jeśli jest widoczny)
-      const r = zakres(), nav = $('#zakladki'); let dol = r.y1 - 16;
-      if (nav && nav.offsetHeight) { const t = nav.getBoundingClientRect().top; if (t > innerHeight * 0.5 && t < innerHeight) dol = t - r.h - 12; }
+      const r = zakres(), nav = $('#zakladki'); let dol = r.y1 - 16 - PODNIES;
+      if (nav && nav.offsetHeight) { const t = nav.getBoundingClientRect().top; if (t > innerHeight * 0.5 && t < innerHeight) dol = t - r.h - 12 - PODNIES; }
       return { x: r.x1 - 16, y: Math.min(r.y1, dol) };
     };
     const pokaz = () => { const r = zakres(); if (poz) polozenie(MARG + poz.fx * (r.x1 - MARG), MARG + poz.fy * (r.y1 - MARG)); else { const d = domyslna(); polozenie(d.x, d.y); } };

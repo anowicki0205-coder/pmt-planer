@@ -45,11 +45,33 @@
 .ai-kropki{display:inline-flex;gap:.28rem;align-items:center;height:1.1rem}
 .ai-kropki i{width:.4rem;height:.4rem;border-radius:50%;background:var(--t2);opacity:.55}
 
-/* przycisk w nagłówku: na telefonie schowany (jak lupa) — wejście z menu konta */
+/* ---- wejście do rozmowy ----
+   Komputer: duży „chip” w pustym środku nagłówka (między miesiącem a kontem) — bańka z dymkiem i podpis; gdy kursor się zbliża, rośnie (js/rozmowa.js ustawia --ai-skala).
+   Telefon: okrągły przycisk obok dolnego paska zakładek (pasek zostaje bez zmian). Menu konta ma dodatkowo „Zapytaj DelegacyjAI”. */
+.ai-start{display:inline-flex;align-items:center;gap:.65rem;height:2.9rem;padding:.2rem 1.05rem .2rem .25rem;border-radius:999px;margin-left:auto;color:var(--t1);text-align:left;
+  background:var(--k08);box-shadow:inset 0 0 0 1px var(--k20),0 10px 26px -14px color-mix(in srgb,var(--cyan) 70%,transparent);
+  transform:scale(var(--ai-skala,1));transform-origin:50% 50%;transition:transform .16s ease-out,background .25s;position:relative;z-index:31;flex:none}
+.ai-start:hover{background:var(--k16)}
+.ai-start:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+.ai-bania,.ai-fab{display:grid;place-items:center;border-radius:50%;color:var(--tusz);background:linear-gradient(135deg,var(--mieta),var(--cyan));
+  box-shadow:inset 0 1.5px 1px var(--b90),0 0 18px -2px color-mix(in srgb,var(--cyan) 65%,transparent)}
+.ai-bania{width:2.45rem;height:2.45rem;flex:none}
+.ai-bania .ik{width:1.4rem;height:1.4rem}
+.ai-napis{display:flex;flex-direction:column;line-height:1.15;font-weight:680;font-size:.95rem;white-space:nowrap}
+.ai-napis small{font-weight:520;font-size:.72rem;color:var(--t2)}
+.ai-fab,.dolny .ai-fab{display:none}
 .konto-ai{display:none}
+.dolny{display:contents}
+@media (max-width:1099px){.ai-napis small{display:none}}      /* wąski nagłówek: sam napis „DelegacyjAI”, bez podpisu */
+@media (max-width:999px){.ai-napis{display:none}.ai-start{padding:.2rem}}      /* jeszcze węższy: sama bańka */
 @media (max-width:899px){
-  .naglowek .ai-wejscie{display:none}
+  .ai-start{display:none}
   .konto-ai{display:inline-flex}
+  .dolny{display:flex;flex:none;gap:8px;align-items:stretch}
+  .dolny .zakladki{flex:1;min-width:0}
+  .dolny .ai-fab{display:grid;flex:none;width:60px;height:60px;border-radius:24px;transition:transform .35s var(--e-spr)}
+  .dolny .ai-fab .ik{width:1.7rem;height:1.7rem}
+  .dolny .ai-fab:active{transform:scale(.94)}
   .ai{height:min(70dvh,34rem)}
   .ai-b{max-width:90%}
 }

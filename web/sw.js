@@ -1,6 +1,6 @@
 // PMT Planer (web) — service worker: aplikacja działa bez internetu po pierwszym uruchomieniu.
 // Plik sw.js jest GENEROWANY (narzedzia/zbuduj_sw.py): lista plików i wersja wynikają z zawartości katalogu.
-const WERSJA = '03fbb5b6de71';
+const WERSJA = '0e6e640b7670';
 const CACHE = 'pmt-web-' + WERSJA;
 const PLIKI = [
  "./",
@@ -71,17 +71,17 @@ const PLIKI = [
 const SKROTY = {
  "./css/aplikacja.css": "80ab2cdf355a866f",
  "./css/holo.css": "ac59707a2cd47da3",
- "./css/rozmowa.css": "330f4ca6dcbfc9af",
+ "./css/rozmowa.css": "f99afb30d636b635",
  "./ikony/ikona-180.png": "18889881dd7c13bd",
  "./ikony/ikona-maskable-192.png": "cb65f20940d626f2",
  "./ikony/ikona-maskable-512.png": "dbd3a136a5efdb96",
  "./ikony/logo-128.webp": "b6d1105a5f46f0b2",
  "./ikony/logo-192.png": "6f1af7c8a362f1aa",
  "./ikony/logo-512.png": "d14d554fd2207fee",
- "./index.html": "bf178b3da6380079",
+ "./index.html": "7d625154605d4e55",
  "./js/adres.js": "810fcdd2ef8c6172",
- "./js/aplikacja.js": "0ad4914e1fd7139f",
- "./js/delegacyjai.js": "45fef8bf88110132",
+ "./js/aplikacja.js": "62ff76d2501f8404",
+ "./js/delegacyjai.js": "37c505340aab91af",
  "./js/dokument_atrapa.js": "dd6c781d71e04fc8",
  "./js/dostep.js": "633c2381e8178916",
  "./js/dzwiek.js": "0438d8855ca0e7db",
@@ -98,7 +98,7 @@ const SKROTY = {
  "./js/podpis_reczny.js": "0edb49491ca0bb87",
  "./js/pomoc.js": "14a7187c8781a211",
  "./js/przeniesienie.js": "6a373490ec3038b5",
- "./js/rozmowa.js": "62965103101957e9",
+ "./js/rozmowa.js": "7919b8d90d9b403e",
  "./js/sejf.js": "c9969d31c10a7ed6",
  "./js/silnik.js": "24dffcabc4f5282c",
  "./js/silnik.worker.js": "f3fc038ad985c53d",
@@ -132,7 +132,7 @@ const SKROTY = {
  "./vendor/pyodide/pyodide.mjs": "23213d27e9dacbda",
  "./vendor/pyodide/python_stdlib.zip": "4298b6ee445cb724",
  "./vendor/qr/qrcode.mjs": "86e07bd03bcfd50b",
- "./": "bf178b3da6380079"
+ "./": "7d625154605d4e55"
 };
 /* Poprzednie pamięci z mapą skrótów (zapisaną na końcu udanej instalacji): plik o tym samym skrócie jest identyczny, więc można go skopiować. */
 async function pamieciPoprzednie() {

@@ -93,8 +93,8 @@
       <i class="dziel" aria-hidden="true"></i>
       <span class="status" id="status" role="status"><i></i><span>Do wygenerowania</span></span>
     </div>
+    <button class="ai-start" type="button" id="ai" style="--i:2" aria-label="Zapytaj DelegacyjAI" title="DelegacyjAI — zapytaj o limity, trasy i podpisy"><span class="ai-bania" aria-hidden="true"><svg class="ik"><use href="#i-rozmowa"/></svg></span><span class="ai-napis">DelegacyjAI<small>zapytaj o limity i trasy</small></span></button>
     <div class="prawa pigulka szklo" data-soczewka="pigulka" style="--i:2">
-      <button class="ai-wejscie ikb" type="button" id="ai" aria-label="Zapytaj DelegacyjAI" title="DelegacyjAI — zapytaj o limity, trasy i podpisy"><svg class="ik"><use href="#i-rozmowa"/></svg></button>
       <button class="szukaj ikb" type="button" id="szukaj" aria-label="Szukaj poleceń (Ctrl+K)"><svg class="ik"><use href="#i-szukaj"/></svg></button>
       <button class="dzwonek ikb" type="button" id="dzwonek" aria-label="Powiadomienia: 2 nowe" aria-expanded="false" aria-controls="dymek"><svg class="ik"><use href="#i-dzwonek"/></svg><b>2</b></button>
       <button class="uzytkownik" type="button" id="konto" aria-label="Konto" aria-expanded="false" aria-controls="konto-menu"><span class="awatar" id="awatar">?</span><span class="imie" id="imie-pasek">Moje dane</span></button>
@@ -283,12 +283,15 @@
     </section>
   </main>
 
+  <div class="dolny" id="dolny">
   <nav class="zakladki szklo" id="zakladki" role="tablist" aria-label="Widoki" data-soczewka="pasek" style="--i:7">
     <span class="wskaznik" id="wskaznik" aria-hidden="true"></span>
     <button class="zakladka" role="tab" type="button" data-tab="dzis" aria-selected="true"><svg class="ik"><use href="#i-cel"/></svg>Dziś</button>
     <button class="zakladka" role="tab" type="button" data-tab="miesiac" aria-selected="false"><svg class="ik"><use href="#i-kal"/></svg>Miesiąc</button>
     <button class="zakladka" role="tab" type="button" data-tab="dokumenty" aria-selected="false"><svg class="ik"><use href="#i-dok"/></svg>Dokumenty</button>
   </nav>
+  <button class="ai-fab" type="button" id="ai-fab" aria-label="Zapytaj DelegacyjAI"><svg class="ik"><use href="#i-rozmowa"/></svg></button>
+  </div>
 </div>
 
 <canvas class="pylek" id="pylek" width="520" height="520" aria-hidden="true"></canvas>

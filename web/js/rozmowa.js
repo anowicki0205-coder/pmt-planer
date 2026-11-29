@@ -84,6 +84,25 @@ export function zainstalujRozmowe(k) {
     $('#ai-czysc', arkTresc).addEventListener('click', () => { historia.length = 0; zajeta = false; otworz(); });
   }
 
-  for (const id of ['#ai', '#ai-menu']) { const b = $(id); b && b.addEventListener('click', () => { if (id === '#ai-menu') { const d = b.closest('.dymek'); if (d) { d.classList.remove('otwarty'); $('#konto').setAttribute('aria-expanded', 'false'); } } otworz(); }); }
+  for (const id of ['#ai', '#ai-menu', '#ai-fab']) { const b = $(id); b && b.addEventListener('click', () => { if (id === '#ai-menu') { const d = b.closest('.dymek'); if (d) { d.classList.remove('otwarty'); $('#konto').setAttribute('aria-expanded', 'false'); } } otworz(); }); }
+
+  /* ---------------- chip w nagłówku rośnie, gdy zbliża się do niego kursor (jak ikony w doku) ----------------
+     Świadomy wyjątek od spokojnego trybu (prośba właściciela): tylko mysz, tylko transform, jedna klatka na ruch, a przy „Ogranicz ruch” w systemie — wcale. */
+  const chip = $('#ai');
+  if (chip && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const ZASIEG = 190, MAX = 1.45;
+    let x = -1e4, y = -1e4, klatka = 0, skala = 1;
+    const ustaw = s => { if (Math.abs(s - skala) < 0.004) return; skala = s; chip.style.setProperty('--ai-skala', s.toFixed(3)); };
+    const licz = () => {
+      klatka = 0; const w = chip.offsetWidth, h = chip.offsetHeight; if (!w) { ustaw(1); return; }      // schowany (telefon)
+      const b = chip.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2;      // środek się nie zmienia przy skalowaniu od środka; rozmiar bierzemy z układu (bez skali), żeby nie było sprzężenia
+      const d = Math.hypot(Math.max(Math.abs(x - cx) - w / 2, 0), Math.max(Math.abs(y - cy) - h / 2, 0));
+      const t = Math.max(0, 1 - d / ZASIEG); ustaw(1 + (MAX - 1) * t * t * (3 - 2 * t));
+    };
+    const zaplanuj = () => { if (!klatka) klatka = requestAnimationFrame(licz); };
+    doc.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; x = e.clientX; y = e.clientY; zaplanuj(); }, { passive: true, capture: true });      // przechwytywanie: kafle, które zatrzymują zdarzenie, nie mogą zostawić przycisku powiększonego
+    doc.documentElement.addEventListener('mouseleave', () => { x = y = -1e4; zaplanuj(); });
+    addEventListener('blur', () => { x = y = -1e4; zaplanuj(); });
+  }
   return { otworz, zapytaj, historia: () => historia.slice() };
 }

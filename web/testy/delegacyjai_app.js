@@ -14,7 +14,26 @@ const { otworz } = require('./wspolne'); const fs = require('fs');
   const tekstBota = async () => (await ostatniaBot().innerText()).replace(/\s+/g, ' ');
   const zapytaj = async q => { const n = await p.locator('#ai-log .ai-w.bot:not(.ai-pisze)').count(); await p.fill('#ai-in', q); await p.keyboard.press('Enter'); await p.waitForFunction(k => document.querySelectorAll('#ai-log .ai-w.bot:not(.ai-pisze)').length > k, n, { timeout: 5000 }); return tekstBota(); };
 
-  ok('przycisk w nagłówku jest widoczny (komputer), a wejście z menu konta ukryte', await p.locator('#ai').isVisible() && !(await p.locator('#ai-menu').isVisible()));
+  ok('komputer: duży przycisk „DelegacyjAI” jest widoczny w nagłówku, a przycisk telefonu i wejście z menu konta są ukryte', await p.locator('#ai').isVisible() && /DelegacyjAI/.test(await p.locator('#ai').innerText()) && !(await p.locator('#ai-fab').isVisible()) && !(await p.locator('#ai-menu').isVisible()));
+  { const g = await p.evaluate(() => { const r = s => { const b = document.querySelector(s).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height }; }; return { chip: r('#ai'), mies: r('.naglowek .miesiac'), prawa: r('.naglowek .prawa'), bania: r('#ai .ai-bania') }; });
+    ok('komputer: przycisk stoi w pustym środku nagłówka — między miesiącem a kontem, bez nakładania, mniej więcej pośrodku luki', g.chip.l >= g.mies.r + 8 && g.chip.r <= g.prawa.l - 8 && Math.abs((g.chip.l - g.mies.r) - (g.prawa.l - g.chip.r)) < 6, JSON.stringify(g));
+    ok('komputer: bańka z dymkiem jest duża (≥ 2,2 rem) i ma kolorowe tło, a przycisk ma pełną wysokość kontrolki', g.bania.w >= 34 && g.chip.h >= 40, JSON.stringify(g.bania)); }
+  /* powiększanie przy zbliżaniu kursora: stała 1 daleko, rośnie przy zbliżeniu (≥ 1,3 tuż przy), wraca po oddaleniu */
+  { const skala = () => p.evaluate(() => new Promise(ok => { const czytaj = () => { const m = getComputedStyle(document.querySelector('#ai')).transform; return m === 'none' ? 1 : parseFloat(m.match(/matrix\(([^,]+)/)[1]); };      // czeka, aż przejście się skończy (skala ta sama przez 8 klatek)
+      let ost = czytaj(), ile = 0, n = 0; const f = () => { const v = czytaj(); ile = Math.abs(v - ost) < 0.0005 ? ile + 1 : 0; ost = v; if (ile >= 8 || ++n > 240) ok(v); else requestAnimationFrame(f); }; requestAnimationFrame(f); }));
+    const b = await p.locator('#ai').boundingBox(), cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+    await p.mouse.move(60, 860); const daleko = await skala();
+    await p.mouse.move(cx, cy + b.height / 2 + 120); const srednio = await skala();
+    await p.mouse.move(cx, cy + b.height / 2 + 10); const blisko = await skala();
+    await p.mouse.move(cx, cy); const nad = await skala();
+    await p.mouse.move(60, 860); const wrocil = await skala();
+    ok('kursor daleko: przycisk ma normalny rozmiar; w połowie drogi jest większy; tuż przy ≥ 1,3×; nad nim ~1,45×; po oddaleniu wraca', Math.abs(daleko - 1) < 0.01 && srednio > 1.02 && srednio < blisko && blisko >= 1.3 && nad >= 1.4 && nad <= 1.46 && Math.abs(wrocil - 1) < 0.01, [daleko, srednio, blisko, nad, wrocil].map(v => v.toFixed(3)).join(' / '));
+    const sk = await p.evaluate(() => { const m = document.querySelector('#ai').getBoundingClientRect(); const n = document.querySelector('.naglowek .miesiac').getBoundingClientRect(), pr = document.querySelector('.naglowek .prawa').getBoundingClientRect(); return { l: m.left, r: m.right, n: n.right, pr: pr.left }; });
+    await p.mouse.move(cx, cy); await p.waitForTimeout(350);
+    const duzy = await p.evaluate(() => { const m = document.querySelector('#ai').getBoundingClientRect(); return { l: m.left, r: m.right }; });
+    const sasiedzi = await p.evaluate(() => ({ n: document.querySelector('.naglowek .miesiac').getBoundingClientRect().right, pr: document.querySelector('.naglowek .prawa').getBoundingClientRect().left }));
+    ok('powiększony do maksimum przycisk nie wchodzi na miesiąc ani na konto', duzy.l > sasiedzi.n && duzy.r < sasiedzi.pr, JSON.stringify({ duzy, sasiedzi }));
+    await p.mouse.move(60, 860); await p.waitForTimeout(300); }
   const zadania = []; p.on('request', r => zadania.push(r.url()));
   await p.click('#ai'); await p.waitForSelector('#ai-log .ai-w', { timeout: 5000 });
   ok('okno otwiera się z tytułem DelegacyjAI i powitaniem', (await p.locator('#ark-tyt').innerText()) === 'DelegacyjAI' && /Cześć/.test(await tekstBota()), await tekstBota());
@@ -83,10 +102,15 @@ const { otworz } = require('./wspolne'); const fs = require('fs');
   {
     const f = await otworz({ w: 390, h: 844, mobile: true, dsf: 2, przyklad: true }); const q = f.p;
     await q.goto(f.adres + '/index.html'); await q.waitForFunction(() => document.documentElement.classList.contains('przyklad'), null, { timeout: 120000 }); await q.waitForTimeout(1500);
-    ok('telefon: ikona w nagłówku schowana (jak lupa), wejście jest w menu konta', !(await q.locator('#ai').isVisible()));
+    ok('telefon: przycisk z nagłówka schowany, a okrągły przycisk stoi obok paska zakładek (widoczny, w ekranie, nie na pasku)', await (async () => { const g = await q.evaluate(() => { const r = s => { const b = document.querySelector(s).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height }; }; return { chip: document.querySelector('#ai').offsetWidth, fab: r('#ai-fab'), nav: r('#zakladki'), vw: innerWidth, vh: innerHeight }; });
+      return g.chip === 0 && g.fab.w >= 56 && g.fab.l >= g.nav.r - 0.5 && g.fab.r <= g.vw + 0.5 && g.fab.b <= g.vh + 0.5 && Math.abs(g.fab.t - g.nav.t) < 3 && Math.abs(g.fab.h - g.nav.b + g.nav.t) < 3; })());
+    ok('telefon: pasek zakładek nadal ma trzy zakładki i działa (dotknięcie „Miesiąc” przełącza widok)', (await q.locator('.zakladka').count()) === 3 && await (async () => { await q.tap('.zakladka[data-tab="miesiac"]'); await q.waitForTimeout(500); return (await q.getAttribute('#aplikacja', 'data-tab')) === 'miesiac'; })());
+    await q.tap('.zakladka[data-tab="dzis"]'); await q.waitForTimeout(400);
     await q.tap('#konto'); await q.waitForTimeout(400);
-    ok('telefon: menu konta ma „Zapytaj DelegacyjAI”', await q.locator('#ai-menu').isVisible());
+    ok('telefon: menu konta ma też „Zapytaj DelegacyjAI”', await q.locator('#ai-menu').isVisible());
     await q.tap('#ai-menu'); await q.waitForSelector('#ai-log .ai-w', { timeout: 5000 }); await q.waitForTimeout(400);
+    await q.tap('.ark-zam'); await q.waitForTimeout(400); await q.tap('#ai-fab'); await q.waitForSelector('#ai-log .ai-w', { timeout: 5000 }); await q.waitForTimeout(400);
+    ok('telefon: okrągły przycisk otwiera rozmowę', (await q.locator('#ark-tyt').innerText()) === 'DelegacyjAI');
     await q.fill('#ai-in', 'ile mam do limitu?'); await q.tap('.ai-form button[type="submit"]'); await q.waitForFunction(() => /Najbliżej limitu/.test(document.querySelector('#ai-log').innerText), null, { timeout: 5000 });
     const geo = await q.evaluate(() => { const r = s => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; };
       return { okno: r('#arkusz'), log: r('#ai-log'), pole: r('#ai-in'), przycisk: r('.ai-form button'), vw: innerWidth, vh: innerHeight, poziomo: document.documentElement.scrollWidth > innerWidth + 1, logPrzewija: document.querySelector('#ai-log').scrollHeight >= document.querySelector('#ai-log').clientHeight }; });
@@ -94,6 +118,23 @@ const { otworz } = require('./wspolne'); const fs = require('fs');
     ok('telefon: lista wiadomości jest przewijana wewnątrz okna (okno nie rośnie ponad ekran)', geo.log.b <= geo.vh && geo.okno.b <= geo.vh + 1 && geo.okno.t >= -1, JSON.stringify(geo));
     await q.screenshot({ path: wyj + '/3_telefon.png' });
     ok('telefon: bez błędów w konsoli', f.bledy.length === 0, f.bledy.join(' | ').slice(0, 300)); await f.zamknij();
+  }
+
+  /* =============== położenie przycisku przy różnych szerokościach okna komputera; „Ogranicz ruch” wyłącza powiększanie =============== */
+  {
+    const w = await otworz({ w: 1440, h: 900, przyklad: true }); const q = w.p;
+    await q.goto(w.adres + '/index.html'); await q.waitForFunction(() => document.documentElement.classList.contains('przyklad'), null, { timeout: 120000 }); await q.waitForTimeout(1500);
+    for (const szer of [900, 1024, 1280, 1440, 1920]) {
+      await q.setViewportSize({ width: szer, height: 900 }); await q.waitForTimeout(500);
+      const g = await q.evaluate(() => { const r = s => { const b = document.querySelector(s).getBoundingClientRect(); return { l: b.left, r: b.right, w: b.width }; }; return { chip: r('#ai'), mies: r('.naglowek .miesiac'), prawa: r('.naglowek .prawa'), widoczny: document.querySelector('#ai').offsetWidth > 0, napis: getComputedStyle(document.querySelector('#ai .ai-napis')).display, mala: getComputedStyle(document.querySelector('#ai .ai-napis small')).display }; });
+      ok(`okno ${szer} px: przycisk widoczny, bez nakładania na miesiąc i konto (z zapasem na powiększenie 1,45×)`, g.widoczny && g.chip.l - g.mies.r >= g.chip.w * 0.225 + 4 && g.prawa.l - g.chip.r >= g.chip.w * 0.225 + 4, JSON.stringify(g));
+    }
+    await w.zamknij();
+    const r = await otworz({ w: 1440, h: 900, przyklad: true, ruch: 'reduce' }); const q2 = r.p;
+    await q2.goto(r.adres + '/index.html'); await q2.waitForFunction(() => document.documentElement.classList.contains('przyklad'), null, { timeout: 120000 }); await q2.waitForTimeout(1500);
+    const b = await q2.locator('#ai').boundingBox(); await q2.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await q2.waitForTimeout(350);
+    ok('„Ogranicz ruch” w systemie: przycisk się nie powiększa', await q2.evaluate(() => { const m = getComputedStyle(document.querySelector('#ai')).transform; return m === 'none' || Math.abs(parseFloat(m.match(/matrix\(([^,]+)/)[1]) - 1) < 0.01; }));
+    await r.zamknij();
   }
 
   /* =============== migawka danych: prawdziwa z aplikacji (przykład i nowe konto) przez silnik w Node =============== */

@@ -16,8 +16,9 @@ const { otworz } = require('./wspolne'); const fs = require('fs');
 
   ok('komputer: pływający okrągły przycisk jest widoczny; w nagłówku nie ma już ani dużego chipa, ani małej ikony', await p.locator('#ai').isVisible() && (await p.locator('.naglowek #ai, .naglowek .ai-start, .naglowek .ai-wejscie').count()) === 0 && (await p.locator('#ai-fab, #ai-menu').count()) === 0);
   { const g = await p.evaluate(() => { const e = document.querySelector('#ai'), b = e.getBoundingClientRect(), cs = getComputedStyle(e), bg = getComputedStyle(e).backgroundImage; return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height, pos: cs.position, rad: cs.borderRadius, vw: innerWidth, vh: innerHeight, bg, kolor: cs.color }; });
-    ok('prawy dolny róg: przycisk „wisi” (position: fixed) przy prawej krawędzi okna, 2 cm (≈ 76 px) wyżej niż dolna krawędź (odstęp ≈ 100 px), w całości na ekranie', g.pos === 'fixed' && g.vw - g.r >= 8 && g.vw - g.r <= 40 && Math.abs((g.vh - g.b) - (24 + 2 / 2.54 * 96)) < 3, JSON.stringify(g));
-    ok('forma: okrągły (promień 50 %), szerokość = wysokość ≥ 64 px, zielone tło', Math.abs(g.w - g.h) < 0.5 && g.w >= 66 && g.rad === '50%' && /rgb\(0, 228, 161\)|rgb\(0, 168, 114\)/.test(g.bg), JSON.stringify({ w: g.w, h: g.h, rad: g.rad, bg: g.bg.slice(0, 120) })); }
+    ok('domyślne miejsce: po prawej (24 px od krawędzi), środkiem na ok. 2/3 wysokości okna (miejsce wskazane przez właściciela), „wisi” nad interfejsem (position: fixed)', g.pos === 'fixed' && Math.abs((g.vw - g.r) - 24) < 3 && Math.abs((g.t + g.h / 2) - 0.675 * g.vh) < 4, JSON.stringify(g));
+    ok('forma: okrągły (promień 50 %), szerokość = wysokość ≥ 66 px, zielone tło', Math.abs(g.w - g.h) < 0.5 && g.w >= 66 && g.rad === '50%' && /rgb\(0, 228, 161\)|rgb\(0, 168, 114\)/.test(g.bg), JSON.stringify({ w: g.w, h: g.h, rad: g.rad, bg: g.bg.slice(0, 120) }));
+    ok('tryb spokojny (bez życia): przycisk nie ma żadnych animacji', await p.evaluate(() => document.querySelector('#ai').getAnimations({ subtree: true }).length === 0)); }
   /* powiększanie przy zbliżaniu kursora: 1 daleko, rośnie przy zbliżeniu (do ≈ 1,3 nad przyciskiem), wraca po oddaleniu */
   { const skala = () => p.evaluate(() => new Promise(ok => { const czytaj = () => { const m = getComputedStyle(document.querySelector('#ai')).transform; return m === 'none' ? 1 : parseFloat(m.match(/matrix\(([^,]+)/)[1]); };      // czeka, aż przejście się skończy (skala ta sama przez 8 klatek)
       let ost = czytaj(), ile = 0, n = 0; const f = () => { const v = czytaj(); ile = Math.abs(v - ost) < 0.0005 ? ile + 1 : 0; ost = v; if (ile >= 8 || ++n > 240) ok(v); else requestAnimationFrame(f); }; requestAnimationFrame(f); }));
@@ -30,10 +31,19 @@ const { otworz } = require('./wspolne'); const fs = require('fs');
     ok('kursor daleko: normalny rozmiar; w połowie drogi większy; tuż przy ≥ 1,2×; nad nim ≈ 1,3×; po oddaleniu wraca', Math.abs(daleko - 1) < 0.01 && srednio > 1.02 && srednio < blisko && blisko >= 1.2 && nad >= 1.27 && nad <= 1.31 && Math.abs(wrocil - 1) < 0.01, [daleko, srednio, blisko, nad, wrocil].map(v => v.toFixed(3)).join(' / '));
     await p.mouse.move(60, 200); await p.waitForTimeout(300); }
   const zadania = []; p.on('request', r => zadania.push(r.url()));
-  await p.click('#ai'); await p.waitForSelector('#ai-log .ai-w', { timeout: 5000 });
-  ok('okno otwiera się z tytułem DelegacyjAI i powitaniem', (await p.locator('#ark-tyt').innerText()) === 'DelegacyjAI' && /Cześć/.test(await tekstBota()), await tekstBota());
+  await p.click('#ai'); await p.waitForSelector('#ai-okno:not([hidden]) #ai-log .ai-w', { timeout: 5000 });
+  ok('rozmowa otwiera się jako panel z tytułem DelegacyjAI i powitaniem, a przycisk pokazuje stan (aria-expanded)', (await p.locator('#ai-tytul').innerText()) === 'DelegacyjAI' && /Cześć/.test(await tekstBota()) && (await p.getAttribute('#ai', 'aria-expanded')) === 'true', await tekstBota());
   ok('pod powitaniem są podpowiedzi (3–4), a fokus stoi w polu pytania', (await p.locator('#ai-chipy .ai-chip').count()) >= 3 && (await p.locator('#ai-chipy .ai-chip').count()) <= 4 && await p.evaluate(() => document.activeElement && document.activeElement.id === 'ai-in'));
   ok('opis pod tytułem mówi, że rozmowa nie jest wysyłana', /nigdzie nie jest wysyłana/.test(await p.locator('.ai-pod').innerText()));
+  const geo = () => p.evaluate(() => { const o = document.querySelector('#ai-okno'), a = document.querySelector('#ai'), ob = o.getBoundingClientRect(), ab = a.getBoundingClientRect(), W = a.offsetWidth, cx = (ab.left + ab.right) / 2, cy = (ab.top + ab.bottom) / 2;
+    return { okno: { l: ob.left, r: ob.right, t: ob.top, b: ob.bottom, w: ob.width, h: ob.height }, ai: { l: cx - W / 2, r: cx + W / 2, t: cy - W / 2, b: cy + W / 2 }, vw: innerWidth, vh: innerHeight, strona: o.dataset.strona, kier: o.dataset.kierunek, modalny: document.querySelector('#arkusz-tlo').classList.contains('otwarty'), inert: document.querySelector('#aplikacja').inert }; });
+  const wEkranie = g => g.okno.l >= 7.5 && g.okno.t >= 7.5 && g.okno.r <= g.vw - 7.5 && g.okno.b <= g.vh - 7.5;
+  const bezNakladania = g => g.okno.r <= g.ai.l + 1 || g.okno.l >= g.ai.r - 1 || g.okno.b <= g.ai.t + 1 || g.okno.t >= g.ai.b - 1;
+  { const g = await geo();
+    ok('panel stoi po tej samej stronie ekranu co przycisk (po prawej): prawa krawędź panelu przy prawej krawędzi przycisku, nad przyciskiem, w całości na ekranie, bez nakładania na przycisk', g.strona === 'prawa' && Math.abs(g.okno.r - g.ai.r) < 3 && g.kier === 'nad' && g.okno.b <= g.ai.t && wEkranie(g) && bezNakladania(g), JSON.stringify(g));
+    ok('panel nie jest oknem modalnym: reszta aplikacji zostaje aktywna (bez tła i bez blokady)', !g.modalny && !g.inert, JSON.stringify({ modalny: g.modalny, inert: g.inert }));
+    ok('panel nad przyciskiem nie zasłania nagłówka (wyszukiwarka, dzwonek, konto): górna krawędź panelu poniżej 64 px', g.okno.t >= 64, String(g.okno.t));
+    ok('panel ma wyraźne, prawie nieprzezroczyste tło (alfa ≥ 0,9) — tekst rozmowy jest czytelny na każdym kaflu', await p.evaluate(() => { const c = getComputedStyle(document.querySelector('#ai-okno')); const m = c.backgroundColor.match(/rgba?\(([^)]+)\)/)[1].split(',').map(Number); return (m.length < 4 ? 1 : m[3]) >= 0.9; })); }
   await p.screenshot({ path: wyj + '/1_powitanie.png' });
 
   const przed = zadania.length;
@@ -59,9 +69,9 @@ const { otworz } = require('./wspolne'); const fs = require('fs');
 
   /* przyciski akcji */
   await zapytaj('coś nie działa'); await ostatniaBot().locator('button[data-ai-akcja="uwaga"]').click(); await p.waitForSelector('#uw-tekst', { timeout: 5000 });
-  ok('przycisk „Napisz uwagę” otwiera okno uwag (na miejscu rozmowy)', (await p.locator('#ark-tyt').innerText()) === 'Napisz uwagę');
-  await p.keyboard.press('Escape'); await p.waitForTimeout(300); await p.click('#ai'); await p.waitForSelector('#ai-log .ai-w');
-  ok('po powrocie rozmowa jest zachowana (w pamięci strony)', (await p.locator('#ai-log .ai-w.ja').count()) >= 8 && (await p.locator('#ai-log .ai-w.ja').first().innerText()) === 'Ile mam do limitu?');
+  ok('przycisk „Napisz uwagę” otwiera okno uwag, a panel rozmowy chowa się pod nim', (await p.locator('#ark-tyt').innerText()) === 'Napisz uwagę' && !(await p.locator('#ai-okno').isVisible()));
+  await p.keyboard.press('Escape'); await p.waitForSelector('#ai-okno', { state: 'visible', timeout: 5000 });
+  ok('po zamknięciu okna uwag panel rozmowy wraca z zachowaną rozmową (w pamięci strony)', (await p.locator('#ai-log .ai-w.ja').count()) >= 8 && (await p.locator('#ai-log .ai-w.ja').first().innerText()) === 'Ile mam do limitu?');
   const motywPrzed = await p.evaluate(() => document.documentElement.dataset.theme || 'auto');
   const m = await zapytaj('zmień motyw'); await ostatniaBot().locator('button[data-ai-akcja="motyw"]').click(); await p.waitForTimeout(300);
   ok('„zmień motyw” → przycisk przełącza motyw i rozmowa to potwierdza', (await p.evaluate(() => document.documentElement.dataset.theme)) !== motywPrzed && /Gotowe — teraz jest (Dzień|Noc)/.test(await tekstBota()), m);
@@ -69,28 +79,62 @@ const { otworz } = require('./wspolne'); const fs = require('fs');
   await p.click('#ai-czysc'); await p.waitForTimeout(200);
   ok('„Wyczyść rozmowę” zostawia samo powitanie', (await wiadomosci().count()) === 1 && /Cześć/.test(await tekstBota()));
   await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  ok('Esc w panelu zamyka rozmowę, a fokus wraca na przycisk', !(await p.locator('#ai-okno').isVisible()) && (await p.getAttribute('#ai', 'aria-expanded')) === 'false' && await p.evaluate(() => document.activeElement && document.activeElement.id === 'ai'));
 
   /* paleta poleceń */
   await p.keyboard.press('Control+k'); await p.waitForSelector('#pal-in', { state: 'visible' }); await p.fill('#pal-in', 'delegacyjai'); await p.waitForTimeout(200);
   ok('paleta poleceń zna „Zapytaj DelegacyjAI”', /Zapytaj DelegacyjAI/.test(await p.locator('#pal-lista li[role="option"]').first().innerText()));
-  await p.keyboard.press('Enter'); await p.waitForSelector('#ai-log .ai-w', { timeout: 5000 });
-  ok('Enter w palecie otwiera rozmowę', (await p.locator('#ark-tyt').innerText()) === 'DelegacyjAI');
+  await p.keyboard.press('Enter'); await p.waitForSelector('#ai-okno:not([hidden]) #ai-log .ai-w', { timeout: 5000 });
+  ok('Enter w palecie otwiera rozmowę', (await p.locator('#ai-tytul').innerText()) === 'DelegacyjAI');
   await p.keyboard.press('Escape'); await p.waitForTimeout(300);
-  ok('Esc zamyka okno rozmowy', !(await p.locator('#ai-log').count()) || !(await p.locator('#ai-log').isVisible()));
+  ok('Esc zamyka panel rozmowy', !(await p.locator('#ai-okno').isVisible()));
+  /* przełączanie przyciskiem i krzyżykiem */
+  await p.click('#ai'); await p.waitForSelector('#ai-okno', { state: 'visible' }); await p.click('#ai'); await p.waitForTimeout(250);
+  ok('ponowne kliknięcie przycisku zamyka rozmowę', !(await p.locator('#ai-okno').isVisible()) && (await p.getAttribute('#ai', 'aria-expanded')) === 'false');
+  await p.click('#ai'); await p.waitForSelector('#ai-okno', { state: 'visible' }); await p.click('#ai-zamknij'); await p.waitForTimeout(250);
+  ok('krzyżyk w panelu zamyka rozmowę, a fokus wraca na przycisk', !(await p.locator('#ai-okno').isVisible()) && await p.evaluate(() => document.activeElement && document.activeElement.id === 'ai'));
+  /* panel podąża za przyciskiem: po lewej stronie ekranu panel jest po lewej, przy górnej krawędzi — pod przyciskiem, przy dolnej — nad nim */
+  { await p.click('#ai'); await p.waitForSelector('#ai-okno', { state: 'visible' });
+    const przeciagnij = async (x, y) => { const b = await p.locator('#ai').boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.mouse.move(x, y, { steps: 10 }); await p.mouse.up(); await p.waitForTimeout(400); };
+    await przeciagnij(200, 330); let g = await geo();
+    ok('przeciągnięty na lewą stronę przycisk zabiera panel: panel po lewej (lewe krawędzie równo), pod przyciskiem (nad nim za mało miejsca), w ekranie, bez nakładania', g.strona === 'lewa' && Math.abs(g.okno.l - g.ai.l) < 3 && g.kier === 'pod' && g.okno.t >= g.ai.b + 8 && wEkranie(g) && bezNakladania(g), JSON.stringify(g));
+    await p.screenshot({ path: wyj + '/4_panel_lewa_pod.png' });
+    await przeciagnij(1380, 80); g = await geo();
+    ok('przeciągnięty w prawy górny róg: panel po prawej, pod przyciskiem, w ekranie', g.strona === 'prawa' && Math.abs(g.okno.r - g.ai.r) < 3 && g.kier === 'pod' && g.okno.t >= g.ai.b + 8 && wEkranie(g) && bezNakladania(g), JSON.stringify(g));
+    await przeciagnij(60, 860); g = await geo();
+    ok('przeciągnięty w lewy dolny róg: panel po lewej, nad przyciskiem, w ekranie', g.strona === 'lewa' && g.kier === 'nad' && g.okno.b <= g.ai.t - 8 && wEkranie(g) && bezNakladania(g), JSON.stringify(g));
+    await p.setViewportSize({ width: 1000, height: 650 }); await p.waitForTimeout(600); g = await geo();
+    ok('po zmniejszeniu okna do 1000×650 panel zostaje w całości na ekranie i nie nakłada się na przycisk', wEkranie(g) && bezNakladania(g), JSON.stringify(g));
+    await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(500);
+    await p.keyboard.press('Escape'); await p.mouse.move(700, 450); await p.waitForTimeout(300); }
   ok('bez błędów w konsoli (komputer)', t.bledy.length === 0, t.bledy.join(' | ').slice(0, 400)); await t.zamknij();
 
   /* =============== z życiem: „pisze…” i odpowiedź po chwili =============== */
   {
     const z = await otworz({ w: 1440, h: 900, przyklad: true, bezZycia: false }); const q = z.p;
+    await z.ctx.addInitScript(() => { window.__deszczPelny = true; });      // test chodzi na grafice programowej (SwiftShader) — wymuszamy pełny wariant, jak dla zwykłej karty graficznej
     await q.goto(z.adres + '/index.html'); await q.waitForFunction(() => document.documentElement.classList.contains('przyklad') && document.documentElement.classList.contains('zyje'), null, { timeout: 120000 }); await q.waitForTimeout(1500);
-    await q.click('#ai'); await q.waitForSelector('#ai-log .ai-w'); await q.fill('#ai-in', 'ile mam do limitu?'); await q.keyboard.press('Enter');
+    const anim = () => q.evaluate(() => document.querySelector('#ai').getAnimations({ subtree: true }).filter(a => a.playState === 'running').map(a => a.animationName).sort().join(','));
+    ok('z życiem: przycisk powoli pulsuje — pierścień (zycie-ai-puls) i „oddech” (zycie-ai-oddech)', (await anim()) === 'zycie-ai-oddech,zycie-ai-puls', await anim());
+    ok('z życiem: pulsowanie jest powolne (okres 3,6 s)', await q.evaluate(() => document.querySelector('#ai').getAnimations({ subtree: true }).every(a => a.effect.getComputedTiming().duration === 3600)));
+    { const b = await q.locator('#ai').boundingBox(); await q.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await q.mouse.down(); await q.mouse.move(b.x + b.width / 2 - 40, b.y + b.height / 2 - 40, { steps: 5 }); await q.waitForTimeout(200);
+      ok('z życiem: przy przeciąganiu pulsowanie stoi', (await anim()) === '', await anim()); await q.mouse.up(); await q.waitForTimeout(500); await q.mouse.move(60, 200); await q.waitForTimeout(300); }
+    await q.click('#ai', { force: true }); await q.waitForSelector('#ai-okno:not([hidden]) #ai-log .ai-w'); await q.waitForTimeout(300);      // force: Playwright nie klika elementu, który wciąż się animuje (pulsuje); człowiek klika normalnie
+    ok('z życiem: gdy rozmowa jest otwarta, pulsowanie stoi', (await anim()) === '', await anim());
+    await q.fill('#ai-in', 'ile mam do limitu?'); await q.keyboard.press('Enter');
     await q.waitForSelector('#ai-log .ai-pisze', { timeout: 2000 });
     ok('z życiem: najpierw chwila „pisze…” (kropki), potem odpowiedź', (await q.locator('#ai-log .ai-pisze .ai-kropki i').count()) === 3);
     await q.waitForFunction(() => !document.querySelector('#ai-log .ai-pisze') && /Najbliżej limitu/.test(document.querySelector('#ai-log').innerText), null, { timeout: 4000 });
     ok('z życiem: po odpowiedzi znikają kropki, a pole znów przyjmuje pytania', (await q.locator('#ai-log .ai-pisze').count()) === 0);
-    ok('z życiem: kropki animują tylko opacity i transform (bez kosztownych właściwości)', await q.evaluate(() => { const R = [...document.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch (e) { return []; } }).filter(r => r.type === CSSRule.KEYFRAMES_RULE && /^zycie-ai-/.test(r.name));
-      return R.length === 2 && R.every(r => [...r.cssRules].every(k => [...k.style].every(pr => ['opacity', 'transform'].includes(pr)))); }));
+    await q.keyboard.press('Escape'); await q.waitForTimeout(400);
+    ok('z życiem: po zamknięciu rozmowy pulsowanie wraca', (await anim()) === 'zycie-ai-oddech,zycie-ai-puls', await anim());
+    ok('z życiem: animacje DelegacyjAI ruszają tylko opacity, transform i scale (kompozytor, bez przerysowań)', await q.evaluate(() => { const R = [...document.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch (e) { return []; } }).filter(r => r.type === CSSRule.KEYFRAMES_RULE && /^zycie-ai-/.test(r.name));
+      return R.length === 6 && R.every(r => [...r.cssRules].every(k => [...k.style].every(pr => ['opacity', 'transform', 'scale'].includes(pr)))); }));
     ok('z życiem: bez błędów w konsoli', z.bledy.length === 0, z.bledy.join(' | ').slice(0, 300)); await z.zamknij();
+    { const l = await otworz({ w: 1440, h: 900, przyklad: true, bezZycia: false }); const q2 = l.p;      // bez wymuszenia pełnego wariantu: grafika programowa → „lekko” (bez pulsowania); inaczej → pulsuje
+      await q2.goto(l.adres + '/index.html'); await q2.waitForFunction(() => document.documentElement.classList.contains('zyje') && document.documentElement.classList.contains('przyklad'), null, { timeout: 120000 }); await q2.waitForTimeout(1500);
+      const s = await q2.evaluate(() => ({ lekko: document.querySelector('#ai').dataset.lekko === '1', ile: document.querySelector('#ai').getAnimations({ subtree: true }).filter(a => a.playState === 'running').length }));
+      ok('słaba grafika (render programowy) → przycisk nie pulsuje; zwykła karta → pulsuje', s.lekko === (s.ile === 0), JSON.stringify(s)); await l.zamknij(); }
   }
 
   /* =============== telefon: wejście z menu konta, okno mieści się w ekranie =============== */
@@ -98,22 +142,24 @@ const { otworz } = require('./wspolne'); const fs = require('fs');
     const f = await otworz({ w: 390, h: 844, mobile: true, dsf: 2, przyklad: true }); const q = f.p;
     await q.goto(f.adres + '/index.html'); await q.waitForFunction(() => document.documentElement.classList.contains('przyklad'), null, { timeout: 120000 }); await q.waitForTimeout(1500);
     { const g = await q.evaluate(() => { const r = s => { const b = document.querySelector(s).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height }; }; return { ai: r('#ai'), nav: r('#zakladki'), vw: innerWidth, vh: innerHeight, rad: getComputedStyle(document.querySelector('#ai')).borderRadius }; });
-      ok('telefon: okrągły przycisk (≥ 66 px) wisi w prawym dolnym rogu, 2 cm nad paskiem zakładek, w całości na ekranie', g.ai.w >= 66 && Math.abs(g.ai.w - g.ai.h) < 0.5 && g.rad === '50%' && g.ai.b <= g.nav.t + 0.5 && Math.abs((g.nav.t - g.ai.b) - (12 + 2 / 2.54 * 96)) < 4 && g.vw - g.ai.r >= 8 && g.vw - g.ai.r <= 40, JSON.stringify(g)); }
+      ok('telefon: okrągły przycisk (≥ 66 px) wisi po prawej (24 px od krawędzi), środkiem na ok. 2/3 wysokości ekranu, nad paskiem zakładek, w całości na ekranie', g.ai.w >= 66 && Math.abs(g.ai.w - g.ai.h) < 0.5 && g.rad === '50%' && Math.abs((g.ai.t + g.ai.h / 2) - 0.675 * g.vh) < 4 && Math.abs((g.vw - g.ai.r) - 24) < 3 && g.ai.b <= g.nav.t, JSON.stringify(g)); }
     ok('telefon: pasek zakładek nadal ma trzy zakładki i działa (dotknięcie „Miesiąc” przełącza widok)', (await q.locator('.zakladka').count()) === 3 && await (async () => { await q.tap('.zakladka[data-tab="miesiac"]'); await q.waitForTimeout(500); return (await q.getAttribute('#aplikacja', 'data-tab')) === 'miesiac'; })());
     await q.tap('.zakladka[data-tab="dzis"]'); await q.waitForTimeout(400);
     { const cdp = await f.ctx.newCDPSession(q), start = await q.locator('#ai').boundingBox(), sx = start.x + start.width / 2, sy = start.y + start.height / 2;
       const dotyk = (typ, x, y) => cdp.send('Input.dispatchTouchEvent', { type: typ, touchPoints: typ === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
       await dotyk('touchStart', sx, sy); for (let k = 1; k <= 12; k++) { await dotyk('touchMove', sx + (110 - sx) * k / 12, sy + (330 - sy) * k / 12); await q.waitForTimeout(16); } await dotyk('touchEnd'); await q.waitForTimeout(500);
       const po = await q.locator('#ai').boundingBox();
-      ok('telefon: dotykowe przeciągnięcie przesuwa przycisk pod palec (bez otwierania rozmowy i bez przewijania strony)', Math.abs(po.x + po.width / 2 - 110) < 8 && Math.abs(po.y + po.height / 2 - 330) < 8 && (await q.locator('#ai-log').count()) === 0 && await q.evaluate(() => document.scrollingElement.scrollTop === 0), JSON.stringify(po));
+      ok('telefon: dotykowe przeciągnięcie przesuwa przycisk pod palec (bez otwierania rozmowy i bez przewijania strony)', Math.abs(po.x + po.width / 2 - 110) < 8 && Math.abs(po.y + po.height / 2 - 330) < 8 && !(await q.locator('#ai-okno').isVisible()) && await q.evaluate(() => document.scrollingElement.scrollTop === 0), JSON.stringify(po));
       await q.screenshot({ path: wyj + '/3c_telefon_przesuniety.png' }); }
-    await q.tap('#ai'); await q.waitForSelector('#ai-log .ai-w', { timeout: 5000 }); await q.waitForTimeout(400);
-    ok('telefon: dotknięcie przycisku otwiera rozmowę', (await q.locator('#ark-tyt').innerText()) === 'DelegacyjAI');
+    await q.tap('#ai'); await q.waitForSelector('#ai-okno:not([hidden]) #ai-log .ai-w', { timeout: 5000 }); await q.waitForTimeout(400);
+    ok('telefon: dotknięcie przycisku otwiera rozmowę', (await q.locator('#ai-tytul').innerText()) === 'DelegacyjAI');
     await q.fill('#ai-in', 'ile mam do limitu?'); await q.tap('.ai-form button[type="submit"]'); await q.waitForFunction(() => /Najbliżej limitu/.test(document.querySelector('#ai-log').innerText), null, { timeout: 5000 });
-    const geo = await q.evaluate(() => { const r = s => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; };
-      return { okno: r('#arkusz'), log: r('#ai-log'), pole: r('#ai-in'), przycisk: r('.ai-form button'), vw: innerWidth, vh: innerHeight, poziomo: document.documentElement.scrollWidth > innerWidth + 1, logPrzewija: document.querySelector('#ai-log').scrollHeight >= document.querySelector('#ai-log').clientHeight }; });
+    await q.fill('#ai-in', 'ile mam do limitu?'); await q.tap('.ai-form button[type="submit"]'); await q.waitForFunction(() => /Najbliżej limitu/.test(document.querySelector('#ai-log').innerText), null, { timeout: 5000 });
+    const geo = await q.evaluate(() => { const r = s => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width }; };
+      return { okno: r('#ai-okno'), ai: r('#ai'), log: r('#ai-log'), pole: r('#ai-in'), przycisk: r('.ai-form button'), vw: innerWidth, vh: innerHeight, poziomo: document.documentElement.scrollWidth > innerWidth + 1 }; });
     ok('telefon: pole pytania i „Wyślij” w całości na ekranie, bez poziomego przewijania', geo.pole.l >= 0 && geo.przycisk.r <= geo.vw + 0.5 && geo.pole.b <= geo.vh + 0.5 && !geo.poziomo, JSON.stringify(geo));
-    ok('telefon: lista wiadomości jest przewijana wewnątrz okna (okno nie rośnie ponad ekran)', geo.log.b <= geo.vh && geo.okno.b <= geo.vh + 1 && geo.okno.t >= -1, JSON.stringify(geo));
+    ok('telefon: panel ma szerokość ekranu bez marginesów (8 + 8 px), jest w całości na ekranie i nie nakłada się na przycisk', Math.abs(geo.okno.w - (geo.vw - 16)) < 1.5 && geo.okno.l >= 7.5 && geo.okno.r <= geo.vw - 7.5 && geo.okno.t >= 7.5 && geo.okno.b <= geo.vh - 7.5 && (geo.okno.b <= geo.ai.t + 1 || geo.okno.t >= geo.ai.b - 1), JSON.stringify(geo));
+    ok('telefon: lista wiadomości mieści się w panelu (panel nie rośnie ponad ekran)', geo.log.b <= geo.vh && geo.log.t >= 0 && geo.okno.b <= geo.vh + 1, JSON.stringify(geo));
     await q.screenshot({ path: wyj + '/3_telefon.png' });
     ok('telefon: bez błędów w konsoli', f.bledy.length === 0, f.bledy.join(' | ').slice(0, 300)); await f.zamknij();
   }
@@ -124,25 +170,26 @@ const { otworz } = require('./wspolne'); const fs = require('fs');
     await q.goto(w.adres + '/index.html'); await q.waitForFunction(() => document.documentElement.classList.contains('przyklad'), null, { timeout: 120000 }); await q.waitForTimeout(1500);
     const srodek = async () => { const b = await q.locator('#ai').boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, b }; };
     for (const [sz, wy] of [[900, 700], [1024, 600], [1280, 800], [1920, 1080]]) {
+      const oczekiwane = ok2 => (wy >= 700 ? Math.abs(ok2.srodekY - 0.675 * wy) < 4 : Math.abs((wy - ok2.dol) - 24) < 4);
       await q.setViewportSize({ width: sz, height: wy });
-      await q.waitForFunction(([a, b]) => innerWidth === a && innerHeight === b && Math.abs(innerWidth - document.querySelector('#ai').getBoundingClientRect().right - 24) < 20 && Math.abs(innerHeight - document.querySelector('#ai').getBoundingClientRect().bottom - (innerHeight >= 700 ? 100 : 24)) < 20, [sz, wy], { timeout: 15000, polling: 200 }).catch(() => {});      // duże okno renderuje się wolno (zorza liczona programowo)
-      await q.mouse.move(8, 8); await q.waitForTimeout(400);
-      const g = await q.evaluate(() => { const b = document.querySelector('#ai').getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, vw: innerWidth, vh: innerHeight }; });
-      ok(`okno ${sz}×${wy}: przycisk w całości na ekranie, w prawym dolnym rogu (2 cm nad dolną krawędzią; na ekranach niższych niż 700 px — niżej, żeby nie zasłaniać przycisków)`, g.l >= 8 && g.t >= 8 && g.vw - g.r >= 8 && g.vw - g.r <= 40 && Math.abs((g.vh - g.b) - (wy >= 700 ? 100 : 24)) < 4, JSON.stringify(g));
+      await q.waitForFunction(([a, b]) => innerWidth === a && innerHeight === b && Math.abs(innerWidth - document.querySelector('#ai').getBoundingClientRect().right - 24) < 20, [sz, wy], { timeout: 15000, polling: 200 }).catch(() => {});      // duże okno renderuje się wolno (zorza liczona programowo)
+      await q.mouse.move(8, 8); await q.waitForTimeout(500);
+      const g = await q.evaluate(() => { const b = document.querySelector('#ai').getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, dol: b.bottom, srodekY: (b.top + b.bottom) / 2, vw: innerWidth, vh: innerHeight }; });
+      ok(`okno ${sz}×${wy}: przycisk w całości na ekranie, po prawej; ${wy >= 700 ? 'środkiem na ok. 2/3 wysokości' : 'na niskim ekranie (< 700 px) nisko, żeby nie zasłaniać przycisków'}`, g.l >= 8 && g.t >= 8 && g.vw - g.r >= 8 && g.vw - g.r <= 40 && oczekiwane(g), JSON.stringify(g));
     }
     await q.setViewportSize({ width: 1440, height: 900 }); await q.waitForTimeout(500);
     let c = await srodek(); await q.mouse.move(c.x, c.y); await q.mouse.down(); await q.mouse.move(c.x - 100, c.y - 100, { steps: 6 });
     ok('w trakcie przeciągania przycisk jest „podniesiony” (klasa niesiony)', await q.evaluate(() => document.querySelector('#ai').classList.contains('niesiony')));
     await q.mouse.move(300, 300, { steps: 12 }); await q.mouse.up(); await q.waitForTimeout(500);
     c = await srodek();
-    ok('przeciągnięcie przenosi przycisk w dowolne miejsce (środek pod kursorem), a rozmowa się nie otwiera', Math.abs(c.x - 300) < 4 && Math.abs(c.y - 300) < 4 && (await q.locator('#ai-log').count()) === 0, JSON.stringify(c));
+    ok('przeciągnięcie przenosi przycisk w dowolne miejsce (środek pod kursorem), a rozmowa się nie otwiera', Math.abs(c.x - 300) < 4 && Math.abs(c.y - 300) < 4 && !(await q.locator('#ai-okno').isVisible()), JSON.stringify(c));
     await q.mouse.move(60, 200); await q.waitForTimeout(300);
     await q.mouse.move(c.x, c.y); await q.mouse.down(); await q.mouse.move(2, 2, { steps: 10 }); await q.mouse.up(); await q.waitForTimeout(400);
     c = await srodek(); ok('poza lewym górnym rogiem okna przycisk zatrzymuje się przy krawędzi (margines 8 px: środek w punkcie 42, 42)', Math.abs(c.x - 42) < 1.5 && Math.abs(c.y - 42) < 1.5, JSON.stringify(c));
     await q.mouse.move(c.x, c.y); await q.mouse.down(); await q.mouse.move(1438, 898, { steps: 10 }); await q.mouse.up(); await q.waitForTimeout(400);
     c = await srodek(); ok('poza prawym dolnym rogiem okna przycisk zatrzymuje się przy krawędzi (margines 8 px: środek w punkcie 1398, 858)', Math.abs(c.x - 1398) < 1.5 && Math.abs(c.y - 858) < 1.5, JSON.stringify(c));
     await q.mouse.move(c.x, c.y); await q.mouse.down(); await q.mouse.move(700, 120, { steps: 1 }); await q.mouse.up(); await q.waitForTimeout(400);      // szybki „rzut”: jeden duży krok myszy, dużo dalej niż rozmiar przycisku
-    { const f = await srodek(); ok('szybki rzut (jeden duży ruch myszy) też przenosi przycisk, bez otwierania rozmowy', Math.abs(f.x - 700) < 4 && Math.abs(f.y - 120) < 4 && (await q.locator('#ai-log').count()) === 0, JSON.stringify(f)); }
+    { const f = await srodek(); ok('szybki rzut (jeden duży ruch myszy) też przenosi przycisk, bez otwierania rozmowy', Math.abs(f.x - 700) < 4 && Math.abs(f.y - 120) < 4 && !(await q.locator('#ai-okno').isVisible()), JSON.stringify(f)); }
     const zap = await srodek(); await q.reload(); await q.waitForFunction(() => document.documentElement.classList.contains('przyklad'), null, { timeout: 120000 }); await q.waitForTimeout(2000);
     c = await srodek(); ok('pozycja jest zapamiętana po odświeżeniu strony', Math.abs(c.x - zap.x) < 2 && Math.abs(c.y - zap.y) < 2, JSON.stringify({ zap: [zap.x, zap.y], po: [c.x, c.y] }));
     await q.setViewportSize({ width: 1000, height: 650 }); await q.waitForTimeout(500);
@@ -150,11 +197,11 @@ const { otworz } = require('./wspolne'); const fs = require('fs');
       ok('po zmniejszeniu okna przycisk zostaje w całości na ekranie (zakres ruchu skaluje się z oknem)', g.l >= 7.5 && g.t >= 7.5 && g.r <= g.vw - 7.5 && g.b <= g.vh - 7.5, JSON.stringify(g)); }
     await q.setViewportSize({ width: 1440, height: 900 }); await q.waitForTimeout(500);
     c = await srodek(); await q.focus('#ai'); await q.keyboard.press('Shift+ArrowLeft'); await q.keyboard.press('Shift+ArrowLeft'); await q.keyboard.press('Shift+ArrowDown'); await q.waitForTimeout(300);
-    { const d = await srodek(); ok('z klawiatury: Shift + strzałki przesuwają przycisk o 24 px (2 × w lewo, 1 × w dół)', Math.abs(d.x - (c.x - 48)) < 2 && Math.abs(d.y - (c.y + 24)) < 2 && (await q.locator('#ai-log').count()) === 0, JSON.stringify({ przed: [c.x, c.y], po: [d.x, d.y] })); }
-    await q.keyboard.press('Enter'); await q.waitForSelector('#ai-log .ai-w', { timeout: 5000 });
-    ok('Enter na przycisku otwiera rozmowę, a pod oknem przycisk jest schowany', (await q.locator('#ark-tyt').innerText()) === 'DelegacyjAI' && !(await q.locator('#ai').isVisible()));
+    { const d = await srodek(); ok('z klawiatury: Shift + strzałki przesuwają przycisk o 24 px (2 × w lewo, 1 × w dół)', Math.abs(d.x - (c.x - 48)) < 2 && Math.abs(d.y - (c.y + 24)) < 2 && !(await q.locator('#ai-okno').isVisible()), JSON.stringify({ przed: [c.x, c.y], po: [d.x, d.y] })); }
+    await q.keyboard.press('Enter'); await q.waitForSelector('#ai-okno:not([hidden]) #ai-log .ai-w', { timeout: 5000 });
+    ok('Enter na przycisku otwiera rozmowę; przycisk zostaje widoczny i pokazuje stan otwarcia', (await q.locator('#ai-tytul').innerText()) === 'DelegacyjAI' && await q.locator('#ai').isVisible() && (await q.getAttribute('#ai', 'aria-expanded')) === 'true');
     await q.keyboard.press('Escape'); await q.waitForTimeout(500);
-    ok('po zamknięciu okna przycisk wraca na swoje miejsce', await q.locator('#ai').isVisible());
+    ok('Esc zamyka rozmowę, a fokus wraca na przycisk', !(await q.locator('#ai-okno').isVisible()) && await q.evaluate(() => document.activeElement && document.activeElement.id === 'ai'));
     await q.mouse.move(c.x - 400, c.y - 200); await w.zamknij();
     const r = await otworz({ w: 1440, h: 900, przyklad: true, ruch: 'reduce' }); const q2 = r.p;
     await q2.goto(r.adres + '/index.html'); await q2.waitForFunction(() => document.documentElement.classList.contains('przyklad'), null, { timeout: 120000 }); await q2.waitForTimeout(1500);
@@ -181,6 +228,43 @@ const { otworz } = require('./wspolne'); const fs = require('fs');
     await w.zamknij();
   }
 
+  /* =============== przedstawienie się po uruchomieniu: bąbel „Cześć, jestem DelegacyjAI” =============== */
+  {
+    const w = await otworz({ w: 1440, h: 900, przyklad: true, intro: true }); const q = w.p;
+    await w.ctx.addInitScript(() => { window.__aiIntro = { start: 200, zwloka: 300, czas: 3000, po: 1000, limit: 60000 }; });      // skrócone czasy (tylko testy)
+    await q.goto(w.adres + '/index.html'); await q.waitForFunction(() => document.documentElement.classList.contains('przyklad'), null, { timeout: 120000 });
+    await q.waitForSelector('#ai-wita:not([hidden])', { timeout: 30000 }); await q.waitForTimeout(300);
+    const tekst = async () => (await q.locator('#ai-wita').innerText()).replace(/\s+/g, ' ');
+    ok('po uruchomieniu DelegacyjAI przedstawia się w bąblu przy przycisku („Cześć! Jestem DelegacyjAI…”) z przyciskami „Zapytaj” i „Później”', /Cześć! Jestem DelegacyjAI\./.test(await tekst()) && /ile zostało do limitu/.test(await tekst()) && await q.locator('#ai-wita-ok').isVisible() && await q.locator('#ai-wita-pozniej').isVisible(), await tekst());
+    { const g = await q.evaluate(() => { const o = document.querySelector('#ai-wita').getBoundingClientRect(), a = document.querySelector('#ai'), ab = a.getBoundingClientRect(), W = a.offsetWidth, cx = (ab.left + ab.right) / 2, cy = (ab.top + ab.bottom) / 2; return { wita: { l: o.left, r: o.right, t: o.top, b: o.bottom }, ai: { l: cx - W / 2, r: cx + W / 2, t: cy - W / 2, b: cy + W / 2 }, vw: innerWidth, strona: document.querySelector('#ai-wita').dataset.strona, kier: document.querySelector('#ai-wita').dataset.kierunek }; });
+      ok('bąbel ma wyraźne tło (alfa ≥ 0,9)', await q.evaluate(() => { const c = getComputedStyle(document.querySelector('#ai-wita')); const m = c.backgroundColor.match(/rgba?\(([^)]+)\)/)[1].split(',').map(Number); return (m.length < 4 ? 1 : m[3]) >= 0.9; }));
+      ok('bąbel stoi po tej samej stronie ekranu co przycisk (po prawej), nad nim, w całości na ekranie, bez nakładania', g.strona === 'prawa' && Math.abs(g.wita.r - g.ai.r) < 3 && g.kier === 'nad' && g.wita.b <= g.ai.t && g.wita.l >= 7.5 && g.wita.t >= 7.5 && g.wita.r <= g.vw - 7.5, JSON.stringify(g)); }
+    await q.screenshot({ path: wyj + '/5_powitanie_babel.png' });
+    ok('licznik powitań zapisany na urządzeniu (1 z 3)', (await q.evaluate(() => localStorage.getItem('pmt-ui-ai-intro'))) === '1');
+    await q.mouse.move(60, 200);
+    await q.waitForSelector('#ai-wita', { state: 'hidden', timeout: 10000 });
+    ok('bąbel znika sam po kilkunastu sekundach (tu skróconych do 3 s), gdy kursor nie jest nad nim', true);
+    await q.reload(); await q.waitForSelector('#ai-wita:not([hidden])', { timeout: 40000 });
+    ok('przy kolejnym uruchomieniu (zanim ktoś otworzy rozmowę) bąbel pojawia się znowu', (await q.evaluate(() => localStorage.getItem('pmt-ui-ai-intro'))) === '2');
+    await q.click('#ai-wita-ok'); await q.waitForSelector('#ai-okno:not([hidden])', { timeout: 5000 });
+    ok('„Zapytaj” w bąblu otwiera rozmowę i chowa bąbel', !(await q.locator('#ai-wita').isVisible()) && (await q.locator('#ai-tytul').innerText()) === 'DelegacyjAI');
+    await q.keyboard.press('Escape'); await q.reload(); await q.waitForFunction(() => document.documentElement.classList.contains('przyklad'), null, { timeout: 120000 }); await q.waitForTimeout(6000);
+    ok('po otwarciu rozmowy bąbel nie pojawia się już przy następnych uruchomieniach', !(await q.locator('#ai-wita').isVisible()) && (await q.evaluate(() => localStorage.getItem('pmt-ui-ai-intro'))) === '2');
+    ok('powitanie: bez błędów w konsoli', w.bledy.length === 0, w.bledy.join(' | ').slice(0, 300)); await w.zamknij();
+    const x = await otworz({ w: 1440, h: 900, przyklad: true, intro: true }); const q3 = x.p;
+    await x.ctx.addInitScript(() => { window.__aiIntro = { start: 200, zwloka: 300, czas: 60000, po: 60000, limit: 60000 }; });
+    await q3.goto(x.adres + '/index.html'); await q3.waitForSelector('#ai-wita:not([hidden])', { timeout: 40000 });
+    await q3.click('#ai-wita-x'); await q3.waitForTimeout(300);
+    ok('krzyżyk w bąblu go zamyka, a przycisk zostaje na miejscu', !(await q3.locator('#ai-wita').isVisible()) && await q3.locator('#ai').isVisible());
+    await x.zamknij();
+    const y = await otworz({ w: 390, h: 844, mobile: true, dsf: 2, przyklad: true, intro: true }); const q4 = y.p;
+    await y.ctx.addInitScript(() => { window.__aiIntro = { start: 200, zwloka: 300, czas: 60000, po: 60000, limit: 60000 }; });
+    await q4.goto(y.adres + '/index.html'); await q4.waitForSelector('#ai-wita:not([hidden])', { timeout: 40000 }); await q4.waitForTimeout(400);
+    { const g = await q4.evaluate(() => { const o = document.querySelector('#ai-wita').getBoundingClientRect(), a = document.querySelector('#ai').getBoundingClientRect(); return { wita: { l: o.left, r: o.right, t: o.top, b: o.bottom }, ai: { l: a.left, r: a.right, t: a.top, b: a.bottom }, vw: innerWidth, vh: innerHeight }; });
+      ok('telefon: bąbel mieści się w ekranie, jest nad przyciskiem i po jego stronie (prawej)', g.wita.l >= 7.5 && g.wita.r <= g.vw - 7.5 && g.wita.t >= 7.5 && g.wita.b <= g.ai.t + 1 && Math.abs(g.wita.r - g.ai.r) < 3, JSON.stringify(g)); }
+    await q4.screenshot({ path: wyj + '/5b_powitanie_telefon.png' });
+    await y.zamknij();
+  }
   /* =============== migawka danych: prawdziwa z aplikacji (przykład i nowe konto) przez silnik w Node =============== */
   {
     const A = await import(require('url').pathToFileURL(require('path').join(__dirname, '..', 'js', 'delegacyjai.js')).href);

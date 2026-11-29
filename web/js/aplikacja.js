@@ -1142,7 +1142,9 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-uniform sampler2D uTex; uniform vec2 uTexSize; uniform vec2 uOut;
+uniform sampler2D uTex; uniform vec2 uTexSize; uniform vec2 uOut; uniform float uT; uniform float uDzien;
+float hh(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
+float vn(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(hh(i),hh(i+1.),f);}
 vec4 cub(float v){ vec4 n=vec4(1.,2.,3.,4.)-v; vec4 s=n*n*n; float x=s.x; float y=s.y-4.*s.x; float z=s.z-4.*s.y+6.*s.x; float w=6.-x-y-z; return vec4(x,y,z,w)*(1./6.); }
 vec3 bic(vec2 uv){
   vec2 isz=1./uTexSize; vec2 tc=uv*uTexSize-.5; vec2 f=fract(tc); tc-=f;
@@ -1157,6 +1159,9 @@ vec3 bic(vec2 uv){
 float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 void main(){
   vec2 uv=gl_FragCoord.xy/uOut; vec3 c=bic(uv);
+  /* drobne promienie zorzy liczone dopiero tu, w pełnej rozdzielczości ekranu (pole zorzy ma 0,3 piksela, więc sam tego detalu nie niesie): tylko tam, gdzie zorza świeci, nocą */
+  float lum=max(c.r,max(c.g,c.b)); float xx=uv.x*uOut.x/uOut.y; float ray=vn(xx*340.+uT*.03)*(.55+.45*vn(xx*95.-uT*.02))+.5*vn(xx*820.);
+  c*=1.+(ray-.55)*.55*smoothstep(.12,.5,lum)*(1.-uDzien)*(1.-uv.y*.35);
   c+=(h(gl_FragCoord.xy)+h(gl_FragCoord.yx*1.7)-1.)/255.*1.1;
   gl_FragColor=vec4(c,1.);
 }`;
@@ -1181,7 +1186,7 @@ function startZorza() {
     if (progB) { try { gl.deleteProgram(progB); } catch (e) { /* stary program już zwolniony */ } }
     progB = gl.createProgram(); gl.attachShader(progB, vs); gl.attachShader(progB, fsB); gl.bindAttribLocation(progB, 0, 'p'); gl.linkProgram(progB);
     if (!gl.getProgramParameter(progB, gl.LINK_STATUS)) return false;
-    for (const n of ['uTex', 'uTexSize', 'uOut']) UB[n] = gl.getUniformLocation(progB, n);
+    for (const n of ['uTex', 'uTexSize', 'uOut', 'uT', 'uDzien']) UB[n] = gl.getUniformLocation(progB, n);
     tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -1204,7 +1209,7 @@ function startZorza() {
   /* rozdzielczość: pole zorzy w 0,3 piksela CSS do tekstury, a na płótno w pikselach urządzenia (natywnie, do ZORZA_MAX_PIKSELI) gładkim powiększeniem bikubicznym */
   function rozmiar() {
     const W = innerWidth + 48, H = innerHeight + 48;
-    const dpr = Math.min(2, devicePixelRatio || 1), sk = rzadko ? .6 : Math.min(dpr, Math.sqrt(ZORZA_MAX_PIKSELI / (W * H)));
+    const dpr = Math.min(3, devicePixelRatio || 1), sk = rzadko ? .6 : Math.min(dpr, Math.sqrt(ZORZA_MAX_PIKSELI / (W * H)));
     const w = Math.max(2, Math.round(W * sk)), h = Math.max(2, Math.round(H * sk));
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     window.__zorzaWyjscie = `${w}×${h} px`;
@@ -1222,7 +1227,7 @@ function startZorza() {
     gl.uniform2f(U.uCel, st.cx, st.cy);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height);
-    gl.useProgram(progB); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.useProgram(progB); gl.uniform1f(UB.uT, T); gl.uniform1f(UB.uDzien, motywTeraz() === 'light' ? 1 : 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (migot) migot.style.opacity = (.64 + .36 * Math.sin(T * .65)).toFixed(3);       // migotanie gwiazd w rytmie zorzy: zero dodatkowych odświeżeń tła pod szkłem
   }
@@ -1298,13 +1303,29 @@ function ustawCelCiepla() {
 
 /* ====================== gwiazdy i horyzont ====================== */
 function rysujGwiazdy() {
-  const dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
+  /* Gwiazdy rysowane raz, w rozdzielczości ekranu do ok. 4K (do 9 mln pikseli na warstwę; skalowanie systemu do 3×): na ekranie 4K są ostre, nie rozmyte.
+     Warstwy: pył gwiezdny (tysiące punktów), gwiazdy właściwe w czterech barwach, pasmo Drogi Mlecznej (gęstszy pył wzdłuż ukośnej smugi) i kilka jasnych gwiazd z krzyżem dyfrakcyjnym. Koszt w czasie pracy: zero (statyczne płótna). */
+  const dpr0 = Math.min(3, devicePixelRatio || 1), dpr = Math.min(dpr0, Math.sqrt(9e6 / Math.max(1, innerWidth * innerHeight))), W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
   const a = $('#gwiazdy'), b = $('#migot');
   for (const c of [a, b]) { c.width = W; c.height = H; }
   const ga = a.getContext('2d'), gb = b.getContext('2d');
   const rnd = mulberry(20261007);
   const kol = [tokenRGB('--biel'), tokenRGB('--mieta'), tokenRGB('--burs'), tokenRGB('--cyan')].map(c => c.map(v => Math.round(v * 255)));
-  const n = Math.round(innerWidth * innerHeight / 1100);
+  const pole = innerWidth * innerHeight;
+  /* pasmo Drogi Mlecznej: ukośna smuga (od lewego dolnego do prawego górnego), rozkład gaussowski wokół osi */
+  const gauss = () => (rnd() + rnd() + rnd() + rnd() - 2) * 0.9;
+  const ax = .12, ay = .74, bx = .88, by = .18, dx = bx - ax, dy = by - ay, dl = Math.hypot(dx, dy), nx = -dy / dl, ny = dx / dl;
+  const nPyl = Math.round(pole / 160);
+  for (let i = 0; i < nPyl; i++) {
+    const milk = i < nPyl * .45;      // prawie połowa pyłu leży w paśmie
+    let x, y;
+    if (milk) { const t = rnd(), o = gauss() * .075; x = (ax + dx * t + nx * o) * W; y = (ay + dy * t + ny * o) * H; if (x < 0 || x > W || y < 0 || y > H * .9) continue; }
+    else { x = rnd() * W; y = Math.pow(rnd(), 1.3) * H * .9; }
+    const al = (milk ? .06 + rnd() * .22 : .05 + rnd() * .2) * (1 - y / H * .5), c = kol[rnd() < .86 ? 0 : rnd() < .5 ? 1 : 3];
+    ga.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${al.toFixed(3)})`;
+    const r = (.22 + rnd() * .38) * dpr; ga.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  const n = Math.round(pole / 700);
   for (let i = 0; i < n; i++) {
     const x = rnd() * W, y = Math.pow(rnd(), 1.4) * H * 0.9;
     const r = (0.3 + Math.pow(rnd(), 7) * 1.35) * dpr;
@@ -1315,6 +1336,15 @@ function rysujGwiazdy() {
     g.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${Math.min(1, al + (jasna ? .3 : 0)).toFixed(3)})`;
     if (jasna) { g.shadowColor = g.fillStyle; g.shadowBlur = 6 * dpr; } else g.shadowBlur = 0;
     g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+  /* kilka najjaśniejszych gwiazd z krzyżem dyfrakcyjnym (migoczą razem z warstwą „migot”) */
+  gb.shadowBlur = 0;
+  for (let i = 0; i < Math.max(5, Math.round(pole / 160000)); i++) {
+    const x = (.06 + rnd() * .88) * W, y = (.04 + rnd() * .5) * H, L = (10 + rnd() * 22) * dpr, c = kol[rnd() < .7 ? 0 : 3];
+    const gr = gb.createRadialGradient(x, y, 0, x, y, L * .5); gr.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},.95)`); gr.addColorStop(.18, `rgba(${c[0]},${c[1]},${c[2]},.35)`); gr.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},0)`);
+    gb.fillStyle = gr; gb.beginPath(); gb.arc(x, y, L * .5, 0, Math.PI * 2); gb.fill();
+    gb.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},.5)`; gb.lineWidth = Math.max(1, .6 * dpr);
+    gb.beginPath(); gb.moveTo(x - L, y); gb.lineTo(x + L, y); gb.moveTo(x, y - L); gb.lineTo(x, y + L); gb.stroke();
   }
 }
 function rysujHoryzont() {
@@ -1332,7 +1362,11 @@ function rysujHoryzont() {
     x += tw * (0.55 + rnd() * 0.5);
   }
   d2 += ` L${W} ${H} Z`;
-  svg.innerHTML = `<path class="g1" d="${d1}"/><path class="g2" d="${d2}"/>`;
+  /* dalszy plan: blada grań górska (dwa przebiegi, drobne postrzępienie), przed nią dwa dotychczasowe plany */
+  const rnd0 = mulberry(31337); let d0 = `M0 ${H}`;
+  for (let x = 0; x <= W + 4; x += 3) d0 += ` L${x} ${(H * .30 + Math.sin(x * .0021 + .4) * H * .11 + Math.sin(x * .0067 + 2) * H * .05 + Math.sin(x * .021) * H * .018 + (rnd0() - .5) * H * .012).toFixed(1)}`;
+  d0 += ` L${W} ${H} Z`;
+  svg.innerHTML = `<path class="g0" d="${d0}"/><path class="g1" d="${d1}"/><path class="g2" d="${d2}"/>`;
 }
 
 /* ====================== światło krawędzi + pochylenie ====================== */
@@ -2628,7 +2662,7 @@ async function start() {
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { /* bez trwałego magazynu też działa */ }      // prosi przeglądarkę, by nie czyściła danych użytkownika (Safari/iOS i Chrome zwykle zgadzają się dla zainstalowanej aplikacji)
   const pomoc = zainstalujPomoc({ $, doc, otworzArkusz, naglowekArkusza, zamknijArkusz, arkTresc, bezZnacznikow, pokazToast, zamknijDymki });
   /* DelegacyjAI (js/rozmowa.js + js/delegacyjai.js): lokalny asystent rozmowy. Dostaje MIGAWKĘ danych z tego urządzenia i niczego nie wysyła. */
-  const rozmowa = zainstalujRozmowe({ $, doc, root, otworzArkusz, naglowekArkusza, zamknijArkusz, arkTresc, ik, kontekst: kontekstRozmowy, zamknijDymki, pomoc,
+  const rozmowa = zainstalujRozmowe({ $, doc, root, otworzArkusz, naglowekArkusza, zamknijArkusz, arkTresc, ik, kontekst: kontekstRozmowy, zamknijDymki, pomoc, lekko: () => grafikaProgramowa().programowa && !window.__deszczPelny,
     arkuszPodpis, arkuszWyslij, otworzMojeDane, arkuszZmianyHasla, ustawZakladke, wybierzDzien, ustawMotyw, motywTeraz });
   if (window.__testy) window.__pmtAI = { kontekst: kontekstRozmowy, rozmowa };      // tylko dla testów
   zainstalujZywe({

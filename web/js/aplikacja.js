@@ -1352,10 +1352,10 @@ function rysujHoryzont() {
      Dalszy plan: ostre granie (szum „żebrowy”), czapy śniegu na szczytach, ciemniejsze strony stoków (światło z lewej), jasna kreska krawędzi.
      Wszystko statyczne (SVG rysowane raz). */
   const svg = $('#horyzont'), W = Math.max(1, innerWidth), H = Math.max(60, Math.round(innerHeight * 0.22));
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.overflow = 'visible';
   const szum = seed => { const r = mulberry(seed), v = Array.from({ length: 1024 }, () => r()); return x => { const i = Math.floor(x), f = x - i, k = f * f * (3 - 2 * f); return v[i & 1023] * (1 - k) + v[(i + 1) & 1023] * k; }; };
   const zebro = (n, x, f0, ok) => { let s = 0, a = .5, f = f0, sum = 0; for (let o = 0; o < ok; o++) { s += a * (1 - Math.abs(2 * n(x * f + o * 17.3) - 1)); sum += a; a *= .5; f *= 2.05; } return s / sum; };
-  const linia = (n, base, amp, f0, ok, krok) => { const p = []; for (let x = -krok; x <= W + krok; x += krok) p.push([x, base - amp * zebro(n, x, f0, ok)]); return p; };
+  const linia = (n, base, amp, f0, ok, krok) => { const p = []; for (let x = -90; x <= W + 90; x += krok) p.push([x, base - amp * zebro(n, x, f0, ok)]); return p; };
   const sciezka = (p, dol) => 'M' + p[0][0] + ' ' + dol + p.map(q => ` L${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join('') + ` L${p[p.length - 1][0]} ${dol} Z`;
   const kreska = p => 'M' + p.map(q => `${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join(' L');
   /* plan 0 (najdalszy): wysokie granie */
@@ -1379,19 +1379,19 @@ function rysujHoryzont() {
   /* plan 2: las — drzewa o trzech piętrach, skupiska i prześwity */
   const rnd = mulberry(77), kep = szum(909);
   const baza = x => H * .93 + Math.sin(x * .0028 + 2) * H * .03 + Math.sin(x * .009) * H * .012;
-  let d2 = `M-10 ${H}`, x = -8;
-  while (x < W + 14) {
+  let d2 = `M-100 ${H}`, x = -90;
+  while (x < W + 96) {
     const k = kep(x * .012), th = (8 + Math.pow(rnd(), 1.5) * H * .2) * (.5 + 1.05 * k), tw = 6 + th * (.34 + rnd() * .12), b0 = baza(x), c = x + tw / 2, h0 = tw / 2, h1 = h0 * .72, h2 = h0 * .5;
     d2 += ` L${(c - h0).toFixed(1)} ${b0.toFixed(1)} L${(c - h0 * .4).toFixed(1)} ${(b0 - th * .22).toFixed(1)} L${(c - h1).toFixed(1)} ${(b0 - th * .3).toFixed(1)} L${(c - h1 * .4).toFixed(1)} ${(b0 - th * .55).toFixed(1)} L${(c - h2).toFixed(1)} ${(b0 - th * .6).toFixed(1)} L${c.toFixed(1)} ${(b0 - th).toFixed(1)} L${(c + h2).toFixed(1)} ${(b0 - th * .6).toFixed(1)} L${(c + h1 * .4).toFixed(1)} ${(b0 - th * .55).toFixed(1)} L${(c + h1).toFixed(1)} ${(b0 - th * .3).toFixed(1)} L${(c + h0 * .4).toFixed(1)} ${(b0 - th * .22).toFixed(1)} L${(c + h0).toFixed(1)} ${b0.toFixed(1)}`;
     x += tw * (.55 + rnd() * .5);
   }
-  d2 += ` L${W + 10} ${H} Z`;
+  d2 += ` L${W + 110} ${H} Z`;
   svg.innerHTML = '<defs><linearGradient id="hz-mgla" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--mgla-hz);stop-opacity:0"/><stop offset=".55" style="stop-color:var(--mgla-hz);stop-opacity:.5"/><stop offset="1" style="stop-color:var(--mgla-hz);stop-opacity:.15"/></linearGradient></defs>'
-    + `<path class="g0" d="${sciezka(p0, H)}"/><path class="g0c" d="${cien0}"/><path class="g0s" d="${snieg}"/><path class="g0k" d="${kreska(p0)}"/>`
-    + `<rect class="hz-mgla" x="0" y="${(H * .35).toFixed(0)}" width="${W}" height="${(H * .55).toFixed(0)}"/>`
-    + `<path class="g1" d="${sciezka(p1, H)}"/><path class="g1c" d="${cien1}"/><path class="g1k" d="${kreska(p1)}"/>`
-    + `<rect class="hz-mgla" x="0" y="${(H * .6).toFixed(0)}" width="${W}" height="${(H * .4).toFixed(0)}"/>`
-    + `<path class="g2" d="${d2}"/>`;
+    + `<g class="pl0"><path class="g0" d="${sciezka(p0, H)}"/><path class="g0c" d="${cien0}"/><path class="g0s" d="${snieg}"/><path class="g0k" d="${kreska(p0)}"/></g>`
+    + `<rect class="hz-mgla" x="-100" y="${(H * .35).toFixed(0)}" width="${W + 200}" height="${(H * .55).toFixed(0)}"/>`
+    + `<g class="pl1"><path class="g1" d="${sciezka(p1, H)}"/><path class="g1c" d="${cien1}"/><path class="g1k" d="${kreska(p1)}"/></g>`
+    + `<rect class="hz-mgla" x="-100" y="${(H * .6).toFixed(0)}" width="${W + 200}" height="${(H * .4).toFixed(0)}"/>`
+    + `<g class="pl2"><path class="g2" d="${d2}"/></g>`;
 }
 
 /* ====================== światło krawędzi + pochylenie ====================== */
@@ -1400,6 +1400,16 @@ function mierz() { for (const el of szkla) rects.set(el, el.getBoundingClientRec
 const sw = { x: 0, y: 0, cx: 0, cy: 0 };
 const domyslne = () => { sw.cx = innerWidth * 0.28; sw.cy = -innerHeight * 0.22; };
 domyslne(); sw.x = sw.cx; sw.y = sw.cy;
+/* paralaksa sceny: kursor przesuwa warstwy (gwiazdy, zorza, trzy plany gór, las) o różne wartości — głębia bez kosztu (same przesunięcia gotowych warstw, bez przerysowania).
+   Wartości trafiają do zmiennych --px/--py na scenie, resztę robi CSS (tylko przy html.zyje). */
+let parRaf = 0, parX = 0, parY = 0;
+function paralaksa(x, y) {
+  parX = x; parY = y;
+  if (parRaf) return;
+  parRaf = requestAnimationFrame(() => { parRaf = 0; const sc = $('.scena'); if (!sc) return; sc.style.setProperty('--px', parX.toFixed(3)); sc.style.setProperty('--py', parY.toFixed(3)); });
+}
+/* świadomy wyjątek od trybu spokojnego (prośba właściciela: głębia 3D): tylko mysz, tylko przesunięcia gotowych warstw; przy „Ogranicz ruch” w systemie CSS niczego nie rusza */
+addEventListener('pointermove', e => { if (e.pointerType === 'touch' || doc.hidden) return; paralaksa(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); }, { passive: true });
 let hover = null; const pochyl = new Map();
 let petla = 0, ostP = 0;
 /* połysk krawędzi podąża za kursorem. Każda zmiana przemalowuje krawędź szkła (maska + gradienty), a to najdroższa rzecz na komputerach bez karty graficznej —

@@ -1628,7 +1628,7 @@ html:not(.szklo-blur) .toast.szklo{--tinta:var(--tinta-toast)}
 @media (prefers-color-scheme:light){html:not(.szklo-blur):root:not([data-theme="dark"]) .arkusz-tlo{background:rgb(228 233 246/.62)}html:not(.szklo-blur):root:not([data-theme="dark"]) .paleta-tlo{background:rgb(228 233 246/.58)}}
 
 /* sylwet lasu jest statyczny, więc miękkie rozmycie kosztuje raz (warstwa w pamięci) — wygląda jak dalsza mgła i nie „rysuje się” ostro przez przezroczyste szkło */
-.horyzont{filter:blur(.8px)}
+.horyzont{filter:none}
 html:not(.szklo-blur):root[data-theme="light"] .horyzont{opacity:.85}
 
 /* ============ BENTO v2: kolory wyraziste, jak w przykładzie (nasycone bloki zamiast ciemnego, dymnego szkła) ============ */
@@ -2479,3 +2479,14 @@ html.okno .scena{filter:saturate(.7)}
 .as-folder-pobierania summary{cursor:pointer;font-weight:650;min-height:2rem;display:flex;align-items:center}
 .as-folder-pobierania p{margin:.35rem 0 0}
 .as-gov-awaria{margin:.2rem 0 0;font-size:.84rem;opacity:.9}
+
+/* ============ PARALAKSA SCENY (tylko pełny ruch) ============ */
+/* kamera patrzy za kursorem: sceny dalekie przesuwają się mało, bliskie dużo (przeciwnie do kursora); własność translate nie koliduje z animacjami transform */
+@media (prefers-reduced-motion:no-preference){
+html.zyje .scena{--px:0;--py:0}
+html.zyje .scena #gw{translate:calc(var(--px)*-5px) calc(var(--py)*-2px);scale:1.03;transition:translate .7s cubic-bezier(.2,.7,.2,1)}
+html.zyje .scena #zorza{translate:calc(var(--px)*-10px) calc(var(--py)*-4px);transition:translate .7s cubic-bezier(.2,.7,.2,1)}
+html.zyje .horyzont .pl0{translate:calc(var(--px)*-9px) calc(var(--py)*-2px);transition:translate .7s cubic-bezier(.2,.7,.2,1)}
+html.zyje .horyzont .pl1{translate:calc(var(--px)*-20px) calc(var(--py)*-5px);transition:translate .7s cubic-bezier(.2,.7,.2,1)}
+html.zyje .horyzont .pl2{translate:calc(var(--px)*-38px) calc(var(--py)*-9px);transition:translate .7s cubic-bezier(.2,.7,.2,1)}
+}

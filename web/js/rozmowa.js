@@ -257,7 +257,7 @@ export function zainstalujRozmowe(k) {
   }
 
   /* pozycja startowa dopiero teraz: polozenie() dotyka też bąbla powitalnego, który jest tworzony wyżej */
-  pokaz(); addEventListener('resize', pokaz); setTimeout(pokaz, 1500); setTimeout(pokaz, 4500);      // układ (zwłaszcza pasek zakładek na telefonie) ustala się po wejściu aplikacji
+  pokaz(); przycisk.classList.add('gotowy'); addEventListener('resize', pokaz); setTimeout(pokaz, 1500); setTimeout(pokaz, 4500);      // układ (zwłaszcza pasek zakładek na telefonie) ustala się po wejściu aplikacji
 
   return { otworz, zamknij, przelacz, zapytaj, historia: () => historia.slice(), czyOtwarte: () => otwarte };
 }

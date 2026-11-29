@@ -84,25 +84,65 @@ export function zainstalujRozmowe(k) {
     $('#ai-czysc', arkTresc).addEventListener('click', () => { historia.length = 0; zajeta = false; otworz(); });
   }
 
-  for (const id of ['#ai', '#ai-menu', '#ai-fab']) { const b = $(id); b && b.addEventListener('click', () => { if (id === '#ai-menu') { const d = b.closest('.dymek'); if (d) { d.classList.remove('otwarty'); $('#konto').setAttribute('aria-expanded', 'false'); } } otworz(); }); }
-
-  /* ---------------- chip w nagłówku rośnie, gdy zbliża się do niego kursor (jak ikony w doku) ----------------
-     Świadomy wyjątek od spokojnego trybu (prośba właściciela): tylko mysz, tylko transform, jedna klatka na ruch, a przy „Ogranicz ruch” w systemie — wcale. */
-  const chip = $('#ai');
-  if (chip && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const ZASIEG = 190, MAX = 1.45;
-    let x = -1e4, y = -1e4, klatka = 0, skala = 1;
-    const ustaw = s => { if (Math.abs(s - skala) < 0.004) return; skala = s; chip.style.setProperty('--ai-skala', s.toFixed(3)); };
-    const licz = () => {
-      klatka = 0; const w = chip.offsetWidth, h = chip.offsetHeight; if (!w) { ustaw(1); return; }      // schowany (telefon)
-      const b = chip.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2;      // środek się nie zmienia przy skalowaniu od środka; rozmiar bierzemy z układu (bez skali), żeby nie było sprzężenia
-      const d = Math.hypot(Math.max(Math.abs(x - cx) - w / 2, 0), Math.max(Math.abs(y - cy) - h / 2, 0));
-      const t = Math.max(0, 1 - d / ZASIEG); ustaw(1 + (MAX - 1) * t * t * (3 - 2 * t));
+  /* ---------------- pływający przycisk: kliknięcie otwiera rozmowę, przeciągnięcie przesuwa go w dowolne miejsce ekranu ----------------
+     Pozycja to ułamki zakresu ruchu (0…1), więc po zmianie rozmiaru okna przycisk zostaje w tym samym „miejscu” i zawsze w całości na ekranie; zapis tylko na urządzeniu (try/catch: w trybie prywatnym może go nie być). */
+  const przycisk = $('#ai');
+  if (przycisk) {
+    const KLUCZ = 'pmt-ui-ai-poz', MARG = 8, PROG = 6, KROK = 24;
+    const lim = (v, a, b) => Math.min(b, Math.max(a, v));
+    let poz = null;
+    try { const z = JSON.parse(localStorage.getItem(KLUCZ) || 'null'); if (z && isFinite(z.fx) && isFinite(z.fy)) poz = { fx: lim(z.fx, 0, 1), fy: lim(z.fy, 0, 1) }; } catch (e) { /* bez zapisu: pozycja domyślna */ }
+    /* rozmiar 68 px ustala CSS (w tej aplikacji 1 rem to nie 16 px) */
+    const zakres = () => { const w = przycisk.offsetWidth || 68, h = przycisk.offsetHeight || 68; return { w, h, x1: Math.max(MARG, innerWidth - w - MARG), y1: Math.max(MARG, innerHeight - h - MARG) }; };
+    let x = 0, y = 0;
+    const polozenie = (nx, ny) => { const r = zakres(); x = lim(nx, MARG, r.x1); y = lim(ny, MARG, r.y1); przycisk.style.left = x.toFixed(1) + 'px'; przycisk.style.top = y.toFixed(1) + 'px'; };
+    const domyslna = () => {      // prawy dolny róg; na telefonie tuż nad paskiem zakładek (jeśli jest widoczny)
+      const r = zakres(), nav = $('#zakladki'); let dol = r.y1 - 16;
+      if (nav && nav.offsetHeight) { const t = nav.getBoundingClientRect().top; if (t > innerHeight * 0.5 && t < innerHeight) dol = t - r.h - 12; }
+      return { x: r.x1 - 16, y: Math.min(r.y1, dol) };
     };
-    const zaplanuj = () => { if (!klatka) klatka = requestAnimationFrame(licz); };
-    doc.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; x = e.clientX; y = e.clientY; zaplanuj(); }, { passive: true, capture: true });      // przechwytywanie: kafle, które zatrzymują zdarzenie, nie mogą zostawić przycisku powiększonego
-    doc.documentElement.addEventListener('mouseleave', () => { x = y = -1e4; zaplanuj(); });
-    addEventListener('blur', () => { x = y = -1e4; zaplanuj(); });
+    const pokaz = () => { const r = zakres(); if (poz) polozenie(MARG + poz.fx * (r.x1 - MARG), MARG + poz.fy * (r.y1 - MARG)); else { const d = domyslna(); polozenie(d.x, d.y); } };
+    const zapamietaj = () => { const r = zakres(); poz = { fx: r.x1 > MARG ? (x - MARG) / (r.x1 - MARG) : 1, fy: r.y1 > MARG ? (y - MARG) / (r.y1 - MARG) : 1 }; try { localStorage.setItem(KLUCZ, JSON.stringify(poz)); } catch (e) { /* bez zapisu */ } };
+    pokaz(); addEventListener('resize', pokaz); setTimeout(pokaz, 1500); setTimeout(pokaz, 4500);      // układ (zwłaszcza pasek zakładek na telefonie) ustala się po wejściu aplikacji
+
+    let chwyt = null, przeciagnietoO = -1e9;
+    /* preventDefault na pointerdown (mysz) i dragstart/selectstart: bez tego Chromium potrafi zacząć natywne przeciąganie (pointercancel) i przycisk staje w pół drogi */
+    przycisk.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; if (e.pointerType === 'mouse') e.preventDefault(); const b = przycisk.getBoundingClientRect(); chwyt = { id: e.pointerId, dx: e.clientX - (b.left + b.width / 2) + przycisk.offsetWidth / 2, dy: e.clientY - (b.top + b.height / 2) + przycisk.offsetHeight / 2, x0: e.clientX, y0: e.clientY, ruszyl: false };
+      try { przycisk.setPointerCapture(e.pointerId); } catch (x) { /* bez przechwycenia */ }      // od razu: szybki ruch myszy potrafi w jednym kroku wyjść poza przycisk, zanim przeciąganie „złapie”
+    });
+    przycisk.addEventListener('pointermove', e => {
+      if (!chwyt || e.pointerId !== chwyt.id) return;
+      if (!chwyt.ruszyl) { if (Math.hypot(e.clientX - chwyt.x0, e.clientY - chwyt.y0) < PROG) return; chwyt.ruszyl = true; przycisk.classList.add('niesiony'); }
+      polozenie(e.clientX - chwyt.dx, e.clientY - chwyt.dy);
+    });
+    const puszczony = e => { if (!chwyt || (e && e.pointerId !== chwyt.id)) return; const ruszyl = chwyt.ruszyl; chwyt = null; przycisk.classList.remove('niesiony'); if (ruszyl) { przeciagnietoO = performance.now(); zapamietaj(); } };
+    przycisk.addEventListener('dragstart', e => e.preventDefault()); przycisk.addEventListener('selectstart', e => e.preventDefault());
+    przycisk.addEventListener('pointerup', puszczony); przycisk.addEventListener('pointercancel', puszczony); przycisk.addEventListener('lostpointercapture', puszczony);
+    przycisk.addEventListener('click', () => { if (performance.now() - przeciagnietoO < 400) return; otworz(); });      // po przeciągnięciu przeglądarka wysyła jeszcze „click” — nie ma otwierać rozmowy
+    przycisk.addEventListener('keydown', e => {      // z klawiatury: Shift + strzałki przesuwają o 24 px
+      const d = e.shiftKey && { ArrowLeft: [-KROK, 0], ArrowRight: [KROK, 0], ArrowUp: [0, -KROK], ArrowDown: [0, KROK] }[e.key]; if (!d) return;
+      e.preventDefault(); polozenie(x + d[0], y + d[1]); zapamietaj();
+    });
+    const tlo = $('#arkusz-tlo');      // pod otwartym oknem (rozmowa, podpis, logowanie…) przycisk jest schowany
+    if (tlo && typeof MutationObserver === 'function') { const f = () => przycisk.classList.toggle('schowany', tlo.classList.contains('otwarty')); new MutationObserver(f).observe(tlo, { attributes: true, attributeFilter: ['class'] }); f(); }
+
+    /* ---------------- przycisk rośnie, gdy zbliża się kursor (jak ikony w doku) ----------------
+       Świadomy wyjątek od spokojnego trybu (prośba właściciela): tylko mysz, tylko transform, jedna klatka na ruch, a przy „Ogranicz ruch” w systemie — wcale. */
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const ZASIEG = 170, MAX = 1.3;
+      let mx = -1e4, my = -1e4, klatka = 0, skala = 1;
+      const ustaw = v => { if (Math.abs(v - skala) < 0.004) return; skala = v; przycisk.style.setProperty('--ai-skala', v.toFixed(3)); };
+      const licz = () => {
+        klatka = 0; const w = przycisk.offsetWidth, h = przycisk.offsetHeight; if (!w) { ustaw(1); return; }
+        const b = przycisk.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2;      // środek się nie zmienia przy skalowaniu od środka; rozmiar bierzemy z układu (bez skali), żeby nie było sprzężenia
+        const d = Math.hypot(Math.max(Math.abs(mx - cx) - w / 2, 0), Math.max(Math.abs(my - cy) - h / 2, 0));
+        const t = Math.max(0, 1 - d / ZASIEG); ustaw(1 + (MAX - 1) * t * t * (3 - 2 * t));
+      };
+      const zaplanuj = () => { if (!klatka) klatka = requestAnimationFrame(licz); };
+      doc.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; mx = e.clientX; my = e.clientY; zaplanuj(); }, { passive: true, capture: true });      // przechwytywanie: kafle, które zatrzymują zdarzenie, nie mogą zostawić przycisku powiększonego
+      doc.documentElement.addEventListener('mouseleave', () => { mx = my = -1e4; zaplanuj(); });
+      addEventListener('blur', () => { mx = my = -1e4; zaplanuj(); });
+    }
   }
   return { otworz, zapytaj, historia: () => historia.slice() };
 }

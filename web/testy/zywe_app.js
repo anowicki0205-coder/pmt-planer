@@ -39,7 +39,7 @@ const chce = e => !ETAP || ETAP === e;
       await p.fill('#kwota-in', '3095,26'); await p.press('#kwota-in', 'Enter'); await p.waitForTimeout(1500);
       await p.screenshot({ path: wyj + '/1_kwota.png' });
       ok('pusty stan trasy pokazuje „ducha” (mapka z krążącym punktem)', await p.locator('#dzien-tresc .duch .duch-poj').count() === 1);
-      ok('pusty stan dokumentów pokazuje pusty pierścień kartek', await p.locator('#fiolki .fiolka.duch').count() === 5);
+      ok('pusty stan dokumentów pokazuje pusty pierścień kartek', await p.locator('#fiolki .fiolka.pustka').count() === 5);
       ok('kafle mają własne akcenty (kropka przy tytule)', await p.evaluate(() => ['.k-dzis', '.k-kal', '.k-dzien', '.k-dok'].every(k => getComputedStyle(document.querySelector(k + ' .tyt'), '::before').content !== 'none')));
       ok('akcenty kafli są różne', await p.evaluate(() => new Set(['.k-dzis', '.k-kal', '.k-dzien', '.k-dok'].map(k => getComputedStyle(document.querySelector(k)).getPropertyValue('--akc').trim())).size === 4));
 

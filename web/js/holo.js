@@ -90,7 +90,7 @@ export function zainstalujHolo(k) {
     const M = k.M();
     if (!M || M.stan !== 'gotowe') {
       szkielet(5); box.classList.add('pusty'); box.classList.remove('wyslano');
-      for (let i = 0; i < 5; i++) { const c = el('div', 'fiolka duch', '<div class="h-gora"><b class="h-id">&nbsp;</b></div><div class="h-kwota">&nbsp;</div><div class="h-limit"><div class="tor"><i></i></div></div><div class="h-podpis"></div>'); c.style.setProperty('--i', String(i)); c.setAttribute('aria-hidden', 'true'); pierscien.appendChild(c); }
+      for (let i = 0; i < 5; i++) { const c = el('div', 'fiolka pustka', '<div class="h-gora"><b class="h-id">&nbsp;</b></div><div class="h-kwota">&nbsp;</div><div class="h-limit"><div class="tor"><i></i></div></div><div class="h-podpis"></div>'); c.style.setProperty('--i', String(i)); c.setAttribute('aria-hidden', 'true'); pierscien.appendChild(c); }
       kat = 0; front = 0; pierscien.style.setProperty('--kat', '0deg');
       napisz('Dokumenty pojawią się po wygenerowaniu', 'Każde polecenie wyjazdu ma limit; zobaczysz, jak bardzo je wykorzystano.');
       return;
@@ -192,7 +192,7 @@ export function zainstalujHolo(k) {
   /* ----- obsługa kliknięć i klawiatury ----- */
   box.addEventListener('click', ev => {
     const n = ev.target.closest('.holo-nawig'); if (n) { idz(front + Number(n.dataset.k)); return; }
-    const c = ev.target.closest('.fiolka[data-dok]'); if (!c || c.classList.contains('duch')) return;
+    const c = ev.target.closest('.fiolka[data-dok]'); if (!c || c.classList.contains('pustka')) return;
     const i = Number(c.dataset.dok); idz(i); k.otworz(i);
   });
   box.addEventListener('keydown', ev => {

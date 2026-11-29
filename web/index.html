@@ -21,6 +21,7 @@
 <link rel="preload" href="vendor/czcionki/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/aplikacja.css">
 <link rel="stylesheet" href="css/holo.css">
+<link rel="stylesheet" href="css/rozmowa.css">
 </head>
 <body>
 
@@ -71,6 +72,7 @@
     <symbol id="i-graj" viewBox="0 0 24 24"><path d="M8.2 5.6v12.8L18.8 12z"/></symbol>
     <symbol id="i-pauza" viewBox="0 0 24 24"><path d="M8.6 6.2v11.6M15.4 6.2v11.6"/></symbol>
     <symbol id="i-pobierz" viewBox="0 0 24 24"><path d="M12 4v10M8 10.5l4 4 4-4M5 19h14"/></symbol>
+    <symbol id="i-rozmowa" viewBox="0 0 24 24"><path d="M12 4.2c4.9 0 8.8 3.2 8.8 7.3s-3.9 7.3-8.8 7.3c-1 0-2-.12-2.9-.38L5 20.2l1.1-3.5C4.4 15.4 3.2 13.6 3.2 11.5c0-4.1 3.9-7.3 8.8-7.3z"/><path d="M8.4 11.5h.01M12 11.5h.01M15.6 11.5h.01" stroke-width="2.4"/></symbol>
     <symbol id="i-szukaj" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.6 15.6 20 20"/></symbol>
     <symbol id="i-drukuj" viewBox="0 0 24 24"><path d="M7.5 9V4.5h9V9M7.5 17.5h-2a1.5 1.5 0 0 1-1.5-1.5v-5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5a1.5 1.5 0 0 1-1.5 1.5h-2M7.5 14.5h9v5h-9z"/></symbol>
     <symbol id="i-wyslij" viewBox="0 0 24 24"><path d="M20.5 4 3.5 10.8l6.3 2.6 2.6 6.3zM9.8 13.4 20.5 4"/></symbol>
@@ -288,6 +290,9 @@
 </div>
 
 <canvas class="pylek" id="pylek" width="520" height="520" aria-hidden="true"></canvas>
+
+<!-- DelegacyjAI: pływający okrągły przycisk (prawy dolny róg), do przesunięcia w dowolne miejsce ekranu — js/rozmowa.js -->
+<button class="ai-plywak" type="button" id="ai" draggable="false" aria-label="Zapytaj DelegacyjAI" title="DelegacyjAI — kliknij, żeby zapytać o limity, trasy i podpisy. Przeciągnij, żeby przesunąć (z klawiatury: Shift + strzałki)"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="ai-pl-b" d="M16 4.2c7 0 12.8 4.6 12.8 10.4S23 25 16 25c-1.5 0-2.9-.2-4.2-.6L6.2 27.6l1.5-5.2C5.1 20.5 3.2 17.8 3.2 14.6 3.2 8.8 9 4.2 16 4.2z"/><circle class="ai-pl-k" cx="10.6" cy="14.7" r="1.9"/><circle class="ai-pl-k" cx="16" cy="14.7" r="1.9"/><circle class="ai-pl-k" cx="21.4" cy="14.7" r="1.9"/></svg></button>
 <div class="diag" id="diag" hidden aria-hidden="true"></div>
 <div class="podp" id="podp" aria-hidden="true"></div>
 <div class="arkusz-tlo" id="arkusz-tlo"><div class="arkusz szklo dym" id="arkusz" role="dialog" aria-modal="true" aria-labelledby="ark-tyt"><div class="pod" aria-hidden="true"></div><div class="w" id="arkusz-tresc"></div></div></div>

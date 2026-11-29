@@ -39,7 +39,7 @@ const chce = e => !ETAP || ETAP === e;
       await p.fill('#kwota-in', '3095,26'); await p.press('#kwota-in', 'Enter'); await p.waitForTimeout(1500);
       await p.screenshot({ path: wyj + '/1_kwota.png' });
       ok('pusty stan trasy pokazuje „ducha” (mapka z krążącym punktem)', await p.locator('#dzien-tresc .duch .duch-poj').count() === 1);
-      ok('pusty stan dokumentów pokazuje puste probówki', await p.locator('#fiolki .duch-fiolki i').count() === 5);
+      ok('pusty stan dokumentów pokazuje pusty pierścień kartek', await p.locator('#fiolki .fiolka.duch').count() === 5);
       ok('kafle mają własne akcenty (kropka przy tytule)', await p.evaluate(() => ['.k-dzis', '.k-kal', '.k-dzien', '.k-dok'].every(k => getComputedStyle(document.querySelector(k + ' .tyt'), '::before').content !== 'none')));
       ok('akcenty kafli są różne', await p.evaluate(() => new Set(['.k-dzis', '.k-kal', '.k-dzien', '.k-dok'].map(k => getComputedStyle(document.querySelector(k)).getPropertyValue('--akc').trim())).size === 4));
 
@@ -101,11 +101,11 @@ const chce = e => !ETAP || ETAP === e;
     if (chce('gotowe')) {
       if (ETAP === 'gotowe') { await p.fill('#kwota-in', '3095,26'); await p.press('#kwota-in', 'Enter'); await p.waitForTimeout(1500); }
       await generuj(p); await p.waitForTimeout(5000);
-      ok('probówki mają bąbelki', await p.locator('#fiolki .f-ciecz .babel').count() >= 12, String(await p.locator('#fiolki .f-ciecz .babel').count()));
+      ok('hologram dokumentów ma kartki z limitem i miejscem na podpis', await p.locator('#fiolki .fiolka .h-limit').count() >= 3 && await p.locator('#fiolki .fiolka .h-podpis, #fiolki .fiolka .h-rozl').count() >= 4, String(await p.locator('#fiolki .fiolka').count()));
       const fb = await p.locator('#fiolki').boundingBox();
       await p.mouse.move(fb.x + 10, fb.y + fb.height * .5); await p.mouse.move(fb.x + fb.width - 10, fb.y + fb.height * .5, { steps: 6 }); await p.waitForTimeout(120);
       { const kolysze = await p.evaluate(() => [...document.querySelectorAll('.fiolka')].some(f => f.style.rotate || f.style.getPropertyValue('--sl'))), spokojnie = await p.evaluate(() => document.documentElement.classList.contains('spokojne'));
-        ok(`probówki nie kołyszą się za kursorem (${spokojnie ? 'tryb spokojny' : 'pełny ruch'}) — kołysanie zlikwidowane`, !kolysze); }
+        ok(`kartki hologramu nie kołyszą się za kursorem (${spokojnie ? 'tryb spokojny' : 'pełny ruch'}) — kołysanie zlikwidowane`, !kolysze); }
       const sklep = await p.locator('#siatka .dz.trasa').count();
       ok('po generowaniu kalendarz ma dni z trasą (bez podglądu cieczy)', sklep >= 10 && await p.locator('#siatka .dz.przelacz').count() === 0);
       await p.hover('#ko-lista li >> nth=1'); await p.waitForTimeout(300);

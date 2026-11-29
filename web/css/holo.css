@@ -1,0 +1,129 @@
+/* ============ HOLOGRAM DOKUMENTÓW (kafel „Dokumenty”, js/holo.js) ============
+   Zastępuje dawne probówki. Okno sceny jest zawsze ciemne (ekran), niezależnie od motywu. Wymiary w jednostkach kontenera (cqi/cqh), więc scena skaluje się z kaflem
+   (224 px na wąskim pasku, 340 px i więcej na mozaice, pełna szerokość na telefonie).
+   Ruch: zmiany stanu (obrót, kolor kartki, rysowanie podpisu) to przejścia — działają zawsze; efekty zdarzeń i cząstki w tle to animacje „zycie-holo-*” tylko pod html.zyje
+   (reguły z !important, bo `.spokojne *{animation:none!important}`). Animowane są wyłącznie transform i opacity. */
+.holo{--cw:min(42cqi,48cqh);--lad:.15;--h-mieta:#9ff7e4;--h-zloto:#ffd27a;--h-tekst:#f2f3ff;--h-e:cubic-bezier(.22,.9,.25,1);
+  flex:1;min-height:0;container-type:size;position:relative;margin-top:clamp(.4rem,2cqh,.7rem);border-radius:20px;overflow:hidden;isolation:isolate;color:var(--h-tekst);
+  background:radial-gradient(90% 60% at 50% 36%,#2e2c8a 0%,#19185a 52%,#0c0b30 100%);box-shadow:inset 0 0 0 1px rgb(159 247 228/.35)}
+.holo-niebo,.holo-moty{position:absolute;inset:0;pointer-events:none}
+.holo-niebo i{position:absolute;width:2px;height:2px;border-radius:50%;background:#fff}
+.holo-poswiata{position:absolute;inset:0;pointer-events:none;opacity:var(--lad);transition:opacity .9s;background:radial-gradient(52% 50% at 50% 40%,rgb(53 232 224/.5),rgb(124 99 255/.16) 55%,transparent 75%)}
+.holo-moty i{position:absolute;width:3px;height:3px;border-radius:50%;background:var(--h-mieta);box-shadow:0 0 6px var(--h-mieta);opacity:0}
+
+/* podłoga: siatka w perspektywie i pierścień z łukami (jeden łuk = jeden dokument) */
+.holo-podloga{position:absolute;left:-20%;right:-20%;top:60cqh;bottom:0;perspective:260px;overflow:hidden;pointer-events:none}
+.holo-podloga div{position:absolute;inset:0;transform-origin:50% 0;transform:rotateX(64deg);
+  background:repeating-linear-gradient(90deg,rgb(159 247 228/.2) 0 1px,transparent 1px 34px),repeating-linear-gradient(0deg,rgb(159 247 228/.2) 0 1px,transparent 1px 28px);
+  -webkit-mask-image:linear-gradient(to bottom,#000,transparent 80%);mask-image:linear-gradient(to bottom,#000,transparent 80%)}
+.holo-pod{position:absolute;left:7%;width:86%;top:61cqh;height:17cqh;overflow:visible;pointer-events:none}
+.holo-pod ellipse{fill:none;stroke:rgb(159 247 228/.22);stroke-width:1;vector-effect:non-scaling-stroke}
+.holo-pod .luk{fill:none;stroke:rgb(159 247 228/.22);stroke-width:3;stroke-linecap:round;vector-effect:non-scaling-stroke;transition:stroke .5s}
+.holo-pod .szer{stroke-width:9;stroke:transparent}
+.holo-pod .luk.on{stroke:var(--h-mieta)} .holo-pod .szer.on{stroke:rgb(159 247 228/.3)}
+.holo-fala{position:absolute;left:7%;width:86%;top:61cqh;height:17cqh;border-radius:50%;border:2px solid var(--h-mieta);opacity:0;pointer-events:none}
+
+/* scena 3D */
+.holo-scena{position:absolute;inset:0;perspective:900px;perspective-origin:50% 38%}
+.holo-kolysz{position:absolute;left:50%;top:37cqh;width:0;height:0;transform-style:preserve-3d}
+.holo-pierscien{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d;transform:rotateX(-7deg) rotateY(var(--kat,0deg));transition:transform 1s var(--h-e)}
+.holo-pierscien.szybko{transition-duration:1.7s;transition-timing-function:cubic-bezier(.5,0,.2,1)}
+
+.holo .fiolka{position:absolute;left:calc(var(--cw)/-2);top:calc(var(--cw)*-.65);width:var(--cw);height:calc(var(--cw)*1.3);border-radius:calc(var(--cw)*.09);padding:.95em .85em .8em;
+  font-size:max(8px,calc(var(--cw)*.09));backface-visibility:hidden;display:flex;flex-direction:column;gap:.62em;overflow:hidden;cursor:pointer;color:var(--h-tekst);
+  transform:rotateY(calc(var(--i)*var(--krok,60deg))) translateZ(calc(var(--cw)*var(--rf,.93)));
+  transition:transform .9s cubic-bezier(.6,0,.3,1),opacity .6s,background .6s,box-shadow .6s;
+  background:linear-gradient(170deg,rgb(150 130 255/.5),rgb(70 50 190/.6));box-shadow:inset 0 0 0 1px rgb(159 247 228/.45),0 0 22px rgb(124 99 255/.4)}
+.holo .fiolka::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgb(159 247 228/.06) 0 1px,transparent 1px 4px);pointer-events:none}
+.holo .fiolka::after{content:"";position:absolute;inset:5px;border-radius:calc(var(--cw)*.06);pointer-events:none;opacity:.75;
+  background:linear-gradient(var(--h-mieta),var(--h-mieta)) left top/10px 1.5px no-repeat,linear-gradient(var(--h-mieta),var(--h-mieta)) left top/1.5px 10px no-repeat,
+    linear-gradient(var(--h-mieta),var(--h-mieta)) right top/10px 1.5px no-repeat,linear-gradient(var(--h-mieta),var(--h-mieta)) right top/1.5px 10px no-repeat,
+    linear-gradient(var(--h-mieta),var(--h-mieta)) left bottom/10px 1.5px no-repeat,linear-gradient(var(--h-mieta),var(--h-mieta)) left bottom/1.5px 10px no-repeat,
+    linear-gradient(var(--h-mieta),var(--h-mieta)) right bottom/10px 1.5px no-repeat,linear-gradient(var(--h-mieta),var(--h-mieta)) right bottom/1.5px 10px no-repeat}
+.holo .fiolka:focus-visible{outline:3px solid var(--h-zloto);outline-offset:-3px}
+.holo .fiolka.swiec{box-shadow:inset 0 0 0 2px #fff,0 0 28px rgb(255 255 255/.5)}
+.h-gora{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:.4em}
+.h-id{font:700 1em/1 var(--f-nagl,inherit);padding:.32em .6em;border-radius:.6em;color:var(--h-mieta);background:rgb(159 247 228/.16);box-shadow:inset 0 0 0 1px rgb(159 247 228/.38)}
+.h-okres{font-size:.78em;color:rgb(224 226 255/.85);font-variant-numeric:tabular-nums;white-space:nowrap}
+.h-kwota{position:relative;z-index:1;font-size:1.6em;font-weight:700;line-height:1.05;text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap;margin-top:.15em}
+.h-kwota small{font-size:.55em;font-weight:600;margin-left:.25em;color:rgb(224 226 255/.8)}
+.h-limit{position:relative;z-index:1;display:grid;gap:.3em}
+.h-limit .tor{height:.42em;border-radius:99px;background:rgb(255 255 255/.16);overflow:hidden}
+.h-limit .tor i{display:block;height:100%;width:100%;border-radius:inherit;transform-origin:left center;transform:scaleX(var(--l,0));background:linear-gradient(90deg,#7c63ff,var(--h-mieta))}
+.h-limit.wys .tor i{background:linear-gradient(90deg,#ff9c4d,var(--h-zloto))}
+.h-limit span{font-size:.72em;color:rgb(224 226 255/.85);font-variant-numeric:tabular-nums;display:flex;justify-content:space-between;white-space:nowrap}
+.h-limit.wys span b{color:var(--h-zloto);font-weight:600}
+.h-podpis{position:relative;z-index:1;flex:1;min-height:2.4em;border-bottom:1px dashed rgb(159 247 228/.5)}
+.h-podpis>span{position:absolute;left:0;top:.2em;font-size:.64em;letter-spacing:.06em;text-transform:uppercase;color:rgb(224 226 255/.6);transition:opacity .3s}
+.fiolka.pisze .h-podpis>span{opacity:0}
+.h-podpis svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.h-podpis path{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1}
+.h-podpis .pi{stroke:#fff;stroke-width:1.6} .h-podpis .gl{stroke:var(--h-mieta);stroke-width:4.5;opacity:.32}
+.fiolka.pisze .h-podpis path{stroke-dashoffset:0;transition:stroke-dashoffset 1s cubic-bezier(.45,.1,.3,1)}
+.h-rozl{position:relative;z-index:1;flex:1;display:grid;place-content:center;text-align:center;font-size:.78em;line-height:1.35;color:rgb(224 226 255/.75);border-bottom:1px dashed rgb(159 247 228/.35)}
+.h-st{position:relative;z-index:1;display:flex;align-items:center;gap:.55em;font-size:.72em;letter-spacing:.05em;text-transform:uppercase;color:rgb(224 226 255/.85);white-space:nowrap}
+.h-st i{width:1.6em;height:1.6em;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 1.5px rgb(255 255 255/.5);transition:background .4s}
+.h-st .ik{width:62%;height:62%;stroke:#04392f;stroke-width:3.4;fill:none;stroke-linecap:round;stroke-linejoin:round;opacity:0;transition:opacity .3s}
+.fiolka.on{background:linear-gradient(170deg,rgb(35 201 162/.78),rgb(10 106 99/.74));box-shadow:inset 0 0 0 1px var(--h-mieta),0 0 26px rgb(159 247 228/.55)}
+.fiolka.on .h-st i{background:var(--h-mieta);box-shadow:none} .fiolka.on .h-st .ik{opacity:1}
+.fiolka.on .h-limit .tor i{background:linear-gradient(90deg,#d6fff6,#fff)} .fiolka.on .h-limit.wys .tor i{background:linear-gradient(90deg,#ffe2a8,#fff)}
+.fiolka.duch{cursor:default;background:linear-gradient(170deg,rgb(150 130 255/.16),rgb(70 50 190/.2));box-shadow:inset 0 0 0 1px rgb(159 247 228/.28)}
+.fiolka.duch .h-id{background:rgb(255 255 255/.08);box-shadow:none;min-width:2.2em}
+.fiolka.duch .h-kwota{height:1.2em;margin:.4em 18%;border-radius:.4em;background:rgb(255 255 255/.1)}
+.fiolka.duch .h-limit .tor i{transform:scaleX(.45);background:rgb(255 255 255/.25)}
+.h-skan{position:absolute;left:0;right:0;top:0;height:28%;background:linear-gradient(180deg,rgb(255 255 255/0),rgb(255 255 255/.85) 72%,rgb(159 247 228/0));opacity:0;pointer-events:none;z-index:3}
+.h-blysk{position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;background:linear-gradient(115deg,transparent 32%,rgb(255 255 255/.85) 50%,transparent 68%)}
+.holo-pierscien.sklada .fiolka{transform:rotateY(calc(var(--i)*var(--krok,60deg))) translateZ(2px) scale(.5);opacity:0;transition-duration:.8s;transition-timing-function:cubic-bezier(.6,0,.9,.4)}
+
+/* paczka: jedna płyta z sześciu dokumentów; odlatuje do góry */
+.holo-paczka{position:absolute;left:50%;top:37cqh;width:calc(var(--cw)*.62);height:calc(var(--cw)*.78);margin:calc(var(--cw)*-.39) 0 0 calc(var(--cw)*-.31);z-index:8;opacity:0;transform:scale(.3);pointer-events:none;
+  font-size:max(8px,calc(var(--cw)*.085));color:#05302d;transition:transform .4s cubic-bezier(.3,1.4,.5,1),opacity .3s}
+.holo-paczka>i,.holo-paczka .pl{position:absolute;inset:0;border-radius:calc(var(--cw)*.07)}
+.holo-paczka>i{background:linear-gradient(165deg,#bdf9ec,#43d9bc);box-shadow:inset 0 0 0 1.5px rgb(255 255 255/.7)}
+.holo-paczka .s1{transform:rotate(-8deg) translate(-5px,3px);opacity:.7} .holo-paczka .s2{transform:rotate(7deg) translate(6px,4px);opacity:.85}
+.holo-paczka .pl{display:grid;place-content:center;text-align:center;gap:.1em;background:linear-gradient(165deg,#e8fff9,#6df0d2 55%,#25b79f);box-shadow:0 0 40px 6px rgb(159 247 228/.8),inset 0 0 0 1.5px #fff}
+.holo-paczka .pl::after{content:"";position:absolute;left:12%;right:12%;bottom:13%;height:2px;border-radius:2px;background:rgb(5 48 45/.35);box-shadow:0 -.55em 0 rgb(5 48 45/.22)}
+.holo-paczka b{font-size:2.3em;font-weight:700;line-height:1}
+.holo-paczka small{font-size:.66em;font-weight:700;letter-spacing:.1em;text-transform:uppercase;opacity:.75}
+.holo-paczka .slad{position:absolute;left:50%;top:100%;width:16px;height:calc(var(--cw)*1.5);margin-left:-8px;border-radius:8px;opacity:0;transform-origin:50% 0;background:linear-gradient(to bottom,rgb(255 255 255/.95),rgb(159 247 228/.5) 32%,rgb(159 247 228/0))}
+.holo-paczka.widoczna{opacity:1;transform:scale(1)}
+
+.holo-podpis{position:absolute;left:0;right:0;bottom:2.4cqh;margin:0;text-align:center;font-variant-numeric:tabular-nums;pointer-events:none;z-index:40;padding:0 .6rem}
+.holo-podpis b{display:block;font-size:.95rem;font-weight:700;line-height:1.2;text-shadow:0 1px 8px rgb(8 6 40/.9)}
+.holo-podpis span{display:block;font-size:.72rem;color:rgb(214 218 255/.85);margin-top:2px;text-shadow:0 1px 8px rgb(8 6 40/.9)}
+.holo-nawig{position:absolute;bottom:calc(2.4cqh + .2rem);width:1.7rem;height:1.7rem;padding:0;border:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;z-index:30;color:#fff;background:rgb(255 255 255/.12);box-shadow:inset 0 0 0 1px rgb(255 255 255/.28);opacity:.8;transition:opacity .2s,background-color .2s}
+.holo-nawig:hover{opacity:1;background:rgb(255 255 255/.22)} .holo-nawig:focus-visible{outline:3px solid var(--h-zloto);outline-offset:2px;opacity:1}
+.holo-nawig.lewo{left:.5rem} .holo-nawig.prawo{right:.5rem}
+.holo-nawig svg{width:60%;height:60%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.holo.pusty .holo-nawig{display:none}
+
+@media (prefers-reduced-motion:reduce){.holo *{transition-duration:.01ms!important}}
+
+/* ---- ruch (html.zyje): cząstki w tle, błyski zdarzeń, odlot paczki ---- */
+@keyframes zycie-holo-mota{0%{transform:translateY(0);opacity:0}15%{opacity:.9}80%{opacity:.5}100%{transform:translateY(-34cqh);opacity:0}}
+@keyframes zycie-holo-mig{from{opacity:.15}to{opacity:.95}}
+@keyframes zycie-holo-skan{0%{transform:translateY(-110%);opacity:0}15%{opacity:1}100%{transform:translateY(390%);opacity:0}}
+@keyframes zycie-holo-blysk{0%{transform:translateX(-100%);opacity:0}20%{opacity:.9}100%{transform:translateX(100%);opacity:0}}
+@keyframes zycie-holo-fala{from{transform:scale(.6);opacity:.9}to{transform:scale(var(--k,1.35));opacity:0}}
+@keyframes zycie-holo-paczka{0%{transform:translateY(0) scale(1);opacity:1}18%{transform:translateY(10px) scale(.95);opacity:1}100%{transform:translateY(-70cqh) scale(.4);opacity:0}}
+@keyframes zycie-holo-slad{0%{opacity:0;transform:scaleY(.1)}22%{opacity:1;transform:scaleY(.7)}100%{opacity:0;transform:scaleY(1.3)}}
+@media (prefers-reduced-motion:no-preference){
+  html.zyje .holo-moty i{animation:zycie-holo-mota calc(var(--t)*1s) linear infinite!important;animation-delay:calc(var(--d)*-1s)!important}
+  html.zyje .holo-niebo i.m{animation:zycie-holo-mig 3.4s ease-in-out infinite alternate!important}
+  html.zyje .holo .h-skan.go{animation:zycie-holo-skan .7s ease-in-out 1!important}
+  html.zyje .holo .h-blysk.go{animation:zycie-holo-blysk .7s ease-in-out 1!important;animation-delay:var(--d,0s)!important}
+  html.zyje .holo .holo-fala.go{animation:zycie-holo-fala 1s ease-out 1!important}
+  html.zyje .holo .holo-fala.duza.go{--k:1.7;animation-duration:1.5s!important}
+  html.zyje .holo .holo-paczka.leci{animation:zycie-holo-paczka 1.1s cubic-bezier(.55,0,.85,.45) forwards!important}
+  html.zyje .holo .holo-paczka.leci .slad{animation:zycie-holo-slad 1.1s ease-out forwards!important}
+}
+
+/* ---- niski kafel (małe okno przeglądarki): z kartki znika miejsce na podpis, a przy bardzo niskim także opis limitu — zostają okres, kwota i pasek ---- */
+@container (max-height:215px){.h-podpis,.h-rozl{display:none}.holo .fiolka{gap:.45em;padding-top:.8em}}
+@container (max-height:165px){.h-limit span{display:none}.h-okres{display:none}}
+
+/* ---- układ: telefon (zakładka „Dokumenty”, kafel na całą szerokość i stałą wysokość siatki — okno sceny wypełnia to, co zostaje pod nagłówkiem, bez przewijania strony) ---- */
+@media (max-width:899px){
+  .holo{min-height:9.5rem}
+  .aplikacja[data-tab="dokumenty"] .k-dok{min-height:15.5rem}
+}

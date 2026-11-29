@@ -61,6 +61,28 @@ const { wpiszAdres, otworz, generuj } = require('./wspolne');
   ok('przerwij() natychmiast sprząta scenę (błąd lub przerwanie generowania), a późny postęp niczego nie psuje', przerw.byla && !przerw.jest);
   const wisi = await p.evaluate(() => import('/js/widowisko.js').then(async ({ widowisko }) => { const w = widowisko(); w.start(); const pr = w.zakoncz({ polecenia: [{ nr: 1, kw: 1 }], suma: 1 }); await new Promise(r => setTimeout(r, 200)); w.przerwij(); return Promise.race([pr.then(() => 'koniec'), new Promise(r => setTimeout(() => r('wisi'), 800))]); }));
   ok('przerwij() w trakcie pokazu wyników rozwiązuje obietnicę zakoncz() (nic nie wisi) i sprząta scenę', wisi === 'koniec' && (await p.locator('#gen-scena').count()) === 0, wisi);
+  /* ---- cyfrowy deszcz zer i jedynek (jak w „Matrixie”) pod panelem pokazu ---- */
+  const dz = await p.evaluate(async () => {
+    const { widowisko } = await import('/js/widowisko.js'); const czekaj = ms => new Promise(r => setTimeout(r, ms)), o = {};
+    for (const [nazwa, lekki] of [['pelny', false], ['lekki', true]]) {
+      const w = widowisko({ lekki }); w.start(); await czekaj(300);
+      const s = document.querySelector('#gen-scena'), k = [...s.querySelectorAll('.gen-kol')], an = s.getAnimations({ subtree: true }).filter(a => a.animationName === 'zycie-gen-deszcz');
+      const tekst = k.map(x => x.textContent).join(''), polowa = x => { const t = x.textContent.split('\n'); return t.length % 2 === 0 && t.slice(0, t.length / 2).join() === t.slice(t.length / 2).join(); };
+      o[nazwa] = { kolumn: k.length, animacji: an.length, tylkoTransform: an.every(a => a.effect.getKeyframes().every(f => Object.keys(f).every(n => ['offset', 'easing', 'composite', 'computedOffset', 'transform'].includes(n)))),
+        tylkoBity: /^[01\n]+$/.test(tekst), obaWarianty01: tekst.includes('0') && tekst.includes('1'), petlaBezSzwu: k.every(polowa), pod: getComputedStyle(s.querySelector('.gen-deszcz')).pointerEvents === 'none',
+        wPanelu: !!s.querySelector('.gen-panel > .gen-deszcz:first-child'), przedPanelem: [...s.children].map(c => c.className.split(' ')[0]).join(','), opFaza: getComputedStyle(s.querySelector('.gen-deszcz')).opacity };
+      w.postep('x', .5); for (let n = 0; n < 60 && !s.classList.contains('faza-trasa'); n++) await czekaj(100);      // faza zmienia się z zegarem pokazu (co 90 ms), więc czekamy na klasę, a nie na stały czas
+      await Promise.all(s.querySelector('.gen-deszcz').getAnimations().map(a => a.finished.catch(() => {}))); o[nazwa].opTrasa = getComputedStyle(s.querySelector('.gen-deszcz')).opacity;
+      await w.zakoncz({ polecenia: [{ nr: 1, kw: 10 }], suma: 10 }).catch(() => {}); o[nazwa].poFinale = document.querySelectorAll('.gen-kol').length;
+      w.przerwij(); await czekaj(100);
+    }
+    return o;
+  });
+  ok('deszcz zer i jedynek (w panelu pokazu): pełny wariant ma ok. 20 kolumn, lekki (grafika programowa) kilkanaście', dz.pelny.kolumn >= 16 && dz.pelny.kolumn <= 30 && dz.lekki.kolumn >= 8 && dz.lekki.kolumn <= 14, `pełny=${dz.pelny.kolumn} lekki=${dz.lekki.kolumn}`);
+  ok('deszcz: każda kolumna to jedna animacja zycie-gen-deszcz i rusza wyłącznie transform (karta graficzna, bez canvasa)', dz.pelny.animacji === dz.pelny.kolumn && dz.lekki.animacji === dz.lekki.kolumn && dz.pelny.tylkoTransform && dz.lekki.tylkoTransform, JSON.stringify([dz.pelny.animacji, dz.lekki.animacji]));
+  ok('deszcz: w kolumnach są wyłącznie zera i jedynki, a obie cyfry występują', dz.pelny.tylkoBity && dz.pelny.obaWarianty01 && dz.lekki.tylkoBity);
+  ok('deszcz: obie połowy kolumny są identyczne (pętla bez szwu), warstwa nie łapie kliknięć i leży WEWNĄTRZ panelu pokazu, pod napisami', dz.pelny.petlaBezSzwu && dz.pelny.pod && dz.pelny.wPanelu && dz.lekki.wPanelu && /gen-tlo,gen-panel/.test(dz.pelny.przedPanelem), dz.pelny.przedPanelem);
+  ok('deszcz: im dalej pokaz (GPS → trasy), tym jaśniejszy; po wynikach i po przerwaniu znika ze strony', Number(dz.pelny.opTrasa) > Number(dz.pelny.opFaza) && dz.pelny.poFinale === 0 && dz.lekki.poFinale === 0, JSON.stringify([dz.pelny.opFaza, dz.pelny.opTrasa, dz.pelny.poFinale]));
   ok('bez błędów w konsoli (część 1)', t.bledy.length === 0, t.bledy.slice(0, 2).join(' | '));
 
   /* ---- punkty trasy zgłaszają się wywołującemu (dźwięk): raz na punkt, po kolei, tylko gdy naprawdę się zapalają ---- */

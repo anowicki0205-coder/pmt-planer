@@ -30,6 +30,7 @@ export class Silnik {
   planWczytaj(a) { return this._wolaj('planWczytaj', a); }
   planGeneruj(a, postep) { return this._wolaj('planGeneruj', a, postep); }
   planZProgramu(a) { return this._wolaj('planZProgramu', a); }
+  przykladOkolicy(a) { return this._wolaj('przykladOkolicy', a); }      // przykład z okolicy domu: { ok, okolica, miesiac, plan } albo { ok: false, powod } — bez sieci, bez PDF
   /** Przerywa pracę: zabija workera i przygotowuje nowego (rozgrzeje się przy następnym użyciu). */
   przerwij() {
     this.w.terminate();

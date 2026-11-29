@@ -159,16 +159,19 @@ const pamiecDrog = new Map();
 const kluczDrogi = p => p.map(x => Number(x).toFixed(4)).join(',');
 export const gotowyDoDrog = () => gotowyDoRejestru(stan().kod);
 /** pary: [[lat1, lng1, lat2, lng2], …] → { ok:true, wyniki:[km|null, …], limit } albo { ok:false, powod }. Porcje po 12 par, do 4 naraz. */
-export async function drogiGoogle(pary, limit = 45000) {
+export async function drogiGoogle(pary, limit = 45000, postep = null) {
   const kod = stan().kod; if (!gotowyDoRejestru(kod)) return { ok: false, powod: 'logowanie' };
   const wyniki = new Array(pary.length).fill(null), doPytania = []; let limitUslugi = false;
   pary.forEach((p, i) => { const k = kluczDrogi(p); if (pamiecDrog.has(k)) wyniki[i] = pamiecDrog.get(k); else doPytania.push(i); });
   const porcje = []; for (let i = 0; i < doPytania.length; i += 12) porcje.push(doPytania.slice(i, i + 12));
-  let nastepna = 0, odmowa = false;
+  let nastepna = 0, odmowa = false, zrobione = pary.length - doPytania.length;
+  const zglos = () => { if (postep) { try { postep(zrobione, pary.length); } catch (e) { /* postęp nie psuje pytania o drogi */ } } };      // dla pokazu generowania: „12 z 60 dróg”
+  zglos();
   const robotnik = async () => {
     while (nastepna < porcje.length && !odmowa) {
       const idx = porcje[nastepna++]; let odp;
-      try { odp = await wyslij({ akcja: 'droga', kod, pary: idx.map(i => pary[i]) }, limit); } catch (e) { continue; }      // porcja nie doszła: te odcinki zostają przy tabeli
+      try { odp = await wyslij({ akcja: 'droga', kod, pary: idx.map(i => pary[i]) }, limit); } catch (e) { zrobione += idx.length; zglos(); continue; }      // porcja nie doszła: te odcinki zostają przy tabeli
+      zrobione += idx.length; zglos();
       if (odp && odp.status === 'odmowa') { skrotNieaktualny = kod; odmowa = true; return; }
       if (!odp || odp.status !== 'ok' || !Array.isArray(odp.wyniki) || odp.wyniki.length !== idx.length) continue;
       if (odp.limit) limitUslugi = true;

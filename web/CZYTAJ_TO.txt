@@ -307,6 +307,10 @@ PRZYKŁAD NA PIERWSZE URUCHOMIENIE (dane pokazowe)
   Imię, PESEL i adres program poprosi o dopiero przy „Generuj dokumenty” (albo gdy sam otworzysz „Moje dane”); wpisana kwota czeka na to w pamięci urządzenia. Zmiana miesiąca też kończy przykład.
   Po PIERWSZYM WYGENEROWANIU własnych dokumentów program pokazuje już wyłącznie dane z wygenerowanych delegacji — przykład znika także z menu konta i palety poleceń
   (do tego momentu można do niego wrócić: menu konta → „Pokaż przykładowy miesiąc”).
+  PRZYKŁAD Z OKOLICY DOMU: kto podał adres (Moje dane), a nie wczytał jeszcze planu wizyt, widzi w kaflu „Dziś” zamiast pustego stanu przykład ułożony dla SWOJEJ okolicy: prawdziwe miejscowości w promieniu ok. 60 km od domu,
+  wymyślone sklepy, godziny i kilometry z prawdziwego planera (kafel jest podpisany „Przykład”, a na dole stoi „<miejscowość> i okolice · sklepy wymyślone, prawdziwe ułoży „Plan””). „Pokaż przykładowy miesiąc” pokazuje wtedy też
+  miesiąc z trasami z tej okolicy (zamiast Legionowa). Liczy to silnik w tle (kilka sekund przy pierwszym razie, potem wynik leży w zaszyfrowanej pamięci konta); nic z tego nie jest nigdzie wysyłane, nie wchodzi w liczenie delegacji,
+  w wybór miejscowości (wspólny rejestr) ani w „kto złożył”, a „Nawiguj” w takim przykładzie nie otwiera Map (adresy są wymyślone). Gdy wczytasz własny plan, przykład znika. Bez adresu zostaje przykład z Legionowa.
   Skąd dane: przykładowy miesiąc to prawdziwy wynik silnika dla wymyślonej osoby (przyklad/miesiac.json), a lista „Dziś” pochodzi z Twojego pliku lok_test.xlsx (przyklad/plan.json — widać tam około tuzina adresów).
   Przebudowa (robię ją ja, wymaga Node + Playwright):
     python narzedzia/przygotuj_liste_przykladu.py lok_test.xlsx lista.csv     (czyści dane pokazowe: tylko Mazowsze, bez „Test” i rzadkich sieci)
@@ -386,6 +390,10 @@ SILNIK
   (7) KTO ZŁOŻYŁ (od 23.11): po kliknięciu „Wyślij” aplikacja zgłasza do zakładki „Zlozone” samo zdarzenie (miesiąc, liczba plików, skrót paczki, sposób) — bez dokumentów i bez danych osobowych. To moment kliknięcia, nie potwierdzenie
   doręczenia do księgowości. Przegląd „kto złożył, kto nie”: w edytorze Apps Script uruchom funkcję odswiezKompletnosc() (albo ustaw dla niej wyzwalacz czasowy, np. codziennie rano) — powstanie zakładka „Kompletnosc”, najpierw osoby,
   które nie złożyły poprzedniego miesiąca. Zakładka powstaje też sama przy funkcji inicjalizuj.
+  (8) WYGLĄD (28.11): kafel „Dokumenty” to teraz HOLOGRAM — obrotowy pierścień kartek (po jednej na polecenie i na rozliczenie) z okresem, kwotą, paskiem zużycia limitu i miejscem na podpis; podpisana kartka zielenieje,
+  a podłoga zapala łuk. Strzałki w dolnych rogach i klawisze ←/→ obracają pierścień, klik w kartkę otwiera okno podpisu. Po wysłaniu kartki zsuwają się w paczkę, która odlatuje. Kafel ma 3 kolumny (kwota 6). Dawne probówki zniknęły.
+  W pokazie liczenia tras (panel „Układam trasy…”) leci CYFROWY DESZCZ ZER I JEDYNEK. Komunikat „Animacje mogą być wolne” usunięty — na słabej grafice aplikacja sama upraszcza deszcz (14 kolumn zamiast ok. 24, bez migotania).
+  Ruch kafla i deszczu to tylko transform/opacity; przy „Ogranicz ruch” w systemie stoją. Szczegóły i pomiary: STAN.md (wpisy 28.11).
 
 TESTY (wymagają Node + Playwright)
   testy/silnik_przegladarka.js  — silnik w przeglądarce: kwota co do grosza, limity, 5 PDF
@@ -403,8 +411,8 @@ TESTY (wymagają Node + Playwright)
   testy/nakladanie_app.js       — wykrywa nachodzący i wystający tekst w wielu rozmiarach okna (STRES=1: szersze pismo)
   testy/ruch_app.js             — jedna pełna wersja ruchu: zorza WebGL, pył, magnes, ?diag (bez wyboru trybów); uruchamiać z RUCH=pelny
   testy/spokoj_app.js           — tryb spokojny (animacje wyłączone): brak animacji i klatek w spoczynku, kursor bez efektów, funkcje działają jak dotąd
-  testy/dzwiek_test.js          — dźwięki: synteza efektów i podkładu renderowana do liczb (OfflineAudioContext): brak NaN i przesterowania, zanik na końcu, właściwe nuty, równowaga pasm; sterowanie i zapamiętanie wyboru
-  testy/dzwiek_app.js           — dźwięki w aplikacji: przyciski w nagłówku i menu konta, okna, motyw, wyciszenie, podkład, generowanie, brak błędów w konsoli
+  testy/dzwiek_test.js          — dźwięki: synteza efektów i nut punktów renderowana do liczb (OfflineAudioContext): brak NaN i przesterowania, zanik na końcu, właściwe nuty; sterowanie i zapamiętanie wyboru
+  testy/dzwiek_app.js           — dźwięki w aplikacji: przycisk głośnika w nagłówku i menu konta, okna, motyw, wyciszenie, generowanie (nuty punktów), brak błędów w konsoli
   testy/adres_app.js            — adres bez ulicy, pytanie o rodzaj adresu, arkusz potwierdzenia przed generowaniem
   testy/wykres_kalendarz_app.js — kalendarz (kolorowe karty) i wykres dni: ta sama skala kolorów, klik/najechanie na słupek, kontrast panelu do kafla (MOTYW=light, W=390 H=844 MOB=1)
   testy/zywe_app.js             — suwak kwoty, malowanie dni, teatr trasy (▶), paleta poleceń, wycieczka, przesuwanie zakładek (telefon)
@@ -433,10 +441,8 @@ DŹWIĘKI I PODKŁAD MUZYCZNY (js/dzwiek.js)
   · Krótkie efekty: kliknięcia przycisków, otwarcie i zamknięcie okna, przełączenie Noc/Dzień, odhaczenie wizyty, podpis sprawdzony (dłuższy akord, gdy wszystkie dokumenty poprawne),
     wiadomość gotowa do wysłania, początek i koniec generowania dokumentów oraz KAŻDY PUNKT TRASY zapalający się w pokazie generowania (siedem nut z akordu, które idą w górę; kropki zapalają się jedna po drugiej,
     każda dokładnie w chwili swojej nuty, co ósemkę; dzwonek „koniec” gra po ostatniej kropce; ostatnia nuta jasno i dłużej —
-    gdy gra podkład, nuty wpadają na siatkę jego ósemek, czyli w rytm; bez podkładu grają same; bez pokazu, np. przy „Ogranicz ruch” w systemie, punktów nie ma, więc i nut nie ma). Domyślnie WŁĄCZONE; głośnik w nagłówku (na telefonie: menu konta → Dźwięk → Efekty) wycisza je na stałe na tym urządzeniu.
-  · Podkład: spokojna, zapętlona muzyka w stylu retro-futurystycznym (synth-wave, 96 BPM, Am–F–C–G; stereo, z pogłosem; cichnie na chwilę, gdy gra efekt). Domyślnie WŁĄCZONY; nutka w nagłówku (albo menu konta → Dźwięk → Muzyka) go wyłącza i włącza, a wybór jest zapamiętany na urządzeniu.
-    Przeglądarka pozwala grać dopiero po kliknięciu, więc podkład rusza przy PIERWSZYM kliknięciu po otwarciu aplikacji (nie sam, w ciszy); przy pierwszym uruchomieniu pojawia się raz podpowiedź „Gra podkład muzyczny — wyłączysz go nutką u góry”. Karta w tle nie gra (oszczędza baterię).
+    nuty grają od razu, co najmniej o ósemkę (0,3125 s) po poprzedniej; bez pokazu, np. przy „Ogranicz ruch” w systemie, punktów nie ma, więc i nut nie ma). Domyślnie WŁĄCZONE; głośnik w nagłówku (na telefonie: menu konta → Dźwięk → Efekty) wycisza je na stałe na tym urządzeniu.
+  · Podkładu muzycznego NIE MA (usunięty 28.11 na prośbę właściciela: grał bez przerwy i zużywał ok. 12 punktów procentowych rdzenia procesora; zostały tylko krótkie efekty i nuty punktów trasy).
   · Wszystko jest WYTWARZANE W PRZEGLĄDARCE (Web Audio): żadnych plików dźwiękowych, żadnych licencji, nic dodatkowego do pobrania, działa offline. Popularnych utworów z mediów społecznościowych
     NIE WOLNO wstawiać do aplikacji (prawa autorskie); własny utwór z licencją można dodać jako plik — wymaga to zmiany polityki bezpieczeństwa strony (media-src) i osobnej decyzji.
-  · Ustawienia pamiętane na urządzeniu: pmt-ui-dzwiek (0 = wyciszone), pmt-ui-muzyka (brak = podkład włączony, 0 = wyłączony przez użytkownika), pmt-ui-glosnosc (0–100; suwak „Głośność” w menu konta, domyślnie 70).
-  · Podkład to pętla 16 taktów (ok. 40 s) z drugim motywem akordów; w arpeggiu jest odrobina losowości, więc kolejne przejścia brzmią nieco inaczej.
+  · Ustawienia pamiętane na urządzeniu: pmt-ui-dzwiek (0 = wyciszone), pmt-ui-glosnosc (0–100; suwak „Głośność” w menu konta, domyślnie 70).

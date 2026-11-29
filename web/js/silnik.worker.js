@@ -133,6 +133,8 @@ if _m is not None:
     return wolaj('plan_generuj', a, postep);
   },
   async planZProgramu(a) { return wolaj('plan_z_programu', a); },
+  /** Przykład dla okolicy adresu domowego (plan wizyt + miesiąc, bez PDF, bez sieci i bez śladu w pamięci silnika) — patrz most.przyklad_okolicy. */
+  async przykladOkolicy(a) { return wolaj('przyklad_okolicy', a); },
   /** Pierwszy przebieg generowania bez dokumentów: odcinki „dom ↔ miejscowość” do sprawdzenia w Google (patrz most.trasy_domowe). */
   async trasyDomowe(a, postep) {
     await wczytajMenedzera(false);

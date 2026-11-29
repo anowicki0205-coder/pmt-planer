@@ -205,7 +205,7 @@ html.soczewka .szklo.ma-soczewke{-webkit-backdrop-filter:var(--soczewka);backdro
 .pod{position:absolute;inset:var(--pod-in,14px);border-radius:calc(var(--r) - var(--pod-in,14px));background:var(--pod-mroz);filter:blur(16px);z-index:0;pointer-events:none}
 .dym>.pod{background:var(--pod-dym);--pod-in:10px}
 .szklo[data-soczewka="mroz"]{--t2:var(--t2-jasny)}
-.szklo[data-soczewka="mroz"] .w :is(.tyt,.tyg span,.kal-leg span,.dz .nr,.u-dni span,.de-podkwota,.de-staty dt,.de-staty dd,.pr-nazwa,.pr-czas,.pr-km,.mapka-pod,.lim-leg,.f-op,.dok-podp,.ko-tyt,.ko-lista li,.miernik-op,.de-pas h3,.de-nota,.sk-nazwa,.sk-kw){text-shadow:var(--halo)}
+.szklo[data-soczewka="mroz"] .w :is(.tyt,.tyg span,.kal-leg span,.dz .nr,.u-dni span,.de-podkwota,.de-staty dt,.de-staty dd,.pr-nazwa,.pr-czas,.pr-km,.mapka-pod,.dok-podp,.ko-tyt,.ko-lista li,.miernik-op,.de-pas h3,.de-nota,.sk-nazwa,.sk-kw){text-shadow:var(--halo)}
 .plyta{position:relative}
 .plyta::before{content:"";position:absolute;z-index:-1;pointer-events:none;inset:var(--pl-in,-28% -10%);border-radius:50%;
   background:radial-gradient(closest-side,var(--pod-tekst) 38%,transparent);filter:blur(8px);opacity:var(--pl-o,.8)}
@@ -281,7 +281,7 @@ html.soczewka .szklo.ma-soczewke{-webkit-backdrop-filter:var(--soczewka);backdro
 .konto-dane{display:flex;align-items:center;gap:.7rem;padding:.55rem .6rem .7rem}
 .konto-dane b{display:block;font-size:.98rem;font-weight:620}
 .konto-dane span{font-size:.8rem;color:var(--t2)}
-.przel{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:16px;background:var(--wneka);box-shadow:inset 0 0 0 1px var(--k08)}
+.przel{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:4px;padding:4px;border-radius:16px;background:var(--wneka);box-shadow:inset 0 0 0 1px var(--k08)}
 .przel button{height:2.75rem;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:.45rem;font-size:.88rem;font-weight:560;color:var(--t2)}
 .przel button[aria-pressed="true"]{background:var(--k12);color:var(--t1);box-shadow:inset 0 0 0 1px var(--k16),0 4px 12px -6px var(--n55)}
 
@@ -372,11 +372,11 @@ button.znaczek.zmien:hover .ik,button.znaczek.zmien:focus-visible .ik{opacity:1}
 .ku-zapas i::before{content:"";position:absolute;inset:0 30%;border-radius:3px 3px 0 0;background:linear-gradient(0deg,var(--kur-1),var(--kur-2) 55%,var(--kur-3));opacity:.85}
 .kurtyna.bez-gl .ku-zapas{display:flex}
 .kurtyna.bez-gl #kurtyna-gl{display:none}
-.ku-os{position:relative;height:1.1rem;margin-top:.55rem;font-size:.75rem;color:var(--t1)}
+.ku-os{position:relative;flex:none;height:1.1rem;margin-top:.55rem;font-size:.75rem;color:var(--t1)}
 .ku-os span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;line-height:1.1rem}
 .ku-os span.wyb{color:var(--a-cyan);font-weight:650}
 .ku-os .urlop{transform:none;text-align:center;border-bottom:1px solid var(--k20);font-size:.75rem;letter-spacing:.04em;line-height:1rem;color:var(--t2)}
-.ku-pol{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));margin-top:.3rem;min-height:1.35rem}
+.ku-pol{display:grid;flex:none;grid-template-columns:repeat(30,minmax(0,1fr));margin-top:.3rem;min-height:1.35rem}      /* flex:none: w niskim kaflu oś dni nie może się skurczyć i nachodzić na kreski poleceń */
 .ku-pol>span{grid-row:1;margin:0 2px;padding-top:.28rem;text-align:center;font-size:.75rem;color:var(--t2);white-space:nowrap;position:relative;border-top:1.5px solid var(--k28);transition:border-color .3s,color .3s;cursor:default}
 .ku-pol>span b{color:var(--t1);font-weight:620;margin-right:.3rem}
 .ku-pol>span.swiec{border-color:var(--mieta);color:var(--t1)}
@@ -385,6 +385,8 @@ button.znaczek.zmien:hover .ik,button.znaczek.zmien:focus-visible .ik{opacity:1}
 /* polecenie obejmujące kilka dni ma wąski pasek: bez kwoty i procentu, żeby opisy sąsiednich poleceń nie nachodziły na siebie */
 .ku-pol>span.w1 :is(.dl,.kr){display:none!important}
 .ku-pol>span.w2 .dl{display:none!important}
+/* kwota ma 6 kolumn mozaiki (hologram dokumentów dostał 3): w wąskim kaflu etykiety krótkich poleceń (do 2 dni) zostają tylko jako kreska — numer pokazuje dymek po najechaniu */
+@container kafel (max-width:560px){.ku-pol>span.w1 b{display:none}}
 .ku-pol>span.w2 .kr{display:inline!important}
 .ku-pole:focus-visible{outline-offset:6px}
 /* wspólny dymek danych (kurtyna, kalendarz, fiolki) */
@@ -497,6 +499,8 @@ button.znaczek.zmien:hover .ik,button.znaczek.zmien:focus-visible .ik{opacity:1}
 .d-glowa{min-width:0;display:flex;flex-direction:column;gap:.1rem}
 .d-meta{font-size:.78rem;color:var(--t2);white-space:nowrap;display:flex;gap:.7rem}
 .d-meta b{color:var(--t1);font-weight:600}
+.d-przyklad{grid-column:1/-1;margin:.45rem 0 0;padding:.32rem .65rem;border-radius:12px;font-size:.74rem;line-height:1.3;color:var(--t2);background:rgb(255 255 255/.16);box-shadow:inset 0 0 0 1px rgb(255 255 255/.22)}
+.d-przyklad b{color:var(--t1);font-weight:600}
 .przystanki{margin-top:clamp(.5rem,2.6cqh,1rem);flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-between;gap:2px;overflow:auto;scrollbar-width:none;position:relative}
 .przystanki::-webkit-scrollbar{display:none}
 .przystanki.przewijana{-webkit-mask:linear-gradient(180deg,var(--czern) calc(100% - 1.6rem),transparent);mask:linear-gradient(180deg,var(--czern) calc(100% - 1.6rem),transparent)}
@@ -745,47 +749,12 @@ button.dz:hover .pl{filter:brightness(1.25) saturate(1.2)}
 .mapka-pod i{width:.9rem;border-top:1px dashed var(--b40)}
 .mapka-km{position:absolute;font-size:.7rem;color:var(--t3);white-space:nowrap;transform:translate(-100%,-100%);pointer-events:none}
 
-/* ---------- DOKUMENTY: fiolki poleceń wobec limitu ---------- */
+/* ---------- DOKUMENTY: nagłówek kafla (hologram dokumentów: css/holo.css) ---------- */
 .dok-podp{margin-left:auto;display:flex;align-items:center;gap:.5rem;font-size:.78rem;color:var(--t2);white-space:nowrap}
 .dok-podp b{color:var(--t1);font-weight:650}
 .dok-kolka{display:flex;gap:3px}
 .dok-kolka i{width:.62rem;height:.62rem;border-radius:50%;box-shadow:inset 0 0 0 1.4px var(--k28);transition:background .4s,box-shadow .4s,transform .5s var(--e-gum)}
 .dok-kolka i.ok{background:var(--ziel);box-shadow:0 0 7px var(--ziel);transform:scale(1.15)}
-.fiolki{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.15fr);gap:clamp(.35rem,2.4cqi,.8rem);margin-top:clamp(.6rem,3.4cqh,1.1rem);position:relative}
-.fiolka{display:flex;flex-direction:column;align-items:center;min-height:0;position:relative;border-radius:14px;transition:background .3s}
-.fiolka.swiec{background:var(--k06)}
-.f-rurka{position:relative;flex:1;min-height:2.2rem;width:clamp(1.3rem,9cqi,2rem);border-radius:999px;
-  background:linear-gradient(90deg,var(--b10),var(--b02) 35%,var(--b02) 65%,var(--b12)),var(--wneka);
-  box-shadow:inset 0 0 0 1px var(--k16),inset 0 2px 3px var(--n40),0 8px 18px -12px var(--n70);transition:box-shadow .5s}
-.fiolka.podp-ok .f-rurka{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ziel) 60%,transparent),inset 0 2px 3px var(--n40),0 0 20px -6px var(--ziel)}
-.f-ciecz{position:absolute;left:3px;right:3px;bottom:3px;height:calc((100% - 6px)*var(--p)*var(--fp,1));border-radius:999px;transform-origin:50% 100%;
-  background:linear-gradient(90deg,color-mix(in srgb,var(--ziel) 70%,transparent),var(--mieta) 45%,color-mix(in srgb,var(--cyan) 75%,transparent));
-  box-shadow:0 0 14px -2px color-mix(in srgb,var(--mieta) 70%,transparent)}
-/* blisko limitu (≥ 85 %): ciecz przechodzi z mięty w bursztyn */
-.fiolka.blisko .f-ciecz{background:linear-gradient(0deg,color-mix(in srgb,var(--ziel) 70%,transparent),var(--mieta) 45%,color-mix(in srgb,var(--burs),var(--biel) 15%) 88%);box-shadow:0 0 14px -2px color-mix(in srgb,var(--burs) 70%,transparent)}
-.f-ciecz::before{content:"";position:absolute;left:2px;right:2px;top:1px;height:5px;border-radius:50%;background:var(--b70);filter:blur(.6px)}
-.f-ciecz::after{content:"";position:absolute;left:22%;width:18%;top:12%;bottom:12%;border-radius:99px;background:var(--b40)}
-.wejscie .f-ciecz{animation:napelnij 1.5s var(--e-spr) backwards;animation-delay:calc(1450ms + var(--s)*110ms)}
-.f-limit{position:absolute;left:-5px;right:-5px;top:3px;height:2px;border-radius:2px;background:var(--burs);box-shadow:0 0 6px var(--burs);opacity:.85}
-.f-pieczec{position:absolute;left:50%;top:-.5rem;transform:translateX(-50%);width:1.2rem;height:1.2rem;border-radius:50%;z-index:2;display:grid;place-items:center;color:transparent;
-  background:var(--tlo-1);box-shadow:inset 0 0 0 1.5px var(--k28);transition:background .4s,box-shadow .4s,transform .6s var(--e-gum),color .3s}
-.f-pieczec .ik{width:.72rem;height:.72rem;stroke-width:3.2}
-.f-pieczec.ok{background:var(--ziel);color:var(--tusz);box-shadow:0 0 12px var(--ziel);transform:translateX(-50%) scale(1.15)}
-.f-op{display:flex;flex-direction:column;align-items:center;margin-top:.5rem;line-height:1.2;white-space:nowrap}
-.f-op b{font-size:.75rem;font-weight:700;color:var(--t2);display:flex;align-items:baseline;gap:.3rem}
-/* % limitu poziomo przy etykiecie (czytelniej niż obrócony napis w fiolce) */
-.f-op b em{font-style:normal;font-weight:520;font-size:.7rem;color:var(--t2)}
-.fiolka.blisko .f-op b em{color:var(--a-burs);font-weight:650}
-.f-op span{font-size:.84rem;font-weight:640;margin-top:.1rem}
-.f-op small{font-size:.75rem;color:var(--t2);margin-top:.06rem}
-.fiolka.blisko .f-op b{color:var(--a-burs)}
-.fiolka.rozl{padding-left:clamp(.3rem,2cqi,.7rem);margin-left:-.1rem}
-.fiolka.rozl::before{content:"";position:absolute;left:0;top:8%;bottom:30%;width:1px;background:linear-gradient(var(--b16),transparent)}
-.fiolka.rozl .f-rurka{width:clamp(1.8rem,13cqi,2.8rem);border-radius:14px}
-.fiolka.rozl .f-ciecz{border-radius:11px;background:linear-gradient(90deg,color-mix(in srgb,var(--burs) 65%,transparent),color-mix(in srgb,var(--burs),var(--biel) 25%) 45%,color-mix(in srgb,var(--burs) 70%,transparent));box-shadow:0 0 14px -2px color-mix(in srgb,var(--burs) 70%,transparent)}
-.fiolka.rozl .f-op b{color:var(--a-burs)}
-.lim-leg{font-size:.75rem;color:var(--t2);margin-top:.5rem;display:flex;align-items:center;gap:.45rem;white-space:nowrap}
-.lim-leg i{width:.9rem;height:2px;border-radius:2px;background:var(--burs);box-shadow:0 0 6px var(--burs)}
 
 /* ---------- KONTROLA: kapsuła ---------- */
 .k-kontrola{border-radius:999px}
@@ -895,9 +864,6 @@ button.dz:hover .pl{filter:brightness(1.25) saturate(1.2)}
 @container kafel (max-height:20rem){
   .k-dzis .przystanek:not(.teraz) .p-adres{display:none}
 }
-@container kafel (max-height:14.5rem){
-  .f-op small{display:none}
-}
 @container kafel (max-height:19rem){
   .k-dzien .wstega{display:none}
 }
@@ -926,7 +892,7 @@ button.dz:hover .pl{filter:brightness(1.25) saturate(1.2)}
   }
   @container kafel (max-width:360px){ .kal-leg span:nth-child(3){display:none} }
   @container kafel (max-width:460px){ .k-dzien .pr-czas{display:none} .mapka-pod .rz{display:none} }
-  @container kafel (max-width:270px){ .f-op small,.dok-kolka{display:none} }
+  @container kafel (max-width:270px){ .dok-kolka{display:none} }
 }
 
 /* ============ POWIADOMIENIE (toast) ============ */
@@ -1435,19 +1401,10 @@ html.motyw-plynnie,html.motyw-plynnie *,html.motyw-plynnie *::before,html.motyw-
 @keyframes duch-pkt{0%,8%{scale:.2;opacity:0}16%{scale:1.4;opacity:1}24%,86%{scale:1;opacity:1}100%{scale:.2;opacity:0}}
 .duch-dom{fill:var(--cyan)}
 .duch-poj{fill:var(--biel);filter:drop-shadow(0 0 3px var(--cyan)) drop-shadow(0 0 7px var(--cyan))}
-.duch-fiolki{display:flex;gap:.45rem;align-items:flex-end;height:3.3rem;margin-bottom:.1rem}
-.duch-fiolki i{position:relative;width:1rem;height:100%;border-radius:99px;overflow:hidden;background:linear-gradient(90deg,var(--b10),var(--b02) 35%,var(--b02) 65%,var(--b12)),var(--wneka);box-shadow:inset 0 0 0 1px var(--k16),inset 0 2px 3px var(--n40)}
-.duch-fiolki b{position:absolute;left:2px;right:2px;bottom:2px;height:calc(var(--h)*82%);border-radius:99px;transform-origin:50% 100%;animation:duch-ciecz 4.8s ease-in-out infinite;animation-delay:calc(var(--s)*-.75s);
-  background:linear-gradient(0deg,color-mix(in srgb,var(--ziel) 62%,transparent),color-mix(in srgb,var(--cyan) 58%,transparent))}
-@keyframes duch-ciecz{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
 .pusty-stan .przycisk.glowny{position:relative}
 .pusty-stan .przycisk.glowny::after{content:"";position:absolute;inset:-3px;border-radius:inherit;box-shadow:0 0 0 1.5px var(--cyan);opacity:0;animation:fala 2.8s ease-out infinite;pointer-events:none}
 @media (max-width:899px){.duch{display:none}.k-dzien .pusty-stan>:not(.duch){max-width:none}}
 
-/* ---- fiolki: bąbelki w cieczy (probówki się nie kołyszą) ---- */
-.f-ciecz{overflow:hidden}
-.f-ciecz .babel{position:absolute;bottom:0;left:var(--x);width:var(--r);height:var(--r);border-radius:50%;background:radial-gradient(circle at 32% 30%,var(--b85,rgb(255 255 255/.9)),var(--b25,rgb(255 255 255/.25)) 58%,transparent 72%);box-shadow:inset 0 0 0 1px var(--b70);opacity:0;animation:babel var(--t) linear var(--o) infinite}
-@keyframes babel{0%{transform:translateY(0) scale(.6);opacity:0}12%{opacity:.85}100%{transform:translateY(-120px) scale(1);opacity:0}}
 
 /* ---- paleta poleceń (Ctrl+K) ---- */
 .paleta-tlo{position:fixed;inset:0;z-index:96;display:flex;align-items:flex-start;justify-content:center;padding:clamp(56px,14vh,150px) 16px 16px;background:rgb(2 6 16/.4);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);opacity:0;transition:opacity .25s}
@@ -1511,7 +1468,7 @@ html.motyw-plynnie,html.motyw-plynnie *,html.motyw-plynnie *::before,html.motyw-
 .pusty-stan .przycisk.glowny::after{inset:0;box-shadow:0 0 22px 2px color-mix(in srgb,var(--cyan) 60%,transparent);animation:cta-oddech 2.8s ease-in-out infinite}
 @keyframes cta-oddech{0%,100%{opacity:0}50%{opacity:.85}}
 /* przesuwanie zakładek palcem: przeglądarka liczy „touch-action” tylko do najbliższego przewijanego rodzica, więc zaznaczamy także listy przewijane wewnątrz kafli */
-@media (max-width:899px){.bento .przystanki,.bento .dzien-tresc,.bento .tabela-w,.bento .de-szczeg,.bento .siatka,.bento .fiolki{touch-action:pan-y pinch-zoom}}
+@media (max-width:899px){.bento .przystanki,.bento .dzien-tresc,.bento .tabela-w,.bento .de-szczeg,.bento .siatka{touch-action:pan-y pinch-zoom}}
 /* kwota dnia nie dotyka podpisu pod nią (przy dużym piśmie ramka glifów była wyższa niż wiersz) */
 .de-kwota{line-height:1}
 .de-glowna .de-podkwota{margin-top:.55rem}
@@ -1525,8 +1482,6 @@ html.motyw-plynnie,html.motyw-plynnie *,html.motyw-plynnie *::before,html.motyw-
   .aplikacja[data-tab="dokumenty"] .k-dok{container-type:inline-size;min-height:14.5rem}
   .aplikacja[data-tab="dokumenty"] :is(.k-bohater,.k-dok,.k-kontrola)>.w{height:auto}
 }
-/* puste probówki znikają, gdy kafel Dokumentów jest niski (od razu, bez czekania na pomiar w skrypcie) */
-@container kafel (max-height:235px){.duch-fiolki{display:none}}
 
 /* ---- potwierdzenie przed generowaniem ---- */
 .potw{display:flex;flex-direction:column;gap:.2rem;padding:.2rem 0}
@@ -1642,7 +1597,7 @@ html.motyw-plynnie,html.motyw-plynnie *,html.motyw-plynnie *::before,html.motyw-
 .pusty-stan .przycisk.glowny::after{animation-iteration-count:5}
 .kropla-cialo{animation-iteration-count:5}
 .mapka .tr-pakiet{animation-iteration-count:2}
-.duch-linia,.duch-wezel,.duch-fiolki b{animation-iteration-count:2}
+.duch-linia,.duch-wezel{animation-iteration-count:2}
 /* zapowiedź listy w pustym stanie „Dziś”: wjeżdża RAZ i zostaje (zamiast pętli) */
 .duch-lista i{opacity:1;animation:dl-wjedz 1s var(--e-out) backwards;animation-delay:calc(.35s + var(--s)*.16s);animation-iteration-count:1}
 .duch-lista i:first-child .dl-znak::after{scale:1;animation:dl-ptaszek .6s var(--e-spr) 1.4s backwards;animation-iteration-count:1}
@@ -1833,14 +1788,12 @@ html:not(.szklo-blur):root[data-theme="light"] .arkusz-tlo.dostep{background:rgb
 /* tytuł kafla Dziś nie wchodzi pod przycisk „Plan”; opisy probówek nie nachodzą na siebie przy sześciu poleceniach; wyjaśnienie przykładu ustępuje miejsca na niskich oknach */
 .d-glowa{min-width:0}
 #d-tyt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@container kafel (max-width:400px){.f-op b{flex-direction:column;align-items:center;gap:.12rem}}
 @media (max-height:800px) and (min-width:900px){.przyklad-nota{display:none!important}}
 
 /* ---- spokojny tryb (CZASOWO, test płynności; klasę dodaje js/aplikacja.js, gdy `spokoj` jest włączone): żadnych animacji CSS, zamiast ruchu — stany końcowe ---- */
 .spokojne *,.spokojne *::before,.spokojne *::after{animation:none!important}
 .spokojne .duch-lista i{opacity:1}
 .spokojne .duch-lista i:first-child .dl-znak::after{scale:1}
-.spokojne .duch-fiolki b{transform:scaleY(.7)}
 
 
 /* ---- okno „Dokumenty do podpisu”: cztery kolorowe kroki (pobierz → podpisz → wgraj → sprawdź) i karty dokumentów ze stanem sprawdzenia ---- */
@@ -2253,8 +2206,8 @@ button.dz.bez.przelacz:hover{background:rgb(255 255 255/.16);outline-color:#fff}
 @media (min-width:1100px) and (min-height:520px){
   .bento{grid-template-rows:repeat(6,minmax(0,1fr))}
   .k-dzis{grid-area:1/1/5/4}
-  .k-bohater{grid-area:1/4/4/11}
-  .k-dok{grid-area:1/11/4/13}
+  .k-bohater{grid-area:1/4/4/10}
+  .k-dok{grid-area:1/10/4/13}
   .k-kal{grid-area:4/4/7/8}
   .k-dzien{grid-area:4/8/7/13}
   .k-kontrola{grid-area:5/1/7/4}
@@ -2267,10 +2220,8 @@ button.dz.bez.przelacz:hover{background:rgb(255 255 255/.16);outline-color:#fff}
 
 /* mozaika: wnętrza kafli w nowych kształtach */
 @media (min-width:1100px) and (min-height:520px){
-  /* Dokumenty: wysoki, wąski kafel — probówki rosną w górę, pod nimi tylko numer i procent (kwoty i daty są w kaflu kwoty i w oknie podpisów) */
+  /* Dokumenty: kafel o szerokości 3 kolumn (hologram dokumentów: css/holo.css); w razie wąskiego paska licznik podpisów jest mniejszy */
   @container kafel (max-width:300px){
-    .k-dok .f-op span,.k-dok .f-op small{display:none}
-    .k-dok .f-op b{flex-direction:column;align-items:center;gap:.08rem}
     .k-dok .dok-podp{font-size:.72rem}
   }
   /* Dziś: wąski, wysoki kafel — karta „następny sklep” układa się pionowo, przycisk Nawiguj pod adresem */
@@ -2318,22 +2269,17 @@ html.okno .aplikacja{filter:blur(8px) saturate(.45);opacity:.5}
 html.okno .scena{filter:saturate(.7)}
 @media (prefers-reduced-transparency:reduce){html.okno .aplikacja{filter:none;opacity:.35}}
 
-/* ============ ŻYCIE: kalendarz i fiolki dokumentów ============
+/* ============ ŻYCIE: kalendarz (dokumenty: hologram, css/holo.css) ============
    Prośba właściciela: „coś tu mogłoby się dziać”. Reszta aplikacji zostaje w trybie spokojnym (`.spokojne`), ale w kaflu kalendarza i w fiolkach dokumentów jest lekki, ciągły ruch:
    dni z trasą unoszą się i co jakiś czas przebiega po nich błysk, wybrany dzień pulsuje (fala i pierścień), fiolki się napełniają (ciecz rośnie do swojego poziomu), a w cieczy idą w górę bąbelki.
    Fiolki się NIE kołyszą (uwaga właściciela po testach: kołysanie źle wygląda). Ruch to transform/opacity (karta graficzna); jedyny wyjątek to liczba --fp (postęp napełniania cieczy).
    Klasę html.zyje dodaje js/aplikacja.js (`const zycie`); znika przy „Ogranicz ruch” w systemie.
    Reguły mają !important i większą swoistość niż `.spokojne *{animation:none!important}`; nazwy animacji zaczynają się od „zycie-”, żeby testy odróżniały je od reszty. */
-/* --fp: postęp napełniania fiolki 0…1. UWAGA: nie rejestrować tu --sw — ta nazwa ma w pliku inne znaczenia (szerokość odcinka osi podróży, kolor fali motywu), a rejestracja jako <number> zerowała je. */
-@property --fp{syntax:"<number>";inherits:true;initial-value:1}
 @keyframes zycie-plyn{0%,100%{translate:0 0}50%{translate:0 -1.7px}}
 @keyframes zycie-blysk{0%,50%{transform:translateX(-140%) skewX(-18deg)}100%{transform:translateX(380%) skewX(-18deg)}}
 @keyframes zycie-sonar{0%{transform:scale(1);opacity:.9}75%,100%{transform:scale(1.34,1.4);opacity:0}}
 @keyframes zycie-puls{0%,100%{scale:1;opacity:1}50%{scale:1.085;opacity:.7}}
-@keyframes zycie-napelnij{from{--fp:0}to{--fp:1}}
 @keyframes zycie-oddech{0%,100%{opacity:.1}50%{opacity:.95}}
-@keyframes zycie-polysk{0%,100%{opacity:.3}50%{opacity:1}}
-@keyframes zycie-babel{0%{transform:translate(0,0) scale(.55);opacity:0}12%{opacity:.9}38%{transform:translate(2px,-44px) scale(.8)}68%{transform:translate(-2px,-88px) scale(.95)}100%{transform:translate(1px,-132px) scale(1.05);opacity:0}}
 @media (prefers-reduced-motion:no-preference){
   html.zyje #siatka .dz.trasa{animation:zycie-plyn 5.4s ease-in-out infinite!important;animation-delay:calc(var(--k,0)*-470ms)!important}
   html.zyje #siatka .dz.trasa .pl-w{display:block}
@@ -2343,10 +2289,6 @@ html.okno .scena{filter:saturate(.7)}
     animation:zycie-blysk 7.5s ease-in-out infinite!important;animation-delay:calc(var(--k,0)*-830ms)!important}
   html.zyje #siatka .dz.trasa.wybrany::before{content:"";position:absolute;inset:-2px;border-radius:15px;border:2px solid rgb(255 255 255/.9);pointer-events:none;animation:zycie-sonar 2.1s ease-out infinite!important}
   html.zyje #siatka .pierscien{animation:zycie-puls 1.9s ease-in-out infinite!important}
-  html.zyje .fiolki .f-ciecz{animation:zycie-napelnij 1.9s cubic-bezier(.3,.7,.2,1) backwards!important;animation-delay:calc(var(--s,0)*130ms)!important}
-  html.zyje .wejscie .fiolki .f-ciecz{animation-delay:calc(1450ms + var(--s,0)*130ms)!important}
-  html.zyje .fiolki .f-ciecz::after{animation:zycie-polysk 3.4s ease-in-out infinite!important;animation-delay:calc(var(--s,0)*-.7s)!important}
-  html.zyje .fiolki .f-ciecz .babel{animation:zycie-babel var(--t) linear var(--o) infinite!important}
 }
 
 /* ---- okno „Moje dane”: wczytanie danych z programu na komputerze ---- */
@@ -2452,9 +2394,22 @@ html.okno .scena{filter:saturate(.7)}
 /* ====================== widowisko generowania (js/widowisko.js) ====================== */
 .gen-scena{position:fixed;inset:0;z-index:60;pointer-events:none;display:grid;justify-items:center;align-content:start;padding-top:clamp(4.5rem,20vh,10rem)}
 .gen-tlo{position:absolute;inset:0;background:radial-gradient(60% 55% at 50% 38%,rgb(14 16 44/.62),rgb(8 9 26/.3) 70%,transparent)}
+/* cyfrowy deszcz zer i jedynek WEWNĄTRZ panelu pokazu (js/widowisko.js: zbudujDeszcz), pod napisami i krzywą trasy; ruch: „zycie-gen-deszcz” niżej */
+.gen-panel{overflow:hidden}.gen-panel>:not(.gen-deszcz){position:relative;z-index:1}
+.gen-deszcz{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;border-radius:inherit;opacity:.5;transition:opacity .6s;background:linear-gradient(180deg,rgb(8 18 40/.55),rgb(6 14 34/.25))}
+.gen-deszcz::after{content:"";position:absolute;left:0;right:0;top:0;height:5.2rem;background:linear-gradient(180deg,rgb(40 46 120/.9),rgb(40 46 120/0))}      /* napis i etapy czytelne na tle cyfr */
+.faza-trasa .gen-deszcz{opacity:.75}.faza-druk .gen-deszcz{opacity:.95}.faza-wynik .gen-deszcz{opacity:0}
+.gen-lekki .gen-deszcz{opacity:.4}.gen-lekki.faza-trasa .gen-deszcz{opacity:.6}.gen-lekki.faza-druk .gen-deszcz{opacity:.8}.gen-lekki.faza-wynik .gen-deszcz{opacity:0}
+.gen-kol{position:absolute;top:0;font:700 15px/1.15 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre;text-align:center;color:transparent;opacity:var(--o,.7);transform:translateY(-50%);will-change:transform;
+  background:repeating-linear-gradient(180deg,transparent 0,transparent calc(var(--P) - var(--s)),rgb(40 200 140/.1) calc(var(--P) - var(--s)),rgb(60 240 165/.75) calc(var(--P) - 1.9em),#effff8 calc(var(--P) - 1.15em),#effff8 var(--P),transparent var(--P));
+  -webkit-background-clip:text;background-clip:text}
 .gen-panel{position:relative;width:min(560px,92vw);padding:.85rem 1.15rem 1rem;border-radius:26px;color:#fff;background:linear-gradient(160deg,rgb(52 58 140/.92),rgb(26 28 78/.94));
   box-shadow:0 30px 70px -20px rgb(0 0 0/.7),inset 0 0 0 1.5px rgb(255 255 255/.2),0 0 60px -10px rgb(91 109 255/.55);backdrop-filter:blur(14px) saturate(1.2)}
 .gen-gora{display:flex;justify-content:space-between;align-items:baseline;gap:1rem}.gen-faza{font-size:1rem;letter-spacing:.01em}.gen-proc{font-size:.95rem;color:#9FF7E4}
+.gen-etapy{display:flex;flex-wrap:wrap;gap:.3rem .45rem;margin:.5rem 0 .15rem;padding:0;list-style:none;font-size:.74rem}
+.gen-etapy li{padding:.16rem .62rem;border-radius:99px;background:rgb(255 255 255/.09);color:rgb(255 255 255/.6);box-shadow:inset 0 0 0 1px rgb(255 255 255/.14);transition:background-color .3s,color .3s}
+.gen-etapy li.teraz{background:rgb(159 247 228/.2);color:#fff;box-shadow:inset 0 0 0 1px #9FF7E4}
+.gen-etapy li.ok{background:rgb(159 247 228/.1);color:#9FF7E4}.gen-etapy li.ok::before{content:"✓ "}
 .gen-plansza{position:relative;height:clamp(110px,22vh,150px);margin:.35rem 0 .2rem}
 .gen-trasa{position:absolute;inset:0;width:100%;height:100%;overflow:visible;transition:opacity .45s,transform .45s}
 .faza-druk .gen-trasa{opacity:.16;transform:scale(.94)}.faza-wynik .gen-trasa{opacity:0;transform:scale(.9)}
@@ -2477,6 +2432,7 @@ html.okno .scena{filter:saturate(.7)}
 /* ====================== ruch widowiska generowania, podpisów i karuzeli ======================
    Jak „życie” kalendarza i probówek: lekki ruch CSS mimo trybu spokojnego (`.spokojne *{animation:none!important}`), dlatego reguły mają !important i większą swoistość, a nazwy animacji zaczynają się od „zycie-”.
    Włącza je html.zyje (js/aplikacja.js, `const zycie`); znikają przy „Ogranicz ruch” w systemie. Bez nich (testy) wszystko stoi w stanie końcowym. */
+@keyframes zycie-gen-deszcz{from{transform:translateY(-50%)}to{transform:translateY(0)}}
 @keyframes zycie-gen-wejscie{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes zycie-gen-wyjscie{to{opacity:0;transform:translateY(-8px) scale(.98)}}
 @keyframes zycie-gen-punkt{from{transform-box:fill-box;transform-origin:center;transform:scale(2.2)}to{transform-box:fill-box;transform-origin:center;transform:scale(1)}}
@@ -2491,6 +2447,7 @@ html.okno .scena{filter:saturate(.7)}
 @keyframes zycie-stempel{from{transform:translate(-50%,-50%) rotate(-14deg) scale(2.4);opacity:0}to{transform:translate(-50%,-50%) rotate(-14deg);opacity:1}}
 @media (prefers-reduced-motion:no-preference){
   html.zyje .gen-scena{animation:zycie-gen-wejscie .35s ease-out both!important}
+  html.zyje .gen-kol{animation:zycie-gen-deszcz var(--t,6s) linear infinite!important;animation-delay:var(--d,0s)!important}
   html.zyje .gen-scena.gen-znika{animation:zycie-gen-wyjscie .3s ease-in both!important}
   html.zyje .gen-punkty circle.on{animation:zycie-gen-punkt .5s ease-out!important}
   html.zyje .gen-stos i{animation:zycie-gen-kartka .5s ease-out both!important;animation-delay:calc(var(--k)*.14s)!important}

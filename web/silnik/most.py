@@ -585,3 +585,171 @@ def plan_z_programu(p):
     w = _plan_json(plan, _baza_planu(str(p.get("adres_bazy") or "").strip()), tryb)
     w["ok"] = True
     return w
+
+
+# ================= PRZYKŁAD DLA OKOLICY DOMU =================
+# Użytkownik, który podał adres, a nie ma jeszcze planu, widzi w kaflu „Dziś” (i w „Pokaż przykładowy miesiąc”) przykład ułożony dla JEGO okolicy: prawdziwe miejscowości z bazy offline,
+# wymyślone sklepy (sieci i adresy przykładowe), godziny i kilometry z prawdziwego planera i prawdziwych tras (tabela dróg). Nic stąd nie wchodzi w liczenie delegacji:
+# funkcja NIE pyta sieci (na czas wywołania wyłączamy ją w warstwie hosta), NIE dotyka pamięci geokodowania ani pamięci dróg, NIE rysuje PDF i NIE zapisuje niczego na dysk.
+PRZYKLAD_KWOTA = 3684.30
+PRZYKLAD_PESEL = "90010112349"          # stały, poprawny PESEL pokazowy: przykład jest taki sam dla każdego, kto mieszka w tej miejscowości (i nie zdradza niczyjego klina kierunków)
+PRZYKLAD_PROMIEN_KM = 60.0
+_SIECI_PRZYKLADU = ("Dino", "Żabka", "Biedronka", "Carrefour", "Hebe", "Rossmann", "Stokrotka", "Kakadu Zoo", "Netto", "Auchan")
+_ULICE_PRZYKLADU = ("Piłsudskiego", "Kościuszki", "Mickiewicza", "Sienkiewicza", "Warszawska", "Lubelska", "Rynek", "Szkolna", "Ogrodowa", "3 Maja", "Kolejowa", "Polna", "Słowackiego", "Konopnickiej")
+
+
+class _BezSieci:
+    """Na czas przykładu wyłącza sieć w warstwie hosta (urlopen rzuca od razu) i przywraca poprzedni stan — także po błędzie."""
+    def __enter__(self):
+        try:
+            import boot as _boot
+            self._boot, self._stan = _boot, _boot.SIEC_WLACZONA
+            _boot.SIEC_WLACZONA = False
+        except ImportError:                 # testy na komputerze (bez warstwy hosta): sieć jest wtedy po prostu wyłączona w ustawieniach testu
+            self._boot = None
+        return self
+
+    def __exit__(self, *a):
+        if self._boot is not None:
+            self._boot.SIEC_WLACZONA = self._stan
+        return False
+
+
+def _baza_przykladu(adres_d, woj):
+    """Współrzędne domu BEZ sieci: miejscowość z bazy offline, potem poczta z adresu (jak `_wspolrzedne_zastepcze`), ale bez stolicy województwa — wtedy None."""
+    for nazwa in (adres_d["baza_miasto"], S._poczta_z_adresu(adres_d["adres_geo"])):
+        try:
+            z = S._miasto_w_woj(nazwa, woj) if nazwa else None
+        except Exception:
+            z = None
+        if z:
+            return float(z[0]), float(z[1]), str(nazwa)
+    return None
+
+
+def _miejscowosci_wokol(lat, lng, promien):
+    """Miejscowości z bazy offline w promieniu (najbliższe pierwsze): (km, nazwa, liczba_sklepow, duze). Tylko te, których współrzędne z indeksu naprawdę leżą w promieniu
+    (kilka nazw gmin powtarza się w dwóch województwach, a indeks trzyma jedną parę na nazwę — plan użyłby wtedy punktu setki kilometrów stąd)."""
+    wynik, widziane = {}, set()
+    for lista in S.MIASTA_RAW.values():
+        for m in lista:
+            k = S._norm_miasto(m["n"])
+            if not k or k in widziane:
+                continue
+            widziane.add(k)
+            wynik[k] = [m["n"], 1 + min(3, int(m.get("sieci") or 1)), False]
+    for n in S.MIASTA_DUZE:
+        k = S._norm_miasto(n)
+        wynik[k] = [_re.sub(r"(^|[ -])(\w)", lambda m: m.group(1) + m.group(2).upper(), n), 7, True]      # klucze dużych miast są małymi literami: „zielona góra” → „Zielona Góra”
+    lista = []
+    for k, (n, ile, duze) in wynik.items():
+        if "." in n:            # skróty z bazy gmin („Nowogród Bobrz.”, „Zielona Góra ok.”) wyglądałyby w przykładzie na literówki
+            continue
+        c = S.coords_z_miasta(n)
+        if not c:
+            continue
+        d = S.oblicz_dystans(lat, lng, c[0], c[1])
+        if d <= promien:
+            lista.append((round(d, 2), n, ile, duze))
+    lista.sort()
+    bez_dubli, fold = [], set()
+    for m in lista:             # ta sama nazwa raz z ogonkami, raz bez („Kożuchów” / „Kozuchów”): zostaje bliższa
+        f = _re.sub(r"\s+", " ", m[1].lower().replace("ł", "l")).strip()
+        f = "".join(ch for ch in __import__("unicodedata").normalize("NFD", f) if not __import__("unicodedata").combining(ch))
+        if f not in fold:
+            fold.add(f); bez_dubli.append(m)
+    return bez_dubli
+
+
+def _pozycje_przykladu(miejscowosci, baza_nazwa):
+    """Wymyślone sklepy: sieci i ulice z krótkich list, w każdej miejscowości inny, powtarzalny układ. Dom ma najwięcej sklepów (jak w przykładzie z Legionowem)."""
+    pozycje, baza_k = [], S._norm_miasto(baza_nazwa)
+    for _d, nazwa, ile, duze in miejscowosci:
+        if S._norm_miasto(nazwa) == baza_k:
+            ile = 8
+        rng = random.Random("przyklad|" + S._norm_miasto(nazwa))
+        sieci = list(_SIECI_PRZYKLADU); rng.shuffle(sieci)
+        ulice = list(_ULICE_PRZYKLADU); rng.shuffle(ulice)
+        for j in range(ile):
+            pozycje.append({"adres": "ul. %s %d, %s" % (ulice[j % len(ulice)], 1 + (j * 7 + rng.randrange(9)) % 60 + j, nazwa),
+                            "siec": sieci[j % len(sieci)], "miasto": nazwa})
+    return pozycje
+
+
+def przyklad_okolicy(p, postep=None):
+    """Przykładowy plan wizyt i przykładowy miesiąc dla okolicy adresu domowego → {ok, okolica, miesiac:{rok,mies,params,wynik}, plan} (kształt przyklad/miesiac.json i plan.json).
+    Wejście: {adres, rok, miesiac, tryb, silnik_powyzej_900, kwota?}. Błąd (adres nie do rozpoznania, brak miejscowości w bazie offline) → {ok: False, powod}, nigdy wyjątek do interfejsu."""
+    try:
+        with _BezSieci():
+            return _przyklad_okolicy(p)
+    except Exception as e:
+        return {"ok": False, "powod": "wyjątek: %s" % (str(e).splitlines() or [""])[-1]}
+
+
+def _przyklad_okolicy(p):
+    rok, mies = int(p["rok"]), int(p["miesiac"])
+    tryb = "wieczory" if str(p.get("tryb", "")).startswith("wiecz") else "tydzien"
+    try:
+        adres_d = S.waliduj_adres(str(p.get("adres", "")).strip(), p.get("wymus_typ"))
+    except ValueError:
+        return {"ok": False, "powod": "adres"}
+    woj = S.rozpoznaj_wojewodztwo(adres_d["kod_pocztowy"])
+    baza = _baza_przykladu(adres_d, woj)
+    if baza is None:
+        return {"ok": False, "powod": "dom poza bazą miejscowości"}
+    b_lat, b_lng, b_nazwa = baza
+    miejscowosci = _miejscowosci_wokol(b_lat, b_lng, PRZYKLAD_PROMIEN_KM)
+    if len(miejscowosci) < 4:
+        miejscowosci = _miejscowosci_wokol(b_lat, b_lng, 2 * PRZYKLAD_PROMIEN_KM)
+    miejscowosci = [m for m in miejscowosci if m[0] <= 2 * PRZYKLAD_PROMIEN_KM][:14]
+    if not miejscowosci:
+        return {"ok": False, "powod": "brak miejscowości w okolicy"}
+    # ---- plan wizyt (kafel „Dziś”): prawdziwy planer na wymyślonych sklepach ----
+    S.ustaw_tryb_pracy(tryb)
+    USTAWIENIA_WEB["plan_godziny"] = 5.5 if tryb == "wieczory" else 8.0
+    pozycje = _pozycje_przykladu(miejscowosci, b_nazwa)
+    punkty = []
+    for poz in pozycje:
+        c = S.coords_z_miasta(poz["miasto"])
+        punkty.append(S.PunktWizyty("%s — %s" % (poz["siec"], poz["miasto"]), poz["adres"], siec=poz["siec"], lat=c[0], lng=c[1], miasto=poz["miasto"]))
+    pb = S.PunktWizyty("Baza (start)", adres_d["adres_caly"], lat=b_lat, lng=b_lng, miasto=b_nazwa)
+    plan_s = S.planuj_wizyty(punkty, rok, mies, baza=pb, offline=True)
+    plan = _plan_json(plan_s, pb, tryb)
+    if not plan["miesiace"] or not plan["miesiace"][0]["dni"]:
+        return {"ok": False, "powod": "brak dni planu"}
+    m0 = plan["miesiace"][0]; dni = m0["dni"][:4]
+    km = round(sum(d["km"] for d in dni), 1); wiz = sum(len(d["wizyty"]) for d in dni)
+    plan_pokaz = {"miesiace": [{**m0, "dni": dni, "suma_km": km, "suma_wizyt": wiz}], "suma_km": km, "suma_wizyt": wiz, "bez_pozycji": [],
+                  "nierozplanowane": [], "baza": plan["baza"], "cykliczny": False, "tryb": tryb, "pozycje": []}
+    # ---- przykładowy miesiąc (kafle kwoty, kalendarza, dnia, dokumentów): prawdziwe trasy, ale BEZ dokumentów PDF ----
+    stawka = stawka_dla(bool(p.get("silnik_powyzej_900", True)))
+    dni_rob = dni_robocze(rok, mies, tryb, ())
+    if not dni_rob:
+        return {"ok": False, "powod": "brak dni"}
+    maks = S.maks_kwota_miesiaca(len(dni_rob), stawka, limit_dnia=S.MAX_KWOTA_DNIA)
+    kwota = float(p.get("kwota") or PRZYKLAD_KWOTA)
+    if kwota > 0.8 * maks:
+        kwota = round(0.7 * maks, 2)
+    if kwota < S.MIN_KWOTA:
+        return {"ok": False, "powod": "kwota"}
+    S.zeruj_zrodlo_odleglosci()
+    _dokladne_z_zapytania([])
+    wynik = S.generuj_trasy(kwota, b_nazwa, b_lat, b_lng, woj, dni_rob, PRZYKLAD_PESEL, stawka, None, zajete=None)
+    if not wynik:
+        return {"ok": False, "powod": "brak tras"}
+    zrodlo = S.stan_zrodla_odleglosci()
+    posortowane = sorted(wynik, key=lambda d: d.data)
+    docs = S._podziel_na_dokumenty(posortowane)
+    ms = S.MIESIACE_PL[mies - 1]; plik = "Anna_Przykładowa_%s_%dr" % (ms, rok)
+    dokumenty = []
+    for nr, dd in enumerate(docs, start=1):
+        dokumenty.append({"nr": nr, "plik": "delegacja_%02d_%s.pdf" % (nr, plik), "od": min(d.data.day for d in dd), "do": max(d.data.day for d in dd),
+                          "kw": round(sum(float(d.suma) for d in dd), 2), "sieci": _wylosuj_sieci(PRZYKLAD_PESEL, rok, mies, nr)})
+    rozl = "rozliczenie_wydatków_%s.pdf" % plik
+    wyn = {"ok": True, "folder": "/dokumenty/Rozliczenie_%s" % plik, "pliki": [d["plik"] for d in dokumenty] + [rozl], "dokumenty": dokumenty, "rozliczenie": rozl,
+           "dni": [_dzien_json(d, stawka) for d in wynik], "stawka": stawka, "suma": round(sum(d.suma for d in wynik), 2), "zrodlo": zrodlo,
+           "niepelna": bool(getattr(wynik, "kwota_niepelna", False)), "za_mala": bool(getattr(wynik, "kwota_za_mala", False)),
+           "osiagnieta": float(getattr(wynik, "kwota_osiagnieta", 0.0) or 0.0), "docelowa": float(getattr(wynik, "kwota_docelowa", kwota) or 0.0),
+           "dokumentow": S.ile_dokumentow(kwota)}
+    return {"ok": True, "okolica": b_nazwa, "miesiac": {"rok": rok, "mies": mies, "params": {"kwota": kwota, "tryb": tryb, "silnik_powyzej_900": bool(p.get("silnik_powyzej_900", True)), "wolne": []}, "wynik": wyn},
+            "plan": plan_pokaz}

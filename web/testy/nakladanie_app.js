@@ -1,4 +1,5 @@
 // Wykrywanie nakładającego się i wystającego tekstu w wielu rozmiarach okna (m.in. typowe laptopowe okna przeglądarki ze scalingiem 125%/150%).
+// Hologram dokumentów: kartki z boków i z tyłu pierścienia 3D zachodzą na siebie z założenia, więc sprawdzamy tylko kartkę z przodu (.front).
 // Tryb jak Firefox: bez View Transitions. NODE_PATH=/opt/node22/lib/node_modules node testy/nakladanie_app.js [motyw]
 const { wpiszAdres, otworz } = require('./wspolne'); const path = require('path'); const fs = require('fs');
 const ROZMIARY = process.env.ROZMIARY ? JSON.parse(process.env.ROZMIARY) : [[1920, 1080], [1536, 730], [1536, 864], [1440, 760], [1366, 650], [1280, 590], [1100, 640], [1024, 768], [960, 560], [900, 700], [820, 1100], [390, 844], [360, 640]];
@@ -8,7 +9,7 @@ const WYKRYJ = () => {
   const przytnij = (r, e) => { let a = { l: r.left, t: r.top, r: r.right, b: r.bottom }; for (let x = e; x && x !== document.documentElement; x = x.parentElement) { const c = getComputedStyle(x); if (c.overflowX !== 'visible' || c.overflowY !== 'visible') { const b = x.getBoundingClientRect(); a = { l: Math.max(a.l, b.left), t: Math.max(a.t, b.top), r: Math.min(a.r, b.right), b: Math.min(a.b, b.bottom) }; } } return a.r - a.l > 1 && a.b - a.t > 1 ? a : null; };
   const tek = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n; (n = w.nextNode());) {
-    const t = n.textContent.replace(/\s+/g, ' ').trim(); if (!t) continue; const e = n.parentElement; if (!e || e.closest('script,style,noscript,option,.cien-tekstu,.tr-et-halo,#toast,.podp,#ladowanie,.sr-only,.cyfry,.t-dni') || !widoczny(e)) continue;
+    const t = n.textContent.replace(/\s+/g, ' ').trim(); if (!t) continue; const e = n.parentElement; if (!e || e.closest('script,style,noscript,option,.cien-tekstu,.tr-et-halo,#toast,.podp,#ladowanie,.sr-only,.cyfry,.t-dni,.holo .fiolka:not(.front)') || !widoczny(e)) continue;
     const rg = document.createRange(); rg.selectNodeContents(n);
     for (const r of rg.getClientRects()) { if (r.width < 3 || r.height < 4) continue; const k = przytnij(r, e); if (k) tek.push({ e, t: t.slice(0, 28), k, r }); }
   }
@@ -36,6 +37,7 @@ const WYKRYJ = () => {
   const SZYBKO = !!process.env.SZYBKO; const p = t.p; let kod = 0;
   await p.goto(t.adres + '/index.html');
   if (process.env.PRZYKLAD) await p.waitForFunction(() => document.documentElement.classList.contains('przyklad'), null, { timeout: 120000, polling: 300 }); else await p.waitForSelector('#arkusz-tlo.otwarty', { timeout: 120000 });
+  if (process.env.CSS_DODATKOWY) await p.addStyleTag({ content: process.env.CSS_DODATKOWY });   // np. dawny układ mozaiki, żeby porównać wyniki przed/po zmianie siatki
   if (process.env.STRES) await p.addStyleTag({ content: '*{letter-spacing:.02em!important;word-spacing:.04em!important}' });   // szersze pismo niż w Chromium (Firefox bywa szerszy)
   if (process.env.PRZYKLAD) await p.waitForTimeout(6000);
   else {

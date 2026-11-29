@@ -11,7 +11,7 @@ const BADAJ = () => {
     const tekst = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
     if (tekst && ((el.scrollWidth > el.clientWidth + 1 && cs.overflowX !== 'visible' && cs.textOverflow !== 'ellipsis') || (el.scrollHeight > el.clientHeight + 2 && cs.overflowY === 'hidden' && !el.closest('.przystanki,.dzien-tresc,.tabela-w,.arkusz'))))
       przyciete.push((el.className || el.tagName).toString().slice(0, 36) + ' «' + el.textContent.trim().slice(0, 30) + '»');
-    if ((r.right > innerWidth + 1 || r.left < -1) && cs.position !== 'fixed' && !el.closest('.scena,.dymek,.podp,.toast,.lot')) poza.push((el.className || el.tagName).toString().slice(0, 36));
+    if ((r.right > innerWidth + 1 || r.left < -1) && cs.position !== 'fixed' && !el.closest('.scena,.dymek,.podp,.toast,.lot,.holo')) poza.push((el.className || el.tagName).toString().slice(0, 36));
   }
   return { przewijanie: se.scrollHeight > innerHeight + 1 || se.scrollWidth > innerWidth + 1, sh: se.scrollHeight, ih: innerHeight, przyciete: przyciete.slice(0, 8), poza: poza.slice(0, 8) };
 };

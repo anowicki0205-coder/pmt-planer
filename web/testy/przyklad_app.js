@@ -54,7 +54,9 @@ const { wpiszAdres, otworz } = require('./wspolne'); const fs = require('fs');
   ok('po zapisaniu danych wpisana kwota nadal jest w polu', /^3500(,00)?$/.test((await p.locator('#kwota-in').inputValue()).replace(/\s/g, '')), await p.locator('#kwota-in').inputValue());
   ok('program pokazuje prawdziwy miesiąc do wygenerowania', (await p.locator('#status').innerText()).includes('Do wygenerowania') && /Generuj dokumenty/.test(await p.locator('#kropla-napis').innerText()), (await p.locator('#status').innerText()) + ' | ' + await p.locator('#kropla-napis').innerText());
   ok('nie ma już dni z przykładowymi trasami', (await p.locator('#siatka .dz.trasa').count()) === 0 && (await p.locator('#kwota-in').count()) === 1);
-  ok('kafel Dziś nie pokazuje wizyt przykładu (brak własnego planu)', (await p.locator('#przystanki .przystanek').count()) === 0);
+  ok('kafel Dziś nie pokazuje wizyt przykładu z Legionowa (bez planu: pusty stan albo przykład z okolicy domu — to drugie liczy silnik w tle)', !/Piłsudskiego 43a/.test(await p.locator('#przystanki').innerText()));
+  await czekaj(() => { const b = document.querySelector('#d-przyklad'); return b && !b.hidden && document.querySelectorAll('#przystanki .przystanek').length >= 5; }, null, 120000);
+  ok('po zapisaniu adresu kafel Dziś pokazuje przykład z okolicy domu (Warszawa), a nie z Legionowa', /^Przykład/.test(await p.locator('#d-tyt').innerText()) && /Warszawa i okolice/.test(await p.locator('#d-przyklad').innerText()), await p.locator('#d-przyklad').innerText());
   await p.screenshot({ path: wyj + '/2_po_zapisie.png' });
   const dane = await lsKlucz(); ok('zapisany jest tylko profil i kwota — żadnych danych przykładowych', dane && dane.profil && !Object.keys(dane.miesiace || {}).length && !dane.plan && !Object.keys(dane.wizyty || {}).length);
 

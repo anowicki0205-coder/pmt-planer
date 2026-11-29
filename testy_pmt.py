@@ -12793,6 +12793,74 @@ except Exception as _e_pp:
 finally:
     P.ustaw_tryb_pracy("tydzien")
 
+# ── przykład dla okolicy domu (most.przyklad_okolicy): prawdziwy plan i prawdziwe trasy bez PDF, bez sieci, bez śladu w pamięci silnika ──
+if _M33 is not None:
+    import json as _json_po
+    try:
+        _wywolania_po = []
+        _url_po = _S33.urllib.request.urlopen
+        _S33.urllib.request.urlopen = lambda *a, **k: (_wywolania_po.append(a), (_ for _ in ()).throw(OSError("sieć niedozwolona w przykładzie")))[1]
+        _pdf_po = _S33.generuj_pdfy
+        _S33.generuj_pdfy = lambda *a, **k: (_ for _ in ()).throw(AssertionError("przykład nie rysuje PDF"))
+        _geo_po, _road_po = dict(_S33._geo_cache), dict(_S33._road_cache)
+        try:
+            _wyn_po = {}
+            for _nazwa_po, _adres_po in (("Lublin", "ul. Krakowskie Przedmieście 5, 20-001 Lublin"), ("Płońsk", "ul. Warszawska 10, 09-100 Płońsk"),
+                                         ("Skaryszew", "Kościelna 3, 26-640 Skaryszew"), ("Jedlińsk", "Dębowa Wola 12, 26-660 Jedlińsk"),
+                                         ("Zielona Góra", "Długa 1, 65-001 Zielona Góra")):
+                _wyn_po[_nazwa_po] = _M33.przyklad_okolicy({"adres": _adres_po, "rok": 2026, "miesiac": 10, "tryb": "tydzien", "silnik_powyzej_900": True})
+            _niepoprawny_po = _M33.przyklad_okolicy({"adres": "Zamiejska 5, 99-999 Nieistniejące", "rok": 2026, "miesiac": 10})
+            _zly_adres_po = _M33.przyklad_okolicy({"adres": "to nie jest adres", "rok": 2026, "miesiac": 10})
+        finally:
+            _S33.urllib.request.urlopen = _url_po
+            _S33.generuj_pdfy = _pdf_po
+        _stat_po = _json_po.load(open(os.path.join(KATALOG, "web", "przyklad", "miesiac.json"), encoding="utf-8"))["wynik"]
+        _stat_plan_po = _json_po.load(open(os.path.join(KATALOG, "web", "przyklad", "plan.json"), encoding="utf-8"))
+        sprawdz("przykład z okolicy: działa dla miasta, miasteczka, wsi (poczta) i dużego miasta",
+                all(w.get("ok") for w in _wyn_po.values()), str({k: w.get("powod", "ok") for k, w in _wyn_po.items()}))
+        sprawdz("przykład z okolicy: nie pyta sieci, nie rysuje PDF, nie dotyka pamięci geokodowania ani dróg",
+                not _wywolania_po and dict(_S33._geo_cache) == _geo_po and dict(_S33._road_cache) == _road_po, str(_wywolania_po[:1]))
+        sprawdz("przykład z okolicy: kształt wyniku jak przyklad/miesiac.json i plan.json (te same pola)",
+                all(set(w["miesiac"]["wynik"]) == set(_stat_po) and set(w["plan"]) == set(_stat_plan_po) for w in _wyn_po.values()),
+                str(set(_stat_po) ^ set(_wyn_po["Lublin"]["miesiac"]["wynik"])))
+        _ok_odl = True; _szcz_odl = []
+        for _n, _w in _wyn_po.items():
+            _b = _w["plan"]["baza"]
+            for _d in _w["plan"]["miesiace"][0]["dni"]:
+                for _v in _d["wizyty"]:
+                    _o = _S33.oblicz_dystans(_b["lat"], _b["lng"], _v["lat"], _v["lng"])
+                    if _o > 125.0:
+                        _ok_odl = False; _szcz_odl.append((_n, _v["miasto"], round(_o)))
+        sprawdz("przykład z okolicy: wszystkie sklepy leżą w okolicy domu (najwyżej 120 km, zwykle do 60)", _ok_odl, str(_szcz_odl[:3]))
+        sprawdz("przykład z okolicy: Lublin i Płońsk nie dostają Legionowa, a dzień zaczyna się w miejscowości domu",
+                all("Legionowo" not in {v["miasto"] for m in _wyn_po[k]["plan"]["miesiace"] for d in m["dni"] for v in d["wizyty"]}
+                    and _wyn_po[k]["plan"]["miesiace"][0]["dni"][0]["wizyty"][0]["miasto"] == k for k in ("Lublin", "Płońsk")))
+        sprawdz("przykład z okolicy: wieś bez wpisu w bazie dostaje okolicę swojej poczty (Jedlińsk), a nie stolicę województwa",
+                _wyn_po["Jedlińsk"]["okolica"] == "Jedlińsk" and abs(_wyn_po["Jedlińsk"]["plan"]["baza"]["lat"] - 51.4) < .5)
+        _m_po = _wyn_po["Lublin"]["miesiac"]
+        sprawdz("przykład z okolicy: suma dni = kwota, liczba poleceń zgodna z silnikiem, każdy dzień ma etapy i punkty trasy",
+                abs(_m_po["wynik"]["suma"] - _m_po["params"]["kwota"]) < .005 and len(_m_po["wynik"]["dokumenty"]) == _m_po["wynik"]["dokumentow"]
+                and all(d["etapy"] and len(d["punkty"]) >= 3 for d in _m_po["wynik"]["dni"]) and _m_po["wynik"]["rozliczenie"].startswith("rozliczenie_wydatków_"),
+                "suma %s, polecenia %s/%s" % (_m_po["wynik"]["suma"], len(_m_po["wynik"]["dokumenty"]), _m_po["wynik"]["dokumentow"]))
+        sprawdz("przykład z okolicy: pierwszy dzień planu ma kilka wizyt z godzinami, kilometry i sumy zgadzają się z dniami",
+                all(len(w["plan"]["miesiace"][0]["dni"][0]["wizyty"]) >= 5 and len(w["plan"]["miesiace"][0]["dni"][0]["godziny"]) == len(w["plan"]["miesiace"][0]["dni"][0]["wizyty"])
+                    and abs(w["plan"]["suma_km"] - sum(d["km"] for d in w["plan"]["miesiace"][0]["dni"])) < .11 and w["plan"]["suma_wizyt"] == sum(len(d["wizyty"]) for d in w["plan"]["miesiace"][0]["dni"])
+                    for w in _wyn_po.values()))
+        sprawdz("przykład z okolicy: adres spoza bazy miejscowości i adres w złym formacie kończą się {ok: false}, bez wyjątku",
+                _niepoprawny_po.get("ok") is False and _zly_adres_po.get("ok") is False, str((_niepoprawny_po, _zly_adres_po)))
+        _w_wiecz_po = _M33.przyklad_okolicy({"adres": "ul. Warszawska 10, 09-100 Płońsk", "rok": 2026, "miesiac": 10, "tryb": "wieczory"})
+        sprawdz("przykład z okolicy: tryb wieczorny — godziny wizyt zaczynają się o 16:30",
+                _w_wiecz_po["ok"] and _w_wiecz_po["plan"]["miesiace"][0]["dni"][0]["godziny"][0] == "16:30", str(_w_wiecz_po.get("plan", {}).get("miesiace", [{}])[0].get("dni", [{}])[0].get("godziny", [])[:1]))
+        sprawdz("przykład z okolicy: powtarzalny (dwa wywołania dają ten sam wynik) i mały (do 40 kB)",
+                _json_po.dumps(_M33.przyklad_okolicy({"adres": "ul. Warszawska 10, 09-100 Płońsk", "rok": 2026, "miesiac": 10, "tryb": "tydzien", "silnik_powyzej_900": True}), sort_keys=True)
+                == _json_po.dumps(_wyn_po["Płońsk"], sort_keys=True) and all(len(_json_po.dumps(w)) < 40000 for w in _wyn_po.values()),
+                str({k: len(_json_po.dumps(w)) for k, w in _wyn_po.items()}))
+        _S33.ustaw_tryb_pracy("tydzien")
+    except Exception as _e_po:
+        sprawdz("przykład z okolicy domu", False, repr(_e_po))
+        import traceback as _tb_po
+        _tb_po.print_exc()
+
 # ── koniec sekcji 33 ──
 
 # ══════════════════════════════════════════════════════════════════

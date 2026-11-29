@@ -8,6 +8,7 @@ import { zainstalujZywe } from './zywe.js';
 import { zainstalujPomoc } from './pomoc.js';
 import { zainstalujPodpis } from './podpis.js';
 import { widowisko } from './widowisko.js';
+import { zainstalujHolo } from './holo.js';
 import { dzwiek } from './dzwiek.js';
 import { rozbierzAdres, zlozAdres, zlozAdresBezDomyslnego, rozpoznajPrzedrostek, sprawdzPola, kodWTrakcieWpisywania, miejscowoscWTrakcieWpisywania, ulicaWTrakcieWpisywania } from './adres.js';
 
@@ -247,26 +248,13 @@ function dodajPodpowiedzi(korzen = doc) {
   }
 }
 /* Grafika liczona procesorem (SwiftShader, llvmpipe, „Basic Render”…) to najczęstsza przyczyna „mulenia”, a decyduje o niej przeglądarka, nie aplikacja.
-   Mówimy to wprost, raz, i podpowiadamy, jak włączyć przyspieszanie sprzętowe. */
+   Użytkownikowi NIE pokazujemy żadnego komunikatu o tym (decyzja właściciela: „nie chcę takiego komunikatu dla użytkowników”) — aplikacja po cichu dobiera lżejszy wariant ruchu
+   (dziś: cyfrowy deszcz w pokazie generowania ma kilkanaście kolumn zamiast kilkudziesięciu i nie migocze). Do testów: window.__deszczPelny wymusza pełny wariant. */
 function grafikaProgramowa() {
   try {
     const g = doc.createElement('canvas').getContext('webgl'), e = g && g.getExtension('WEBGL_debug_renderer_info'), r = e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : '';
     return { programowa: !g || /SwiftShader|llvmpipe|softpipe|Software|Basic Render|Microsoft Basic/i.test(r), nazwa: r || (g ? 'WebGL' : 'brak WebGL') };
   } catch (e) { return { programowa: true, nazwa: 'brak WebGL' }; }
-}
-function ostrzezGrafike() {
-  if ((rzadko && !window.__ostrzezenieGrafiki) || pamiec.get('grafika-info') || arkuszOtwarty || dostepBlokada) return;
-  const g = grafikaProgramowa(); if (!g.programowa && !window.__ostrzezenieGrafiki) return;
-  pamiec.set('grafika-info', '1');
-  otworzArkusz(`${naglowekArkusza('Animacje mogą być wolne')}
-    <p class="ark-opis">Ta przeglądarka rysuje grafikę <b>procesorem</b> zamiast karty graficznej (${bezZnacznikow(g.nazwa)}), dlatego ruch tła i szkła bywa przycięty. To ustawienie przeglądarki, nie aplikacji — wystarczy je włączyć:</p>
-    <ol class="krok-lista">
-      <li><span><b>Edge:</b> Ustawienia → System i wydajność → „Używaj przyspieszania sprzętowego, gdy jest dostępne” → uruchom przeglądarkę ponownie.</span></li>
-      <li><span><b>Chrome:</b> Ustawienia → System → „Używaj przyspieszania grafiki, jeśli jest dostępne”.</span></li>
-      <li><span><b>Firefox:</b> Ustawienia → Ogólne → Wydajność → odznacz „Użyj zalecanych ustawień wydajności”, zaznacz „Użyj akceleracji sprzętowej, jeśli jest dostępna”.</span></li>
-    </ol>
-    <p class="ark-opis">Na komputerze firmowym ustawienie bywa zablokowane przez administratora — wtedy wygląd się nie zmienia, ale ruch może być mniej płynny. Tę wiadomość zobaczysz tylko raz.</p>
-    <div class="ark-dol"><button type="button" class="przycisk glowny" data-zamknij data-pierwsze>Rozumiem</button></div>`);
 }
 function wstrzymajRuch(v) { zorza && zorza.wstrzymaj(v); kurtyna && kurtyna.wstrzymaj(v); }
 
@@ -283,6 +271,8 @@ let PROFIL = null;           // dane pracownika z urządzenia
 let M = null;                // aktywny miesiąc (patrz zbudujModel)
 let wybrany = 0;             // wybrany dzień miesiąca (1..N) albo 0
 let PLAN = null;             // plan wizyt (z importu listy sklepów), zapisany na urządzeniu
+let PRZYKLAD_OKOLICY = null;   // przykład ułożony dla okolicy domu użytkownika (patrz „przykład dla okolicy domu”): pokazywany w kaflu Dziś, dopóki nie ma własnego planu
+let PLAN_WYMYSLONY = false;    // kafel Dziś pokazuje wymyślone sklepy z okolicy (nie ma sensu nawigować ani liczyć wizyt naprawdę)
 let PLAN_DZIS = [], PLAN_DATA = null, PLAN_DZIEN = null;   // wizyty dnia, który pokazuje kafel „Dziś"
 
 const dzienTyg = d => (new Date(M.rok, M.mies - 1, d).getDay() + 6) % 7;   // 0 = poniedziałek
@@ -745,12 +735,15 @@ function kolorSieci(nazwa) {
   return t[h % t.length];
 }
 /** Dzień planu na dziś albo najbliższy późniejszy; wizyty z godzinami szacunkowymi i odhaczeniami z urządzenia. */
+/** Plan, który pokazuje kafel Dziś: własny; bez niego — przykład z okolicy domu (gdy jest gotowy); inaczej nic. */
+function planDoPokazania() { if (PLAN) return PLAN; const pr = przykladDzis(); return pr ? pr.plan : null; }
 function zbudujPlanDzis() {
-  PLAN_DZIS = []; PLAN_DATA = null; PLAN_DZIEN = null;
-  if (!PLAN) return;
+  PLAN_DZIS = []; PLAN_DATA = null; PLAN_DZIEN = null; PLAN_WYMYSLONY = false;
+  const P = planDoPokazania(); if (!P) return;
+  PLAN_WYMYSLONY = !!P.przyklad;
   const dzis = isoDzis(); let najb = null;
-  for (const m of PLAN.miesiace) for (const d of m.dni) if (d.data >= dzis && (!najb || d.data < najb.data)) najb = d;
-  if (M && M.demo) najb = PLAN.miesiace[0].dni[0] || null;      // przykład: pierwszy dzień przykładowego planu (daty przykładu są z przeszłości)
+  for (const m of P.miesiace) for (const d of m.dni) if (d.data >= dzis && (!najb || d.data < najb.data)) najb = d;
+  if ((M && M.demo) || P !== PLAN) najb = P.miesiace[0].dni[0] || null;      // przykład: pierwszy dzień przykładowego planu (daty przykładu są z przeszłości)
   if (!najb) return;
   PLAN_DZIEN = najb; PLAN_DATA = najb.data;
   const powtorzenia = new Map();      // ten sam sklep bywa odwiedzany kilka razy w ciągu dnia — każda wizyta jest odhaczana osobno (klucz: adres, a przy kolejnych wizytach „adres#n”)
@@ -762,7 +755,7 @@ function zbudujPlanDzis() {
 }
 /* pusty stan „Dziś”: bezszelestna zapowiedź listy — trzy wiersze wjeżdżają jeden po drugim, pierwszy zostaje odhaczony (bez żadnych zmyślonych danych) */
 const DUCH_LISTY = '<div class="duch-lista" aria-hidden="true">' + [0, 1, 2].map(i => `<i style="--s:${i}"><span class="dl-znak"></span><span class="dl-pasek"></span><span class="dl-godz"></span></i>`).join('') + '</div>';
-const sklepowWPlanie = () => { const z = new Set(); if (PLAN) for (const m of PLAN.miesiace) for (const d of m.dni) for (const w of d.wizyty) z.add(w.adres); return z.size; };
+const sklepowWPlanie = () => { const z = new Set(), P = planDoPokazania(); if (P) for (const m of P.miesiace) for (const d of m.dni) for (const w of d.wizyty) z.add(w.adres); return z.size; };
 let dataRysowania = '';      // dzień, dla którego narysowano kafel „Dziś” (aplikacja na telefonie wraca z tła bez przeładowania, także następnego dnia)
 const nowyDzien = () => { if (isoDzis() === dataRysowania) return false; rysujDzis(); return true; };
 function rysujDzis() {
@@ -770,7 +763,8 @@ function rysujDzis() {
   const lista = $('#przystanki'), plan = $('#d-plan'), os = $('#d-os');
   const dataTxt = PLAN_DATA ? (() => { const t = new Date(PLAN_DATA + 'T12:00:00'); return `${DK[(t.getDay() + 6) % 7]} ${dwa(t.getDate())}.${dwa(t.getMonth() + 1)}`; })() : '';
   { const bl = $('#kD .blask'); if (bl) bl.dataset.d = String(PLAN_DATA ? Number(PLAN_DATA.slice(8, 10)) : new Date().getDate()); }
-  $('#d-tyt').innerHTML = `${M && M.demo ? 'Przykład' : PLAN_DATA && PLAN_DATA !== isoDzis() ? 'Najbliższy dzień' : 'Dziś'} <span id="d-data">${dataTxt ? '· ' + dataTxt : ''}</span>`;
+  $('#d-tyt').innerHTML = `${(M && M.demo) || przykladDzis() ? 'Przykład' : PLAN_DATA && PLAN_DATA !== isoDzis() ? 'Najbliższy dzień' : 'Dziś'} <span id="d-data">${dataTxt ? '· ' + dataTxt : ''}</span>`;
+  { const pb = $('#d-przyklad'), P = planDoPokazania(); if (pb) { pb.hidden = !(P && P.przyklad); pb.innerHTML = P && P.przyklad ? `<b>${bezZnacznikow(P.okolica || '')} i okolice</b> · sklepy wymyślone, prawdziwe ułoży „Plan”` : ''; } }      // przykład z okolicy domu: jasno, że to dane pokazowe
   if (!PLAN_DZIS.length) {
     $('#d-pier-t').textContent = '–'; $('#d-pier').style.setProperty('--p', '0'); $('#kD').classList.remove('komplet');
     $('#d-meta').innerHTML = `<span>${PLAN ? 'plan zakończony' : 'brak planu wizyt'}</span>`;
@@ -819,45 +813,28 @@ function sprawdzListe() {
   l.classList.toggle('przewijana', l.scrollHeight > l.clientHeight + 2 && l.scrollTop + l.clientHeight < l.scrollHeight - 2);
 }
 
-/* ====================== dokumenty: fiolki poleceń wobec limitu ====================== */
+/* ====================== dokumenty: hologram poleceń wobec limitu (js/holo.js) ====================== */
+const holo = zainstalujHolo({
+  kontener: $('#fiolki'), M: () => M, fmt, dwa, ik, limit: () => LIMIT_POL,
+  otworz: i => { if (M && M.stan === 'gotowe') arkuszPodpis(i); }, okno: () => !!arkuszOtwarty
+});
+if (window.__testy) window.__pmtHolo = { M: () => M, odswiezPodpisy: () => odswiezPodpisy(), holo };      // tylko dla testów: zmiana stanu podpisów bez przechodzenia przez okno podpisu
 function budujFiolki() {
-  const box = $('#fiolki'), n = M ? M.polecenia.length : 0;
-  if (!M || M.stan !== 'gotowe') {
-    box.style.gridTemplateColumns = '1fr';
-    box.innerHTML = '<div class="pusty-stan"><b>Dokumenty pojawią się po wygenerowaniu</b><span>Każde polecenie wyjazdu ma limit; zobaczysz, jak bardzo je wykorzystano.</span></div>';
-    $('#dok-kolka').innerHTML = ''; $('#podp-ile').textContent = '0'; $('#podp-ile-z').textContent = '–'; $('#lim-pol').textContent = `limit polecenia ${fmt(LIMIT_POL)} zł`;
-    sygnal('fiolki'); return;
-  }
-  box.style.gridTemplateColumns = `repeat(${n},minmax(0,1fr)) minmax(0,1.15fr)`;
-  const h = M.polecenia.map((p, i) => {
-    const u = p.kw / LIMIT_POL, pr = Math.round(u * 100);
-    return `<div class="fiolka${u >= .85 ? ' blisko' : ''}" data-pol="${p.nr}" data-dok="${i}" style="--p:${Math.min(1, u).toFixed(4)};--s:${i}" aria-label="Polecenie ${p.nr}, ${dwa(p.od)}–${dwa(p.do)}.${dwa(M.mies)}: ${fmt(p.kw)} zł, ${pr} % limitu ${fmt(LIMIT_POL)} zł">` +
-      `<div class="f-rurka"><span class="f-limit" aria-hidden="true"></span><span class="f-ciecz" aria-hidden="true"></span>` +
-      `<span class="f-pieczec" data-dok="${i}" role="img" aria-label="Polecenie ${p.nr}: niepodpisane">${ik('i-ok')}</span></div>` +
-      `<p class="f-op num" aria-hidden="true"><b>P${p.nr}<em>${pr}&nbsp;%</em></b><span>${fmt(p.kw)}</span><small>${dwa(p.od)}–${dwa(p.do)}.${dwa(M.mies)}</small></p></div>`;
-  }).join('');
-  const r = `<div class="fiolka rozl" data-dok="${n}" style="--p:1;--s:${n}" aria-label="Rozliczenie: ${fmt(M.suma)} zł, ${n} poleceń">` +
-    `<div class="f-rurka"><span class="f-ciecz" aria-hidden="true"></span><span class="f-pieczec" data-dok="${n}" role="img" aria-label="Rozliczenie: niepodpisane">${ik('i-ok')}</span></div>` +
-    `<p class="f-op num" aria-hidden="true"><b>R</b><span>${fmt(M.suma).replace(' ', NBSP)}</span><small>${n} ${n === 1 ? 'polecenie' : n < 5 ? 'polecenia' : 'poleceń'}</small></p></div>`;
-  box.innerHTML = h + r;
-  $('#dok-kolka').innerHTML = Array.from({ length: n + 1 }, () => '<i></i>').join('');
-  $('#podp-ile-z').textContent = String(n + 1);
-  $('#lim-pol').textContent = `limit polecenia ${fmt(LIMIT_POL)} zł`;
-  odswiezPodpisy(); sygnal('fiolki');
+  holo.buduj();
+  const n = M && M.stan === 'gotowe' ? M.polecenia.length : -1;
+  $('#dok-kolka').innerHTML = n < 0 ? '' : Array.from({ length: n + 1 }, () => '<i></i>').join('');
+  $('#podp-ile').textContent = '0'; $('#podp-ile-z').textContent = n < 0 ? '–' : String(n + 1);
+  if (n >= 0) odswiezPodpisy();
+  sygnal('fiolki');
 }
 function odswiezPodpisy() {
   if (!M) return;
   const razem = razemDok();
-  $$('.f-pieczec').forEach(st => {
-    const i = Number(st.dataset.dok), ok = !!M.podpisane[i];
-    st.classList.toggle('ok', ok);
-    st.setAttribute('aria-label', (i < M.polecenia.length ? `Polecenie ${i + 1}` : 'Rozliczenie') + (ok ? ': podpisane' : ': niepodpisane'));
-  });
-  $$('.fiolka').forEach(f => f.classList.toggle('podp-ok', !!M.podpisane[Number(f.dataset.dok)]));
   $$('#dok-kolka i').forEach((k, i) => k.classList.toggle('ok', !!M.podpisane[i]));
   $('#podp-ile').textContent = String(ilePodpisanych());
   const k3 = $('#k3-ile'); if (k3) k3.textContent = `${ilePodpisanych()} z ${razem}`;
   btn.style.setProperty('--pk', String(razem ? ilePodpisanych() / razem * 100 : 0));
+  holo.synchronizuj();
 }
 function podswietlPolecenie(nr, on, tylkoKurtyna) {
   $$('#siatka .swiec, .fiolka.swiec, #ku-pol .swiec').forEach(c => c.classList.remove('swiec'));
@@ -1698,7 +1675,7 @@ function otworzMojeDane(pierwsze) {
     let planDni = 0; if (planZPliku) { try { planDni = await wgrajPlanZProgramu(planZPliku, odhaczeniaZPliku, sklepyZPliku); } catch (err) { planDni = 0; } }      // gotowy plan z programu: kafel Dziś od razu ma wizyty
     if (M && M.stan === 'plan' && silnikZPliku != null) M.silnik = PROFIL.silnik_powyzej_900;      // auto z pliku programu; bez pliku pulpit zostaje przy swoim wyborze
     zamknijArkusz(); odswiezProfilWNaglowku(); if (M && M.demo) await wyjdzZPrzykladu(true); else await przeladujMiesiac(M.rok, M.mies, true);
-    if (planDni) rysujDzis();
+    if (planDni) rysujDzis(); else zapewnijPrzykladOkolicy();      // nowy adres = nowy przykład z jego okolicy
     pokazToast(planDni ? `Zapisano Twoje dane. Plan wizyt z programu (${planDni} ${planDni === 1 ? 'dzień' : 'dni'}) jest już w kaflu Dziś.` : sklepyZPliku && sklepyZPliku.length ? `Zapisano Twoje dane. Lista ${sklepyZPliku.length} sklepów z programu jest gotowa — ułóż z niej plan.` : 'Zapisano Twoje dane'); sygnal('profil');
     if (!planDni && sklepyZPliku && sklepyZPliku.length) setTimeout(() => { if (!arkuszOtwarty) arkuszPlan(); }, 900);      // lista sklepów z programu: od razu pokazujemy okno „Plan wizyt” z gotową listą (zostaje „Ułóż plan”)
   });
@@ -1857,24 +1834,34 @@ async function generuj() {
   magUst.ustaw('kwota-' + kl, par.kwota);
   generowanie = true; nawigacjaMiesiecy(false); btn.classList.add('zbiera'); btn.setAttribute('aria-busy', 'true'); btn.setAttribute('aria-label', 'Przerwij generowanie');
   btn.style.setProperty('--hh', (btn.offsetHeight / 2) + 'px'); postepGeneracji('', 0.02); zorza && zorza.flara(.35); dzwiek.efekt('gen-start');
-  const wid = zycie && !matchMedia('(prefers-reduced-motion: reduce)').matches ? widowisko({ fmt, naPunkt: (i, n) => dzwiek.punkt(i, n), naKoniec: () => dzwiek.efekt('gen-koniec') }) : null;      // „życie”: pokaz tego, co robi silnik (jak ruch kalendarza i fiolek), nie dla osób z „Ogranicz ruch”
+  const wid = zycie && !matchMedia('(prefers-reduced-motion: reduce)').matches ? widowisko({ fmt, lekki: grafikaProgramowa().programowa && !window.__deszczPelny, naPunkt: (i, n) => dzwiek.punkt(i, n), naKoniec: () => dzwiek.efekt('gen-koniec') }) : null;      // „życie”: pokaz tego, co robi silnik (jak ruch kalendarza i fiolek), nie dla osób z „Ogranicz ruch”
   wid && wid.start();
+  /* Etapy generowania mają jeden, ciągły pasek: układ tras (pierwszy przebieg silnika) 4–20 %, drogi z domu (odpytywanie Google) 20–32 %, reszta (kwoty, godziny, dokumenty) 32–100 %.
+     Wcześniej pierwszy przebieg i Google nie zgłaszały postępu, więc pokaz stał na ok. 6 %, a wolniejszy komputer i prawdziwe Google robiły z tego kilkanaście sekund ciszy. */
+  const zDrogami = dostep.gotowyDoDrog(), NR_KW = zDrogami ? 2 : 1;      // numer etapu „Kwoty i godziny”; bez dróg z domu etapów jest trzy
+  wid && wid.etapy(zDrogami ? ['Trasy', 'Drogi', 'Kwoty i godziny', 'Dokumenty'] : ['Trasy', 'Kwoty i godziny', 'Dokumenty']);
+  const skala = (a, b) => v => a + (b - a) * Math.max(0, Math.min(1, Number(v) || 0));
+  let najwyzej = 0;      // pasek i licznik tylko rosną (silnik w drugim przebiegu potrafi zgłosić niższą wartość niż w pierwszym)
+  const pokaz = (t, v, nr) => { najwyzej = Math.max(najwyzej, v); postepGeneracji(t, najwyzej); if (wid) { wid.postep(t, najwyzej); if (nr !== undefined) wid.etap(nr); } };
   let w;
   try {
     const rej = await zajetePytanie;      // gotowe zwykle zanim użytkownik kliknął „Generuj”; brak rejestru (sieć, konto) = dawny sposób (klin z PESEL-u)
     let parGen = rej && rej.ok ? { ...par, zajete: rej.zajete } : par;
-    if (dostep.gotowyDoDrog()) {      // dokładne drogi z Google dla odcinków z adresu zamieszkania: pierwszy przebieg silnika zna te odcinki, drugi dostaje ich kilometry
+    if (zDrogami) {      // dokładne drogi z Google dla odcinków z adresu zamieszkania: pierwszy przebieg silnika zna te odcinki, drugi dostaje ich kilometry
       try {
-        postepGeneracji('Sprawdzam drogi z domu…', 0.04); wid && wid.postep('Sprawdzam drogi z domu…', 0.06);
-        const tr = await silnik.trasyDomowe(parGen);
+        const sk1 = skala(.04, .20), sk2 = skala(.20, .32);
+        pokaz('Układam trasy z domu…', .04, 0);
+        const tr = await silnik.trasyDomowe(parGen, (t, v) => pokaz('Układam trasy z domu…', sk1(v)));
         if (tr && Array.isArray(tr.pary) && tr.pary.length) {
-          const g = await dostep.drogiGoogle(tr.pary), google = [];
+          pokaz('Sprawdzam drogi z domu…', .20, 1);
+          const g = await dostep.drogiGoogle(tr.pary, undefined, (n, m) => pokaz(`Sprawdzam drogi z domu (${n} z ${m})…`, sk2(m ? n / m : 1))), google = [];
           if (g.ok) tr.pary.forEach((p, i) => { if (g.wyniki[i] > 0) google.push([...p, g.wyniki[i]]); });
           if (google.length) parGen = { ...parGen, google };
         }
       } catch (e) { if (e && e.przerwano) throw e; /* dokładne drogi to dodatek: bez nich zostaje tabela dróg */ }
     }
-    w = await silnik.generuj(parGen, (t, v) => { postepGeneracji(t, v); wid && wid.postep(t, v); });
+    const sk3 = zDrogami ? skala(.32, 1) : skala(0, 1);
+    w = await silnik.generuj(parGen, (t, v) => pokaz(t, sk3(v), v >= .85 ? NR_KW + 1 : (zDrogami || v >= .40 ? NR_KW : 0)));      // silnik: 0,10 GPS · 0,40 trasy · 0,85 PDF
   } catch (e) {
     wid && wid.przerwij(); koniecGenerowania();
     if (e.przerwano) { pokazToast('Przerwano — nic nie zostało zapisane'); } else {
@@ -1928,15 +1915,65 @@ async function wczytajPrzyklad() {
   catch (e) { console.error('PRZYKLAD-BLAD ' + (e && e.message)); PRZYKLAD = false; }
   return PRZYKLAD;
 }
-const wizytaDaj = (data, adres) => M && M.demo ? (WIZYTY_DEMO[`${data}|${adres}`] || null) : magWizyty.daj(data, adres);
+const wizytaDaj = (data, adres) => (M && M.demo) || przykladDzis() ? (WIZYTY_DEMO[`${data}|${adres}`] || null) : magWizyty.daj(data, adres);      // odhaczenia przykładu (także tego w samym kaflu Dziś) żyją tylko w pamięci strony
 function wizytaUstaw(data, adres, ok, godz) {
-  if (M && M.demo) { if (ok) WIZYTY_DEMO[`${data}|${adres}`] = { ok: true, godz: godz || '' }; else delete WIZYTY_DEMO[`${data}|${adres}`]; }
+  if ((M && M.demo) || przykladDzis()) { if (ok) WIZYTY_DEMO[`${data}|${adres}`] = { ok: true, godz: godz || '' }; else delete WIZYTY_DEMO[`${data}|${adres}`]; }
   else magWizyty.ustaw(data, adres, ok, godz);
 }
 function opuscPrzyklad() { if (!M || !M.demo) return; root.classList.remove('przyklad'); PLAN = magPlan.wczytaj(); WIZYTY_DEMO = {}; const b = $('#pokaz-przyklad'); if (b) b.hidden = false; }
+/* ====================== przykład dla okolicy domu ======================
+   Kto podał adres, ma przykład z SWOJEJ okolicy (prawdziwe miejscowości z bazy silnika, wymyślone sklepy, godziny i kilometry z prawdziwego planera i prawdziwych tras — bez dokumentów PDF),
+   a nie z Legionowa. Liczy go silnik w tle (osobny wątek; nic nie zacina interfejsu), wynik leży w zaszyfrowanym magazynie konta (nie jest nigdzie wysyłany), więc kolejne wejścia są natychmiastowe.
+   Dane przykładowe NIE wchodzą w liczenie delegacji, rejestr miejscowości, wysyłki ani dziennik: silnik liczy je OFFLINE i nie dotyka niczego poza własnym wynikiem, a aplikacja nie woła przy nich żadnego z dostep.*. */
+const PRZYKLAD_OKOLICY_WERSJA = 1;
+const przykladOkolicyPrace = new Map(), przykladOkolicyBrak = new Set();      // trwające obliczenia i klucze, dla których silnik odpowiedział „nie da się” (nie ponawiamy w tej sesji)
+const poprzedniMiesiac = () => { const d = new Date(); let r = d.getFullYear(), m = d.getMonth(); if (m === 0) { r--; m = 12; } return { r, m }; };      // miesiąc, który minął (tak startuje aplikacja)
+const kluczPrzykladuOkolicy = () => { if (!PROFIL || !PROFIL.adres) return null; const { r, m } = poprzedniMiesiac(); return [PRZYKLAD_OKOLICY_WERSJA, PROFIL.adres, `${r}-${m}`, trybDom(PROFIL), PROFIL.silnik_powyzej_900 === false ? 0 : 1].join('|'); };
+const przykladOkolicyAktualny = () => { const k = kluczPrzykladuOkolicy(); return !!(k && PRZYKLAD_OKOLICY && PRZYKLAD_OKOLICY.klucz === k); };
+/** Przykład do kafla Dziś: tylko bez własnego planu i poza przykładowym miesiącem; stary przykład (ten sam adres, inny miesiąc/tryb) zostaje widoczny, dopóki nie powstanie nowy. */
+function przykladDzis() {
+  if (PLAN || (M && M.demo) || !PROFIL || !PROFIL.adres || !PRZYKLAD_OKOLICY || pamiec.get('przyklad') === 'nie') return null;
+  return PRZYKLAD_OKOLICY.wersja === PRZYKLAD_OKOLICY_WERSJA && PRZYKLAD_OKOLICY.adres === PROFIL.adres ? PRZYKLAD_OKOLICY : null;
+}
+function wczytajPrzykladOkolicyZPamieci() {
+  PRZYKLAD_OKOLICY = null;
+  try { const z = magUst.daj('przyklad-okolicy', null); if (z && z.wersja === PRZYKLAD_OKOLICY_WERSJA && z.adres && z.plan && z.miesiac) PRZYKLAD_OKOLICY = z; } catch (e) { PRZYKLAD_OKOLICY = null; }
+}
+/** Gotowy przykład dla bieżącego adresu: z pamięci albo z silnika (w tle). null = nie ma (brak miejscowości w bazie offline, przerwanie, błąd) — wtedy zostaje dotychczasowy widok. */
+async function zbudujPrzykladOkolicy() {
+  const kl = kluczPrzykladuOkolicy(); if (!kl) return null;
+  if (przykladOkolicyAktualny()) return PRZYKLAD_OKOLICY;
+  if (przykladOkolicyPrace.has(kl)) return przykladOkolicyPrace.get(kl);
+  const [r, m] = kl.split('|')[2].split('-').map(Number), adres = PROFIL.adres;
+  const praca = (async () => {
+    try {
+      const w = await silnik.przykladOkolicy({ adres, rok: r, miesiac: m, tryb: trybDom(PROFIL), silnik_powyzej_900: PROFIL.silnik_powyzej_900 !== false, wymus_typ: PROFIL.typ_adresu || undefined });
+      if (!w || !w.ok) { przykladOkolicyBrak.add(kl); return null; }
+      if (kluczPrzykladuOkolicy() !== kl) return null;      // adres albo miesiąc zmieniły się w trakcie liczenia
+      w.plan.okolica = w.okolica; w.plan.przyklad = true;
+      const rec = { klucz: kl, wersja: PRZYKLAD_OKOLICY_WERSJA, adres, okolica: w.okolica, miesiac: w.miesiac, plan: w.plan };
+      PRZYKLAD_OKOLICY = rec; magUst.ustaw('przyklad-okolicy', rec); return rec;
+    } catch (e) { return null; }      // przerwanie silnika albo błąd: bez śladu dla użytkownika, spróbujemy przy następnej okazji
+    finally { przykladOkolicyPrace.delete(kl); }
+  })();
+  przykladOkolicyPrace.set(kl, praca); return praca;
+}
+/** Wywoływane po starcie, po zapisaniu Moich danych i po usunięciu planu: jeśli kafel Dziś nie ma własnego planu, a przykład z okolicy jest nieaktualny — policz go w tle i odśwież kafel. */
+function zapewnijPrzykladOkolicy() {
+  if (PLAN || generowanie || (M && M.demo) || !PROFIL || !PROFIL.adres || pamiec.get('przyklad') === 'nie') return;
+  const kl = kluczPrzykladuOkolicy(); if (!kl || przykladOkolicyAktualny() || przykladOkolicyBrak.has(kl) || przykladOkolicyPrace.has(kl)) return;
+  zbudujPrzykladOkolicy().then(rec => { if (rec && przykladDzis() && !arkuszOtwarty) przejscie(() => rysujDzis(), null, 'dzis'); else if (rec && przykladDzis()) rysujDzis(); });
+}
 async function pokazPrzyklad() {
   if (generowanie) return false;
-  const pr = await wczytajPrzyklad(); if (!pr || generowanie) return false;
+  let pr = null;
+  if (PROFIL && PROFIL.adres && pamiec.get('przyklad') !== 'nie') {      // dom znany: przykładowy miesiąc z jego okolicy (zwykle gotowy w pamięci; za pierwszym razem liczy się kilka sekund)
+    if (!przykladOkolicyAktualny() && !PRZYKLAD_OKOLICY) pokazToast('Układam przykład dla Twojej okolicy…');
+    const o = await zbudujPrzykladOkolicy() || (PRZYKLAD_OKOLICY && PRZYKLAD_OKOLICY.adres === PROFIL.adres ? PRZYKLAD_OKOLICY : null);
+    if (generowanie) return false;
+    if (o) pr = { miesiac: o.miesiac, plan: o.plan };
+  }
+  if (!pr) pr = await wczytajPrzyklad(); if (!pr || generowanie) return false;
   const nr = ++nrLadowania; celLadowania = null;
   const { rok, mies, params, wynik } = pr.miesiac;
   const r0 = await dniRoboczeZSilnika(rok, mies, params.tryb);
@@ -2047,7 +2084,7 @@ async function arkuszPlan() {
     info.innerHTML = `Wczytano <b>${w.pozycje.length}</b> adresów z pliku <b>${bezZnacznikow(f.name)}</b>. Rozpoznane kolumny: ${w.kolumny.map(k => nazwyRol[k] || k).join(', ')}.`;
   });
   const usun = $('#plan-usun', arkTresc);
-  usun && usun.addEventListener('click', () => { magPlan.usun(); PLAN = null; zamknijArkusz(); rysujDzis(); pokazToast('Usunięto plan wizyt'); });
+  usun && usun.addEventListener('click', () => { magPlan.usun(); PLAN = null; zamknijArkusz(); rysujDzis(); pokazToast('Usunięto plan wizyt'); zapewnijPrzykladOkolicy(); });
   ulozBtn.addEventListener('click', async () => {
     if (!POZYCJE_PLANU) return;
     const cyklicznie = $('[data-cykl][aria-pressed="true"]', arkTresc).dataset.cykl === '1', horyzont = Number($('#plan-hor', arkTresc).value), cykl2 = Number($('#plan-cyk', arkTresc).value);
@@ -2230,7 +2267,6 @@ function zdarzenia() {
   siatka.addEventListener('focusout', ukryjPodp);
   $('#fiolki').addEventListener('pointerover', e => { const w = e.target.closest('.fiolka[data-pol]'); if (w) podswietlPolecenie(Number(w.dataset.pol), true); else podswietlPolecenie(0, false); });
   $('#fiolki').addEventListener('pointerleave', () => podswietlPolecenie(0, false));
-  $('#fiolki').addEventListener('click', e => { const f = e.target.closest('.fiolka'); if (M && M.stan === 'gotowe' && f) arkuszPodpis(Number(f.dataset.dok)); });      // probówka prowadzi do swojego dokumentu w oknie podpisów
   $('#ku-pol').addEventListener('pointerover', e => { const s = e.target.closest('[data-pol]'); if (s) podswietlPolecenie(Number(s.dataset.pol), true); });
   $('#ku-pol').addEventListener('pointerleave', () => podswietlPolecenie(0, false));
   $('#e-wstecz').addEventListener('click', () => { const i = M.dniT.indexOf(wybrany); if (i > 0) wybierzDzien(M.dniT[i - 1], -1); });
@@ -2261,6 +2297,7 @@ function zdarzenia() {
     if (e.target.closest('#plan-otworz')) { arkuszPlan(); return; }
     const nav = e.target.closest('.nawiguj');
     if ((nav || e.target.closest('.p-znak')) && nowyDzien()) return;      // lista sprzed północy: najpierw dzisiejsze wizyty, odhaczenie nie trafi do wczoraj
+    if (nav && PLAN_WYMYSLONY) { pokazToast('To przykład — po wczytaniu planu „Nawiguj” poprowadzi do prawdziwych sklepów'); return; }      // wymyślone adresy: nie otwieramy Map
     if (nav) {
       const i = Number(nav.dataset.i), on = nawigacja !== i; nawigacja = on ? i : -1;
       nav.classList.toggle('prowadzi', on); nav.setAttribute('aria-pressed', String(on)); $('span', nav).textContent = on ? 'Prowadzę' : 'Nawiguj';
@@ -2534,7 +2571,7 @@ async function start() {
   if (dek && !magCzytelny()) await arkuszUszkodzonychDanych();      // zaszyfrowany magazyn nie daje się odczytać właściwym kluczem: dane uszkodzone albo zmienione — nie nadpisujemy ich po cichu
   if (dek) magMigruj().catch(() => {});
   pokazLadowanie = true; ladowanie(true, postepStartu[0], postepStartu[1]);
-  PROFIL = magProfil.wczytaj(); PLAN = magPlan.wczytaj();
+  PROFIL = magProfil.wczytaj(); PLAN = magPlan.wczytaj(); wczytajPrzykladOkolicyZPamieci();
   try {
     await silnikGotowy;
     if ((() => { try { return localStorage.getItem('pmt-silnik-wlasciciel'); } catch (e) { return null; } })() !== kodKonta) await czyscSilnik();      // pamięć silnika należała do innego konta (albo do nikogo)
@@ -2558,7 +2595,7 @@ async function start() {
   kurtyna = startKurtyna();
   szkla.forEach(el => { ro && ro.observe(el); });
   mierz(); ustawSwiatlo(); poMotywieUI();
-  dzwiek.init(doc, { naStartDomyslny: () => pokazToast('Gra podkład muzyczny — wyłączysz go nutką u góry') }); zdarzenia();
+  dzwiek.init(doc); zdarzenia();
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { /* bez trwałego magazynu też działa */ }      // prosi przeglądarkę, by nie czyściła danych użytkownika (Safari/iOS i Chrome zwykle zgadzają się dla zainstalowanej aplikacji)
   const pomoc = zainstalujPomoc({ $, doc, otworzArkusz, naglowekArkusza, zamknijArkusz, arkTresc, bezZnacznikow, pokazToast, zamknijDymki });
   zainstalujZywe({
@@ -2586,11 +2623,11 @@ async function start() {
   app.classList.remove('wejscie');
   mierz(); ustawSwiatlo();
   dodajPodpowiedzi();
+  zapewnijPrzykladOkolicy();      // przykład z okolicy domu (kafel Dziś bez planu): liczy się w tle, dopiero gdy wejście na pulpit się uspokoiło
   if (PROFIL && PROFIL.imie) setTimeout(() => pokazToast(`${powitanie()}, ${PROFIL.imie.split(' ')[0]}`), 1800);
   const potem = () => { if (!PROFIL && !(M && M.demo)) otworzMojeDane(true); };
   if (sesja && sesja.telefon) arkuszZmianyHasla(true, sesja.haslo, potem); else potem();
   sprawdzDostep(); setInterval(sprawdzDostep, dostep.PULS_CO_MIN * 60000); setInterval(nowyDzien, 60000); addEventListener('focus', nowyDzien);
-  setTimeout(ostrzezGrafike, 3500);
   doc.addEventListener('visibilitychange', () => { if (doc.hidden) return; nowyDzien(); if (Date.now() - ostatniPuls > 5 * 60000) sprawdzDostep(); });
   addEventListener('pagehide', e => { if (!e.persisted) { dostep.dopiszMinuty(); dostep.zdarzenieSesji('zamkniecie', true); } });
   /* dane żyją w przeglądarce: prosimy o trwały magazyn, żeby system nie sprzątał ich przy braku miejsca */

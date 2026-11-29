@@ -1,6 +1,6 @@
 // PMT Planer (web) — service worker: aplikacja działa bez internetu po pierwszym uruchomieniu.
 // Plik sw.js jest GENEROWANY (narzedzia/zbuduj_sw.py): lista plików i wersja wynikają z zawartości katalogu.
-const WERSJA = '32a5cbe55125';
+const WERSJA = '9d6fe464028e';
 const CACHE = 'pmt-web-' + WERSJA;
 const PLIKI = [
  "./",
@@ -66,8 +66,8 @@ const PLIKI = [
  "./vendor/qr/qrcode.mjs"
 ];
 const SKROTY = {
- "./css/aplikacja.css": "4613229029341cef",
- "./css/holo.css": "5d0c46be46298cc6",
+ "./css/aplikacja.css": "80ab2cdf355a866f",
+ "./css/holo.css": "ac59707a2cd47da3",
  "./ikony/ikona-180.png": "18889881dd7c13bd",
  "./ikony/ikona-maskable-192.png": "cb65f20940d626f2",
  "./ikony/ikona-maskable-512.png": "dbd3a136a5efdb96",
@@ -81,7 +81,7 @@ const SKROTY = {
  "./js/dostep.js": "633c2381e8178916",
  "./js/dzwiek.js": "0438d8855ca0e7db",
  "./js/folder.js": "b706cb1ab7b81f8c",
- "./js/holo.js": "eb9f5ed9175a869e",
+ "./js/holo.js": "4b00c731f8edbf89",
  "./js/karuzela.js": "d64507d7e8c41a91",
  "./js/krypto_js.js": "d5adbfd578434c89",
  "./js/magazyn.js": "4b50220968cf07cf",
@@ -98,7 +98,7 @@ const SKROTY = {
  "./js/silnik.worker.js": "f3fc038ad985c53d",
  "./js/upuszczanie.js": "315130764a52dfd4",
  "./js/weryfikacja.js": "3f3d2ed71b5ded1e",
- "./js/widowisko.js": "110a89d20184fb5a",
+ "./js/widowisko.js": "cd9f67a115e31781",
  "./js/zipaes.js": "c1dee26cba7fd40e",
  "./js/zipklasyczny.js": "7e7f284e5079f43d",
  "./js/zywe.js": "a322ced0b5b5a502",

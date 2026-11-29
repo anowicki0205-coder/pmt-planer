@@ -9,10 +9,13 @@ const { otworz } = require('./wspolne'); const fs = require('fs');
   {
     const t = await otworz({ w: 1440, h: 900, przyklad: false }); const p = t.p;
     await p.goto(t.adres + '/index.html'); await p.waitForSelector('#fiolki .fiolka', { timeout: 120000 }); await p.waitForTimeout(1500);
-    ok('pusty stan: pierścień pięciu pustych kartek', (await p.locator('#fiolki .fiolka.duch').count()) === 5 && (await p.locator('#fiolki.holo.pusty').count()) === 1);
+    ok('pusty stan: pierścień pięciu pustych kartek', (await p.locator('#fiolki .fiolka.pustka').count()) === 5 && (await p.locator('#fiolki.holo.pusty').count()) === 1);
     ok('pusty stan: podpis wyjaśnia, że dokumenty pojawią się po wygenerowaniu', /Dokumenty pojawią się po wygenerowaniu/.test(await p.locator('#fiolki .holo-podpis').innerText()));
     ok('pusty stan: bez strzałek i bez licznika podpisów', !(await p.locator('#fiolki .holo-nawig').first().isVisible()) && (await p.locator('#podp-ile-z').innerText()) === '–');
-    ok('pusty stan: kartki nie są dostępne dla czytnika ekranu', await p.evaluate(() => [...document.querySelectorAll('#fiolki .fiolka.duch')].every(k => k.getAttribute('aria-hidden') === 'true')));
+    ok('pusty stan: kartki nie są dostępne dla czytnika ekranu', await p.evaluate(() => [...document.querySelectorAll('#fiolki .fiolka.pustka')].every(k => k.getAttribute('aria-hidden') === 'true')));
+    ok('pusty stan: żadna kartka nie wychodzi poza okno ani nie wchodzi pod podpis (nic nie jest ucięte)', await p.evaluate(() => { const h = document.querySelector('#fiolki').getBoundingClientRect(), cap = document.querySelector('#fiolki .holo-podpis').getBoundingClientRect(); const k = [...document.querySelectorAll('#fiolki .fiolka')].map(x => x.getBoundingClientRect());
+      return k.length === 5 && k.every(b => b.top >= h.top + 2 && b.left >= h.left && b.right <= h.right && b.bottom <= cap.top + 2); }));
+    ok('pusty stan: kartki nie dziedziczą globalnej reguły .duch (przesunięcie translate −50 % i ukrywanie na telefonie)', await p.evaluate(() => [...document.querySelectorAll('#fiolki .fiolka')].every(k => getComputedStyle(k).translate === 'none' && getComputedStyle(k).display !== 'none')));
     ok('pusty stan: bez błędów w konsoli', t.bledy.length === 0, t.bledy.join(' | ').slice(0, 300)); await t.zamknij();
   }
 

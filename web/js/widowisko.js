@@ -20,7 +20,8 @@ function zbudujDeszcz(lekki) {
   let ziarno = 5; const r = () => { ziarno = (ziarno * 9301 + 49297) % 233280; return ziarno / 233280; };
   for (let i = 0; i < N; i++) {
     const m = 14 + Math.floor(r() * 18), dl = Math.round(m * (.55 + r() * .3)), L = m * Math.ceil(minL / m), k = el('i', 'gen-kol');
-    k.style.cssText = `left:${((i + .15 + r() * .7) / N * 100).toFixed(2)}%;--P:${(m * 1.15).toFixed(2)}em;--s:${(dl * 1.15).toFixed(2)}em;--t:${(4 + r() * 5).toFixed(2)}s;--d:${(-r() * 9).toFixed(2)}s;--o:${(.45 + r() * .5).toFixed(2)}`;
+    const z = Math.round(-260 + r() * 420), g = (z + 260) / 420;      // głębia: −260…+160 px; g = 0 (daleko) … 1 (blisko). Daleko: mniejsze, wolniejsze, ciemniejsze; blisko: większe, szybsze, jaśniejsze
+    k.style.cssText = `left:${((i + .15 + r() * .7) / N * 100).toFixed(2)}%;--z:${z}px;--P:${(m * 1.15).toFixed(2)}em;--s:${(dl * 1.15).toFixed(2)}em;--t:${(9.5 - 5 * g + r() * 1.5).toFixed(2)}s;--d:${(-r() * 9).toFixed(2)}s;--o:${(.3 + g * .65).toFixed(2)}`;
     const polowa = bity(L, r); k.dataset.l = String(L); k.textContent = polowa + '\n' + polowa; box.appendChild(k); kolumny.push(k);
   }
   return { box, kolumny };

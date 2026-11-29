@@ -2396,12 +2396,12 @@ html.okno .scena{filter:saturate(.7)}
 .gen-tlo{position:absolute;inset:0;background:radial-gradient(60% 55% at 50% 38%,rgb(14 16 44/.62),rgb(8 9 26/.3) 70%,transparent)}
 /* cyfrowy deszcz zer i jedynek WEWNĄTRZ panelu pokazu (js/widowisko.js: zbudujDeszcz), pod napisami i krzywą trasy; ruch: „zycie-gen-deszcz” niżej */
 .gen-panel{overflow:hidden}.gen-panel>:not(.gen-deszcz){position:relative;z-index:1}
-.gen-deszcz{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;border-radius:inherit;opacity:.5;transition:opacity .6s;background:linear-gradient(180deg,rgb(8 18 40/.55),rgb(6 14 34/.25))}
+.gen-deszcz{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;border-radius:inherit;perspective:520px;perspective-origin:50% 38%;opacity:.5;transition:opacity .6s;background:linear-gradient(180deg,rgb(8 18 40/.55),rgb(6 14 34/.25))}
 .gen-deszcz::after{content:"";position:absolute;left:0;right:0;top:0;height:5.2rem;background:linear-gradient(180deg,rgb(40 46 120/.9),rgb(40 46 120/0))}      /* napis i etapy czytelne na tle cyfr */
 .faza-trasa .gen-deszcz{opacity:.75}.faza-druk .gen-deszcz{opacity:.95}.faza-wynik .gen-deszcz{opacity:0}
 .gen-lekki .gen-deszcz{opacity:.4}.gen-lekki.faza-trasa .gen-deszcz{opacity:.6}.gen-lekki.faza-druk .gen-deszcz{opacity:.8}.gen-lekki.faza-wynik .gen-deszcz{opacity:0}
-.gen-kol{position:absolute;top:0;font:700 15px/1.15 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre;text-align:center;color:transparent;opacity:var(--o,.7);transform:translateY(-50%);will-change:transform;
-  background:repeating-linear-gradient(180deg,transparent 0,transparent calc(var(--P) - var(--s)),rgb(40 200 140/.1) calc(var(--P) - var(--s)),rgb(60 240 165/.75) calc(var(--P) - 1.9em),#effff8 calc(var(--P) - 1.15em),#effff8 var(--P),transparent var(--P));
+.gen-kol{position:absolute;top:0;font:700 15px/1.15 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre;text-align:center;color:transparent;opacity:var(--o,.7);transform:translate3d(0,-50%,var(--z,0px));will-change:transform;
+  background:repeating-linear-gradient(180deg,transparent 0,transparent calc(var(--P) - var(--s)),rgb(0 150 55/.12) calc(var(--P) - var(--s)),rgb(30 255 100/.9) calc(var(--P) - 1.9em),#d6ffe3 calc(var(--P) - 1.15em),#d6ffe3 var(--P),transparent var(--P));
   -webkit-background-clip:text;background-clip:text}
 .gen-panel{position:relative;width:min(560px,92vw);padding:.85rem 1.15rem 1rem;border-radius:26px;color:#fff;background:linear-gradient(160deg,rgb(52 58 140/.92),rgb(26 28 78/.94));
   box-shadow:0 30px 70px -20px rgb(0 0 0/.7),inset 0 0 0 1.5px rgb(255 255 255/.2),0 0 60px -10px rgb(91 109 255/.55);backdrop-filter:blur(14px) saturate(1.2)}
@@ -2432,7 +2432,7 @@ html.okno .scena{filter:saturate(.7)}
 /* ====================== ruch widowiska generowania, podpisów i karuzeli ======================
    Jak „życie” kalendarza i probówek: lekki ruch CSS mimo trybu spokojnego (`.spokojne *{animation:none!important}`), dlatego reguły mają !important i większą swoistość, a nazwy animacji zaczynają się od „zycie-”.
    Włącza je html.zyje (js/aplikacja.js, `const zycie`); znikają przy „Ogranicz ruch” w systemie. Bez nich (testy) wszystko stoi w stanie końcowym. */
-@keyframes zycie-gen-deszcz{from{transform:translateY(-50%)}to{transform:translateY(0)}}
+@keyframes zycie-gen-deszcz{from{transform:translate3d(0,-50%,var(--z,0px))}to{transform:translate3d(0,0,var(--z,0px))}}
 @keyframes zycie-gen-wejscie{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes zycie-gen-wyjscie{to{opacity:0;transform:translateY(-8px) scale(.98)}}
 @keyframes zycie-gen-punkt{from{transform-box:fill-box;transform-origin:center;transform:scale(2.2)}to{transform-box:fill-box;transform-origin:center;transform:scale(1)}}

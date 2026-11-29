@@ -2628,7 +2628,7 @@ async function start() {
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { /* bez trwałego magazynu też działa */ }      // prosi przeglądarkę, by nie czyściła danych użytkownika (Safari/iOS i Chrome zwykle zgadzają się dla zainstalowanej aplikacji)
   const pomoc = zainstalujPomoc({ $, doc, otworzArkusz, naglowekArkusza, zamknijArkusz, arkTresc, bezZnacznikow, pokazToast, zamknijDymki });
   /* DelegacyjAI (js/rozmowa.js + js/delegacyjai.js): lokalny asystent rozmowy. Dostaje MIGAWKĘ danych z tego urządzenia i niczego nie wysyła. */
-  const rozmowa = zainstalujRozmowe({ $, doc, root, otworzArkusz, naglowekArkusza, zamknijArkusz, arkTresc, ik, kontekst: kontekstRozmowy, zamknijDymki, pomoc,
+  const rozmowa = zainstalujRozmowe({ $, doc, root, otworzArkusz, naglowekArkusza, zamknijArkusz, arkTresc, ik, kontekst: kontekstRozmowy, zamknijDymki, pomoc, lekko: () => grafikaProgramowa().programowa && !window.__deszczPelny,
     arkuszPodpis, arkuszWyslij, otworzMojeDane, arkuszZmianyHasla, ustawZakladke, wybierzDzien, ustawMotyw, motywTeraz });
   if (window.__testy) window.__pmtAI = { kontekst: kontekstRozmowy, rozmowa };      // tylko dla testów
   zainstalujZywe({

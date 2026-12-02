@@ -536,3 +536,9 @@ Część backend / silnik / program / CI — zrobiona (każdy pakiet z recenzją
 - Zorza: miękkie, pochylone smugi zamiast równych pionowych słupków (shader FS i FS_POW).
 - Góry: trzy plany (granie ze śniegiem i cieniami stoków, niższe pasmo, las z drzewami o piętrach) + mgła; pas 22% wysokości ekranu, SVG rysowany raz.
 - Paralaksa sceny (świadomy wyjątek od trybu spokojnego): tylko mysz, `translate` warstw przez zmienne `--px/--py` na `.scena`; wyłączona przy „Ogranicz ruch”.
+
+## Treść wiadomości do księgowości (2.12) — NIE wdrożone
+- „w załączeniu przesyłam zahasłowaną paczkę…”, liczba plików z twardą spacją, „Z góry dziękuję i pozdrawiam”.
+- Stopka: „Wiadomość przygotowana automatycznie w aplikacji PMT Planer. Odpowiedź trafi bezpośrednio do nadawcy.” („przygotowana”, nie „wysłana” — wysyła sam pracownik).
+  Zwykły tekst (mailto:, szkic w Outlooku, część tekstowa .eml): trzy linijki po „—”. HTML (.eml): znaczek „PMT” z samego koloru i tekstu (bez pliku graficznego — nie pojawia się jako załącznik).
+  js/poczta.js (STOPKA_TEKST, trescHtml), js/podpis.js (trescWiad). Bez listy zawartości paczki (decyzja właściciela). Testy: paczka_test.js (stopka), podpis_offline_app.js.

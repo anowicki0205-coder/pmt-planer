@@ -1,0 +1,38 @@
+/* „Szybka instrukcja” przy „Otwórz gov.pl” w oknie podpisu (js/chmurka.js); leży nad oknami (z-index 90). Nieprzezroczyste tło jak dymek DelegacyjAI — tekst czytelny na każdym tle; bez animacji. */
+.chm-podpis{position:fixed;z-index:95;width:300px;box-sizing:border-box;padding:12px 14px 12px;border-radius:16px;
+  --chm-tlo:rgb(8 14 30/.95);--chm-tekst:#e8eefc;--chm-sz:#9fb0cf;--chm-akc:#3dffc0;--chm-ramka:rgb(61 255 192/.35);
+  background:var(--chm-tlo);color:var(--chm-tekst);border:1px solid var(--chm-ramka);box-shadow:0 12px 34px rgb(0 0 0/.35);font-size:13px;line-height:1.35}
+:root[data-theme="light"] .chm-podpis{--chm-tlo:rgb(250 251 255/.97);--chm-tekst:#17203a;--chm-sz:#5b6785;--chm-akc:#0e9f78;--chm-ramka:rgb(14 159 120/.35)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .chm-podpis{--chm-tlo:rgb(250 251 255/.97);--chm-tekst:#17203a;--chm-sz:#5b6785;--chm-akc:#0e9f78;--chm-ramka:rgb(14 159 120/.35)}}
+.chm-podpis[hidden]{display:none}
+.chm-podpis.schowana{visibility:hidden;pointer-events:none}
+.chm-nag{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.chm-nag b{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--chm-akc)}
+.chm-x{border:0;background:none;color:var(--chm-sz);font-size:14px;line-height:1;padding:4px 6px;border-radius:8px;cursor:pointer}
+.chm-x:hover,.chm-x:focus-visible{color:var(--chm-tekst);background:rgb(127 127 127/.18)}
+.chm-kroki{list-style:none;margin:0;padding:0;display:grid;gap:8px;cursor:pointer}
+.chm-kroki li{display:flex;gap:10px;align-items:flex-start;opacity:.72}
+.chm-kroki li.teraz,.chm-kroki li.zrobione{opacity:1}
+.chm-kroki b{display:block;font-weight:600}
+.chm-kroki small{display:block;color:var(--chm-sz);font-size:12px}
+.chm-nr{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;border:1.5px solid var(--chm-sz);color:var(--chm-sz)}
+.chm-kroki li.teraz .chm-nr{background:var(--chm-akc);border-color:var(--chm-akc);color:#062018}
+.chm-kroki li.zrobione .chm-nr{border-color:var(--chm-akc);color:var(--chm-akc)}
+.chm-kroki li.zrobione b{text-decoration:line-through;text-decoration-color:var(--chm-sz);font-weight:500}
+/* ogonek: kwadrat obrócony o 45° z ramką z dwóch boków */
+.chm-ogon{position:absolute;width:12px;height:12px;background:var(--chm-tlo);border:1px solid var(--chm-ramka);rotate:45deg}
+.chm-podpis[data-strona="prawo"] .chm-ogon{left:-7px;top:calc(var(--ogon,50%) - 6px);border-right:0;border-top:0}
+.chm-podpis[data-strona="lewo"] .chm-ogon{right:-7px;top:calc(var(--ogon,50%) - 6px);border-left:0;border-bottom:0}
+.chm-podpis[data-strona="dol"] .chm-ogon{top:-7px;left:calc(var(--ogon,50%) - 6px);border-right:0;border-bottom:0}
+.chm-podpis[data-strona="gora"] .chm-ogon{bottom:-7px;left:calc(var(--ogon,50%) - 6px);border-left:0;border-top:0}
+
+/* wstążka: trzy kroki w rzędzie (obok przycisku jest niski pas), podpis tylko przy bieżącym kroku */
+.chm-podpis.poziom{padding:9px 34px 9px 12px}
+.chm-podpis.poziom .chm-nag{display:contents}
+.chm-podpis.poziom .chm-nag b{display:none}
+.chm-podpis.poziom .chm-x{position:absolute;top:6px;right:6px}
+.chm-podpis.poziom .chm-kroki{grid-auto-flow:column;grid-auto-columns:1fr;gap:12px;align-items:start}
+.chm-podpis.poziom .chm-kroki small{display:none}
+.chm-podpis.poziom .chm-kroki li.teraz small{display:block}
+.chm-podpis.poziom .chm-kroki li{position:relative}
+.chm-podpis.poziom .chm-kroki li + li::before{content:"›";position:absolute;left:-10px;top:0;color:var(--chm-sz);font-size:16px;line-height:22px}

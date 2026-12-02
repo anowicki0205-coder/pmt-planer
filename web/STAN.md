@@ -542,3 +542,20 @@ Część backend / silnik / program / CI — zrobiona (każdy pakiet z recenzją
 - Stopka: „Wiadomość przygotowana automatycznie w aplikacji PMT Planer. Odpowiedź trafi bezpośrednio do nadawcy.” („przygotowana”, nie „wysłana” — wysyła sam pracownik).
   Zwykły tekst (mailto:, szkic w Outlooku, część tekstowa .eml): trzy linijki po „—”. HTML (.eml): znaczek „PMT” z samego koloru i tekstu (bez pliku graficznego — nie pojawia się jako załącznik).
   js/poczta.js (STOPKA_TEKST, trescHtml), js/podpis.js (trescWiad). Bez listy zawartości paczki (decyzja właściciela). Testy: paczka_test.js (stopka), podpis_offline_app.js.
+
+## „Szybka instrukcja” (chmurka) przy „Otwórz gov.pl” (2.12) — NIE wdrożone
+- Prośba właściciela: podpowiedź w chwili przejścia na gov.pl — podpisz na gov.pl, program przeczyta podpisane pliki, potem „Wyślij”. js/chmurka.js + css/chmurka.css, podpięte w js/aplikacja.js (zainstalujChmurke).
+- Pokazuje się w oknie podpisu, gdy „Otwórz gov.pl” jest aktywny (po pobraniu dokumentów) i nie wczytano jeszcze żadnego podpisu (kolejna tura — bez chmurki). Po kliknięciu przycisku podświetla krok 2. ✕ chowa do następnego miesiąca (localStorage pmt-ui-chmurka-podpis = „RRRR-MM”, „nigdy” = wyłączona; testy mają „nigdy”, opcja chmurka:true w wspolne.js).
+- Wygląd: z prawej strony przycisku, niska wstążka z trzema krokami (inaczej karta nad/pod/obok); na wąskim ekranie (< 700 px, telefon) jej nie ma — karta okna pokazuje te same kroki.
+- Krok 2 zależy od trybu: z dostępem do folderu (Chrome, Edge) „Wróć tu — resztę zrobię sam / sam wczytam i sprawdzę podpisane pliki”; bez folderu (Firefox, Safari) „Wróć tu i wgraj podpisane pliki / przeciągnij je albo wybierz”.
+- UWAGA (do rozmowy z właścicielem): przeglądarka nie pozwala stronie czytać folderu „Pobrane” (showDirectoryPicker go blokuje), a gov.pl zapisuje tam podpisane pliki — „samo” działa tylko gdy użytkownik raz ustawi folder pobierania na „delegacje”; inaczej pliki trzeba przeciągnąć na okno (rada w oknie jest).
+- Testy: testy/chmurka_test.js (kroki, tryby), testy/chmurka_app.js (bez folderu, z folderem, telefon, ✕, pamięć).
+
+## Wczytywanie z „Pobrane” (2.12) — NIE wdrożone
+- Prośba właściciela: program ma sam przejąć podpisany plik (z „Pobrane”). Strona NIE może czytać ani przenosić plików z „Pobrane” (przeglądarka blokuje ten folder dla showDirectoryPicker), więc: w Chrome/Edge z folderem pod paskiem „Czekam na podpisane pliki”
+  jest przycisk „Wczytaj podpisane pliki z „Pobrane”” — jedno kliknięcie otwiera okno wyboru plików od razu w „Pobrane” (showOpenFilePicker, startIn: 'downloads', id pmt-podpisane, wielokrotny wybór); użytkownik zaznacza Ctrl+A → „Otwórz”,
+  a aplikacja przyjmuje i sprawdza pliki jak zawsze (niepasujące odrzuca z wyjaśnieniem). Anulowanie nic nie robi; błąd API → zwykłe okno wyboru (js/podpis.js: wybierzPliki, TYPY_PODPISANE). Firefox, Safari, telefon bez zmian.
+- Podpowiedź w oknie: „Po podpisaniu: kliknij „Wczytaj…”. Bez żadnego klikania będzie, gdy jednorazowo ustawisz folder pobierania na „delegacje” (Chrome/Edge: Ustawienia → Pobrane → „Lokalizacja” → Zmień)” — z ostrzeżeniem, że trafią tam wszystkie pobierane pliki.
+- Chmurka, krok 2 w trybie z folderem: „Wróć tu i wczytaj podpisane pliki — jedno kliknięcie, resztę zrobię sam”.
+- NIE zrobione: kopiowanie przyjętych plików do „delegacje” (można dodać); usuwanie z „Pobrane” jest niemożliwe (strona nie kasuje plików poza folderem, który jej wskazano).
+- Testy: testy/pobrane_app.js (atrapa showOpenFilePicker: startIn/typy, przyjęcie pliku, anulowanie, błąd → zwykłe okno); wspolne.js wyłącza showOpenFilePicker (natywnego okna nie da się obsłużyć). NIE sprawdzone na prawdziwym Chrome/Edge (zachowanie startIn: 'downloads' i okna).

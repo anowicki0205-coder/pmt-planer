@@ -1,6 +1,6 @@
 // PMT Planer (web) — service worker: aplikacja działa bez internetu po pierwszym uruchomieniu.
 // Plik sw.js jest GENEROWANY (narzedzia/zbuduj_sw.py): lista plików i wersja wynikają z zawartości katalogu.
-const WERSJA = '872708f8ce1b';
+const WERSJA = '0cb7e4898ccc';
 const CACHE = 'pmt-web-' + WERSJA;
 const PLIKI = [
  "./",
@@ -93,8 +93,8 @@ const SKROTY = {
  "./js/ms_powrot.js": "e82d612397a0cdf0",
  "./js/outlook.js": "628a29d72aadfc9e",
  "./js/pliki.js": "631ce377322eca94",
- "./js/poczta.js": "75881298ae25ab77",
- "./js/podpis.js": "017e139e871617bc",
+ "./js/poczta.js": "6872221ed5182c3a",
+ "./js/podpis.js": "798a3677e3d33808",
  "./js/podpis_reczny.js": "0edb49491ca0bb87",
  "./js/pomoc.js": "14a7187c8781a211",
  "./js/przeniesienie.js": "6a373490ec3038b5",

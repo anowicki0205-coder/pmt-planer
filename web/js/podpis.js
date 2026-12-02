@@ -12,7 +12,7 @@
 import { scalPdf, dopasujPliki, rozpakujZip, zawieraOryginal, normalizujNazwe } from './pliki.js';
 import { zipujKlasycznie } from './zipklasyczny.js';
 import { zipujAes } from './zipaes.js';
-import { zbudujEml, wczytajSposobWysylki } from './poczta.js';
+import { zbudujEml, wczytajSposobWysylki, STOPKA_TEKST } from './poczta.js';
 import { dzwiek } from './dzwiek.js';
 import { wczytajKlienta, pobierzKod, wymienKod, utworzSzkic, komunikatBledu } from './outlook.js';
 import { karuzela } from './karuzela.js';
@@ -826,7 +826,7 @@ export function zainstalujPodpis(k) {
   }
   const temat = () => `[PMT] Delegacje — ${k.PROFIL().imie} — ${k.MIES[M().mies - 1]} ${M().rok}`;      // stały początek „[PMT]” pozwala odbiorcy ustawić regułę poczty (osobny folder)
   const miesiacTekst = () => { const m = String(k.MIES[M().mies - 1]); return m.charAt(0).toUpperCase() + m.slice(1); };
-  const trescWiad = (n, format) => `Dzień dobry,\n\nw załączeniu zahasłowana paczka (ZIP) z podpisanymi dokumentami delegacyjnymi za ${miesiacTekst()} ${M().rok} (${n} ${liczba(n, 'plik', 'pliki', 'plików')}). Hasło zostało przekazane osobno.${format === 'aes' ? ' Paczka jest szyfrowana AES-256 — otworzysz ją w 7-Zip, WinRAR lub podobnym programie (zwykły Eksplorator Windows jej nie rozpakuje).' : ''}\n\nPozdrawiam\n${k.PROFIL().imie}`;
+  const trescWiad = (n, format) => `Dzień dobry,\n\nw załączeniu przesyłam zahasłowaną paczkę (ZIP) z podpisanymi dokumentami delegacyjnymi za ${miesiacTekst()} ${M().rok} (${n}\u00a0${liczba(n, 'plik', 'pliki', 'plików')}). Hasło zostało przekazane osobno.${format === 'aes' ? ' Paczka jest szyfrowana AES-256 — otworzysz ją w 7-Zip, WinRAR lub podobnym programie (zwykły Eksplorator Windows jej nie rozpakuje).' : ''}\n\nZ góry dziękuję i pozdrawiam\n${k.PROFIL().imie}\n\n${STOPKA_TEKST}`;
   const stanW = (html, zle = false) => { stanWysylki = html ? (zle ? `<span class="zle">${html}</span>` : html) : ''; const s = $('#podp-wyslij-stan', arkTresc); if (s) s.innerHTML = stanWysylki; };
   /** Paczka ZIP w szyfrze wybranym przez administratora: klasyczny (domyślny, otwiera go Eksplorator Windows) albo AES-256 (7-Zip/WinRAR). */
   const zrobPaczke = async (pliki, h) => (h.format === 'aes' ? zipujAes(pliki, h.haslo) : zipujKlasycznie(pliki, h.haslo));

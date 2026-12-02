@@ -29,8 +29,19 @@ export function dataPoczty(d = new Date()) {
   return `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()]}, ${p(d.getDate())} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]} ${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())} ${zn}${p(Math.floor(a / 60))}${p(a % 60)}`;
 }
 const escHtml = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-/** Treść jako prosty HTML (akapity i nowe wiersze zachowane, krój jak w Outlooku). */
-export const trescHtml = tresc => `<html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"></head><body><div style="font-family:Calibri,Arial,sans-serif;font-size:11pt">${escHtml(String(tresc).replace(/\r\n?/g, '\n')).replace(/\n/g, '<br>\r\n')}</div></body></html>`;
+/** Stopka wiadomości (prośba właściciela 2.12): „przygotowana”, nie „wysłana” — wysyła sam pracownik ze swojej skrzynki, a odpowiedź ma trafić do niego.
+ *  W zwykłym tekście (też mailto: i szkic w Outlooku) to trzy linijki; w wersji HTML — znaczek „PMT” zrobiony samym kolorem i tekstem (bez pliku graficznego: nie pojawi się jako drugi załącznik). */
+export const STOPKA_TEKST = '—\nWiadomość przygotowana automatycznie w aplikacji PMT Planer.\nOdpowiedź trafi bezpośrednio do nadawcy.';
+const STOPKA_HTML = '<br>\r\n<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin-top:6px"><tr><td style="border-top:1px solid #d9dee6;padding-top:10px" colspan="2"></td></tr><tr>'
+  + '<td valign="middle" style="padding-right:10px"><table cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#0b1630" style="background:#0b1630;border-radius:6px;padding:5px 8px;font-family:Arial,sans-serif;font-size:10pt;font-weight:bold;color:#3dffc0;letter-spacing:1px">PMT</td></tr></table></td>'
+  + '<td valign="middle" style="font-family:Calibri,Arial,sans-serif;font-size:9pt;color:#6b7280;line-height:1.35">Wiadomość przygotowana automatycznie w aplikacji <b style="color:#374151">PMT Planer</b>.<br>Odpowiedź trafi bezpośrednio do nadawcy.</td></tr></table>';
+const wiersze = t => escHtml(t).replace(/\n/g, '<br>\r\n');
+/** Treść jako prosty HTML (akapity i nowe wiersze zachowane, krój jak w Outlooku); stopka tekstowa na końcu zamienia się w stopkę HTML. */
+export const trescHtml = tresc => {
+  let t = String(tresc).replace(/\r\n?/g, '\n'), stopka = '';
+  if (t.endsWith(STOPKA_TEKST)) { t = t.slice(0, -STOPKA_TEKST.length).replace(/\n+$/, ''); stopka = STOPKA_HTML; }
+  return `<html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"></head><body><div style="font-family:Calibri,Arial,sans-serif;font-size:11pt">${wiersze(t)}</div>${stopka}</body></html>`;
+};
 
 /** → Uint8Array z plikiem .eml (wszystko ASCII, końce wierszy CRLF). zalacznik: { nazwa, bajty: Uint8Array, typ }. */
 export function zbudujEml({ adres, temat, tresc, zalacznik, data = new Date() }) {

@@ -237,7 +237,12 @@ export function zainstalujPodpis(k) {
   const radaPobraneUkryta = () => { try { return localStorage.getItem('pmt-ui-pobrane-rada') === '1'; } catch (e) { return false; } };
   function radaPobrane() {
     if (radaPobraneUkryta() || fol.wykryto > 0 || wszystkoPodpisane()) return '';
-    return `<div class="kk-pobrane" id="kk-pobrane-rada"><span>Gov.pl zapisuje podpisane pliki w folderze <b>Pobrane</b>. Przeciągnij je na to okno albo do folderu „${esc(NAZWA_FOLDERU)}” › „${esc(nazwaPodfolderu())}” — wczytam je i sprawdzę same (albo użyj „Wgraj ręcznie”).</span>
+    /* Przeglądarka nie pozwala stronie czytać folderu „Pobrane”, a gov.pl zapisuje tam podpisane pliki. Jednorazowe ustawienie folderu pobierania na „delegacje” sprawia, że docierają od razu do folderu,
+       który aplikacja obserwuje (prośba właściciela 2.12). Skutek uboczny: do tego folderu trafiają WSZYSTKIE pliki pobierane z przeglądarki — mówi o tym ostatnia linijka. Znika po „Ukryj” i po pierwszym wczytanym pliku. */
+    const pr = przegladarka(), nazwa = esc((fol.korzen || { name: NAZWA_FOLDERU }).name);
+    const sciezka = pr === 'edge' ? 'Edge: <b>⋯ → Ustawienia → Pobrane → „Lokalizacja” → Zmień</b>' : pr === 'chrome' ? 'Chrome: <b>⋮ → Ustawienia → Pobrane → „Lokalizacja” → Zmień</b>' : 'W ustawieniach przeglądarki: sekcja <b>Pobieranie</b> → miejsce zapisu';
+    return `<div class="kk-pobrane" id="kk-pobrane-rada"><span><b>Jednorazowo, żeby było bez klikania:</b> ustaw w przeglądarce folder pobierania na „${nazwa}” — wtedy podpisane pliki z gov.pl wpadną tam same, a ja od razu je wczytam i sprawdzę. ${sciezka}.</span>
+      <span class="kk-pobrane-uwaga">Od tej pory wszystkie pobierane pliki będą trafiać do tego folderu (firma może blokować zmianę). Nie chcesz? Po podpisaniu przeciągnij pliki z „Pobrane” na to okno.</span>
       <div class="kk-pobrane-dol"><button type="button" class="kk-link" data-akcja="pobrane-rada-ok">Ukryj</button></div></div>`;
   }
   function odswiezFolder() { if (widok !== 'glowny') return; odswiezPobieranie(); }

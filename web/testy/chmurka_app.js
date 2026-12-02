@@ -49,7 +49,7 @@ const { wpiszAdres, otworz, generuj } = require('./wspolne');
     await p.click('#asystent [data-akcja="folder-wskaz"]'); await p.waitForSelector('#asystent .as-wybor', { timeout: 40000 }); await p.click('#asystent [data-sposob="gov"]');
     await p.waitForSelector('a#otworz-gov', { timeout: 40000 }); await p.waitForTimeout(1500);
     const k2 = await p.locator('#chm-podpis li[data-k="2"]').textContent();
-    ok('folder: chmurka przy „Otwórz gov.pl” jest, a jej krok 2 mówi, że program sam wczyta podpisane pliki (nie każe ich wgrywać)', await widac(p) && /resztę zrobię sam/.test(k2) && /sam wczytam/.test(k2) && !/wgraj/i.test(k2), JSON.stringify(k2));
+    ok('folder: chmurka przy „Otwórz gov.pl” jest, a jej krok 2 mówi „wczytaj podpisane pliki — jedno kliknięcie, resztę zrobię sam” (nie każe ich wgrywać)', await widac(p) && /resztę zrobię sam/.test(k2) && /jedno kliknięcie/.test(k2) && !/wgraj/i.test(k2), JSON.stringify(k2));
     console.log('  błędy konsoli:', JSON.stringify(t.bledy.slice(0, 3))); if (t.bledy.length) kod = 1; await t.zamknij();
   }
   {

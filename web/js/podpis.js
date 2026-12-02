@@ -241,8 +241,8 @@ export function zainstalujPodpis(k) {
        który aplikacja obserwuje (prośba właściciela 2.12). Skutek uboczny: do tego folderu trafiają WSZYSTKIE pliki pobierane z przeglądarki — mówi o tym ostatnia linijka. Znika po „Ukryj” i po pierwszym wczytanym pliku. */
     const pr = przegladarka(), nazwa = esc((fol.korzen || { name: NAZWA_FOLDERU }).name);
     const sciezka = pr === 'edge' ? 'Edge: <b>⋯ → Ustawienia → Pobrane → „Lokalizacja” → Zmień</b>' : pr === 'chrome' ? 'Chrome: <b>⋮ → Ustawienia → Pobrane → „Lokalizacja” → Zmień</b>' : 'W ustawieniach przeglądarki: sekcja <b>Pobieranie</b> → miejsce zapisu';
-    return `<div class="kk-pobrane" id="kk-pobrane-rada"><span><b>Jednorazowo, żeby było bez klikania:</b> ustaw w przeglądarce folder pobierania na „${nazwa}” — wtedy podpisane pliki z gov.pl wpadną tam same, a ja od razu je wczytam i sprawdzę. ${sciezka}.</span>
-      <span class="kk-pobrane-uwaga">Od tej pory wszystkie pobierane pliki będą trafiać do tego folderu (firma może blokować zmianę). Nie chcesz? Po podpisaniu przeciągnij pliki z „Pobrane” na to okno.</span>
+    return `<div class="kk-pobrane" id="kk-pobrane-rada"><span><b>Po podpisaniu:</b> kliknij „Wczytaj podpisane pliki z „Pobrane””. <b>Bez żadnego klikania</b> będzie, gdy jednorazowo ustawisz w przeglądarce folder pobierania na „${nazwa}” — wtedy podpisane pliki z gov.pl wpadną tam same, a ja od razu je wczytam i sprawdzę. ${sciezka}.</span>
+      <span class="kk-pobrane-uwaga">Uwaga: wszystkie pobierane pliki będą wtedy trafiać do tego folderu (firma może blokować zmianę). Nie chcesz zmieniać? Zostaje „Wczytaj z Pobrane” albo przeciągnięcie plików na to okno.</span>
       <div class="kk-pobrane-dol"><button type="button" class="kk-link" data-akcja="pobrane-rada-ok">Ukryj</button></div></div>`;
   }
   function odswiezFolder() { if (widok !== 'glowny') return; odswiezPobieranie(); }
@@ -397,6 +397,8 @@ export function zainstalujPodpis(k) {
     const info = infoWgrania ? `<p class="as-info" role="status">${esc(infoWgrania)}</p>` : '';
     const linkFolderu = `<button type="button" class="kk-link as-folder-link" data-akcja="wybierz-folder">${tryb === 'folder' ? 'Podpisane pliki trafiły gdzie indziej (np. do „Pobrane”)? Wskaż ten folder — znajdę je sam' : 'Wolę wskazać cały folder (np. „Pobrane”) — znajdę podpisane pliki sam'}</button>`;
     const strefaPlikow = () => dotyk() ? `<button type="button" class="przycisk as-wybierz" data-akcja="wybierz-pliki">${ik('i-skan')}Wybierz podpisane pliki</button>` : `<button type="button" class="podp-strefa as-strefa as-strefa-duza" data-strefa data-akcja="wybierz-pliki"><b>Przeciągnij tu podpisane pliki</b><span>albo kliknij i wybierz je z listy</span></button>`;
+    /* tryb z folderem: po podpisaniu na gov.pl jedno kliknięcie otwiera „Pobrane” (tam gov.pl zapisuje pliki) — zaznacz wszystko (Ctrl+A) i „Otwórz”; aplikacja sama wybierze i sprawdzi właściwe */
+    const przyciskZPobranych = () => typeof window.showOpenFilePicker === 'function' && !dotyk() ? `<div class="as-z-pobranych"><button type="button" class="przycisk as-wybierz" data-akcja="wybierz-pliki">${ik('i-skan')}Wczytaj podpisane pliki z „Pobrane”</button><small>Otworzę folder „Pobrane” — zaznacz pliki z gov.pl (Ctrl+A) i kliknij „Otwórz”. Resztę zrobię sam.</small></div>` : '';
     const wybory = gdzie => `${gdzie}<div class="as-wybory"><button type="button" class="as-wybor" data-akcja="sposob" data-sposob="gov"><b>${ik('i-pioro')}Elektronicznie — gov.pl</b><small>Bez drukowania. Potrzebny Profil Zaufany (bezpłatny).</small></button><button type="button" class="as-wybor" data-akcja="sposob" data-sposob="reczny"><b>${ik('i-drukuj')}Odręcznie — wydruk i skan</b><small>Drukujesz, podpisujesz długopisem i skanujesz. Nie potrzeba żadnych kont.</small></button></div>`;
     const bezWydruku = (t) => `<ol class="as-lista"><li>Kliknij <b>„Wydrukuj dokumenty”</b> i wydrukuj je (rozliczenia wydatków nie podpisujesz).</li><li>Podpisz długopisem każde polecenie w miejscu <b>„podpis pracownika”</b>.</li><li>${t}</li></ol>`;
     let tytul, opis = '', akcja = '', status = '';
@@ -441,7 +443,7 @@ export function zainstalujPodpis(k) {
         tytul = 'Podpisz dokumenty na gov.pl';
         opis = `${gdzie}<ol class="as-lista"><li>Kliknij <b>„Otwórz gov.pl”</b> i zaloguj się Profilem Zaufanym.</li><li>Wybierz z folderu pliki: <b>${esc(t.tekst)}</b>${ok === 0 ? ' (rozliczenia wydatków nie podpisujesz)' : ''}.</li><li>Podpisz i <b>pobierz</b> podpisane pliki — wrócisz tu, a resztę zrobię sam.</li></ol>`;
         akcja = `<a class="przycisk glowny as-duzy" id="otworz-gov" href="${k.URL_PODPIS}" target="_blank" rel="noopener">Otwórz gov.pl</a>`;
-        status = `${pasek('Czekam na podpisane pliki')}${radaPobrane()}${info}${blad}${linkFolderu}${govNieDziala}${przelacz('reczny')}`;
+        status = `${pasek('Czekam na podpisane pliki')}${przyciskZPobranych()}${radaPobrane()}${info}${blad}${linkFolderu}${govNieDziala}${przelacz('reczny')}`;
       }
     }
     else if (fol.stan === 'zgoda') { tytul = 'Pozwól na dostęp do folderu'; opis = `<p>Przeglądarka pyta o zgodę na folder „${esc(fol.uchwyt ? fol.uchwyt.name : NAZWA_FOLDERU)}”. Kliknij <b>„Pozwól”</b>, a w oknie przeglądarki wybierz <b>„Zezwalaj przy każdej wizycie”</b> (albo „Edytuj pliki”) — wtedy to pytanie już nie wróci.</p>${blad}`; akcja = duzy('folder-wznow', 'Pozwól'); }
@@ -723,6 +725,18 @@ export function zainstalujPodpis(k) {
     try { await przyjmijPliki(lista); }
     catch (e) { console.error('wgrywanie', e); pokazToast('Nie udało się przyjąć plików: ' + (e.message || e)); k.odswiezPodpisy(); k.odswiezHero(); odswiezWidok(); }
   }
+  /** Okno wyboru podpisanych plików. W Chrome i Edge (File System Access API) otwiera się OD RAZU w folderze „Pobrane”, gdzie gov.pl zapisuje podpisane pliki — strona nie może czytać tego folderu sama
+   *  (przeglądarka go blokuje), ale pliki wskazane przez użytkownika w takim oknie może przyjąć (prośba właściciela 2.12: „zaakceptować z pobranych”). Ctrl+A zaznacza wszystkie; niepasujące pliki
+   *  aplikacja odsiewa jak zawsze. Gdzie tego API nie ma (Firefox, Safari, telefon) — zwykłe okno wyboru. */
+  const TYPY_PODPISANE = [{ description: 'Podpisane dokumenty, paczki ZIP i skany', accept: { 'application/pdf': ['.pdf'], 'application/zip': ['.zip'], 'application/xml': ['.xades', '.xml'], 'image/*': ['.png', '.jpg', '.jpeg', '.heic', '.heif', '.webp'] } }];
+  async function wybierzPliki() {
+    const zwykle = () => { const inp = $('#plik-wgraj', arkTresc); if (inp) inp.click(); };
+    if (typeof window.showOpenFilePicker !== 'function' || dotyk()) return zwykle();
+    let uchwyty;
+    try { uchwyty = await window.showOpenFilePicker({ id: 'pmt-podpisane', startIn: 'downloads', multiple: true, types: TYPY_PODPISANE }); }
+    catch (e) { if (!e || e.name !== 'AbortError') zwykle(); return; }      // anulowanie to nie błąd; inny błąd (np. zablokowany folder) — zwykłe okno
+    try { await przyjmij(await Promise.all(uchwyty.map(u => u.getFile()))); } catch (e) { infoWgrania = 'Nie udało się odczytać wskazanych plików — spróbuj jeszcze raz.'; odswiezAsystenta(); }
+  }
   async function przyjmijPliki(lista) {
     const { pliki, zepsute } = await rozwinZip([...lista]); if (!pliki.length && !zepsute.length) return;
     const tenSam = tenMiesiac(), nowe = zepsute.map(z => ({ plik: z.plik, bajty: new Uint8Array(0), i: null, jak: null, powod: z.powod, rodzaj: '' }));
@@ -991,7 +1005,7 @@ export function zainstalujPodpis(k) {
     else if (a === 'folder-wznow') wznowFolder(true);
     else if (a === 'folder-zmien') zmienFolderRoboczy();
     else if (a === 'sposob') { ustawSposobPodpisu(b.dataset.sposob); odswiezAsystenta(); }
-    else if (a === 'wybierz-pliki') { const inp = $('#plik-wgraj', arkTresc); if (inp) inp.click(); }
+    else if (a === 'wybierz-pliki') wybierzPliki();
     else if (a === 'wybierz-folder') { const inp = $('#plik-folder', arkTresc); if (inp) inp.click(); }
     else if (a === 'pobierz-do-podpisu') pobierzOsobno();
     else if (a === 'widok-podpisu') ustawWidokPodpisu(b.dataset.w);

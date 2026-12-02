@@ -8,14 +8,14 @@ const KLUCZ = 'pmt-ui-chmurka-podpis';
 const czytaj = () => { try { return localStorage.getItem(KLUCZ) || ''; } catch (e) { return ''; } };
 const zapisz = v => { try { localStorage.setItem(KLUCZ, v); } catch (e) { /* bez pamięci chmurka po prostu wróci po odświeżeniu */ } };
 
-/* Krok 2 zależy od trybu okna: z dostępem do folderu (Chrome, Edge) program obserwuje folder i SAM wczytuje podpisane pliki, więc użytkownik niczego nie wgrywa;
+/* Krok 2 zależy od trybu okna: z dostępem do folderu (Chrome, Edge) program obserwuje folder, a przycisk „Wczytaj podpisane pliki z „Pobrane”” otwiera ten folder od razu (bez ręcznego szukania i wgrywania);
    w przeglądarce bez dostępu do folderów (Firefox, Safari) podpisane pliki trzeba przeciągnąć na okno albo wybrać. */
 export const KROKI = [
   ['Podpisz na gov.pl', 'Profil Zaufany'],
   ['Wróć tu i wgraj podpisane pliki', 'przeciągnij je albo wybierz'],
   ['Kliknij „Wyślij”', 'resztą zajmie się program']
 ];
-export const KROK2_FOLDER = ['Wróć tu — resztę zrobię sam', 'sam wczytam i sprawdzę podpisane pliki'];
+export const KROK2_FOLDER = ['Wróć tu i wczytaj podpisane pliki', 'jedno kliknięcie — resztę zrobię sam'];
 export const kroki = folderowy => folderowy ? [KROKI[0], KROK2_FOLDER, KROKI[2]] : KROKI;
 
 /** Który krok jest teraz: 0 = chmurka niepotrzebna (nie ma aktywnego „Otwórz gov.pl” albo podpisy już wczytano). */

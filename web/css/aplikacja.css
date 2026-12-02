@@ -2491,3 +2491,6 @@ html.zyje .horyzont .pl0{translate:calc(var(--px)*-9px) calc(var(--py)*-2px);tra
 html.zyje .horyzont .pl1{translate:calc(var(--px)*-20px) calc(var(--py)*-5px);transition:translate .7s cubic-bezier(.2,.7,.2,1)}
 html.zyje .horyzont .pl2{translate:calc(var(--px)*-38px) calc(var(--py)*-9px);transition:translate .7s cubic-bezier(.2,.7,.2,1)}
 }
+
+.as-z-pobranych{display:flex;flex-direction:column;align-items:flex-start;gap:.3rem;margin:.55rem 0 .2rem}
+.as-z-pobranych small{font-size:.74rem;opacity:.8}

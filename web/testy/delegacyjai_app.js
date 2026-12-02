@@ -177,7 +177,10 @@ const { otworz } = require('./wspolne'); const fs = require('fs');
       const g = await q.evaluate(() => { const b = document.querySelector('#ai').getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, dol: b.bottom, srodekY: (b.top + b.bottom) / 2, vw: innerWidth, vh: innerHeight }; });
       ok(`okno ${sz}×${wy}: przycisk w całości na ekranie, po prawej; ${wy >= 700 ? 'środkiem na ok. 2/3 wysokości' : 'na niskim ekranie (< 700 px) nisko, żeby nie zasłaniać przycisków'}`, g.l >= 8 && g.t >= 8 && g.vw - g.r >= 8 && g.vw - g.r <= 40 && oczekiwane(g), JSON.stringify(g));
     }
-    await q.setViewportSize({ width: 1440, height: 900 }); await q.waitForTimeout(500);
+    await q.setViewportSize({ width: 1440, height: 900 });
+    /* przycisk musi stać na swoim miejscu po zmianie rozmiaru okna (na obciążonym komputerze przestawia się z opóźnieniem — bez tego test bywał niestabilny) */
+    await q.waitForFunction(() => { const b = document.querySelector('#ai').getBoundingClientRect(), k = innerWidth + 'x' + innerHeight + ':' + Math.round(b.left) + ',' + Math.round(b.top); const ok = window.__aiPoz === k && innerWidth === 1440 && innerHeight === 900; window.__aiPoz = k; return ok; }, null, { timeout: 15000, polling: 400 }).catch(() => {});
+    await q.waitForTimeout(300);
     let c = await srodek(); await q.mouse.move(c.x, c.y); await q.mouse.down(); await q.mouse.move(c.x - 100, c.y - 100, { steps: 6 });
     ok('w trakcie przeciągania przycisk jest „podniesiony” (klasa niesiony)', await q.evaluate(() => document.querySelector('#ai').classList.contains('niesiony')));
     await q.mouse.move(300, 300, { steps: 12 }); await q.mouse.up(); await q.waitForTimeout(500);

@@ -48,10 +48,13 @@ export function widowisko(opcje = {}) {
   }
   function rysuj() {
     if (!root) return;
-    const jasne = Math.ceil(ogranicz(vWid / PROGI[1]) * PUNKTY);      // ile kropek „należy się” przy tym postępie — zapalają się kolejno, nie od razu
+    /* Kropka zapala się, gdy narysowana linia DOCHODZI do niej (ustalenie z właścicielem; wcześniej wszystkie siedem „należało się” już przy 40 % postępu, więc świeciły przed linią).
+       Kropki leżą na ścieżce w równych odstępach (i-ta na i/(PUNKTY−1) jej długości), a linia rośnie od 10 % do 85 % postępu — i-ta „należy się”, gdy linia przejdzie i/(PUNKTY−1) ścieżki.
+       Dalej obowiązuje kolejka: każda po jednej, razem ze swoją nutą (jeśli linia skoczy, kropki dogrywają się kolejno). */
+    const f = ogranicz((vWid - PROGI[0]) / (PROGI[2] - PROGI[0])), jasne = f > 0 ? Math.min(PUNKTY, Math.floor(f * (PUNKTY - 1) + 1e-9) + 1) : 0;      // pierwsza kropka (początek ścieżki) zapala się, gdy linia zaczyna się rysować
     for (; przydzielone < jasne; przydzielone++) przydziel(przydzielone);
     kropki.forEach((c, i) => c.classList.toggle('on', i < zapalone));
-    sciezka.style.strokeDashoffset = String(1 - ogranicz((vWid - PROGI[0]) / (PROGI[2] - PROGI[0])));
+    sciezka.style.strokeDashoffset = String(1 - f);
     proc.textContent = Math.round(ogranicz(vWid) * 100) + '%';
     root.classList.toggle('faza-gps', vRzecz < PROGI[1]); root.classList.toggle('faza-trasa', vRzecz >= PROGI[1] && vRzecz < PROGI[2]); root.classList.toggle('faza-druk', vRzecz >= PROGI[2]);
   }

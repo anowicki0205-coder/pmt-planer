@@ -2494,3 +2494,9 @@ html.zyje .horyzont .pl2{translate:calc(var(--px)*-38px) calc(var(--py)*-9px);tr
 
 .as-z-pobranych{display:flex;flex-direction:column;align-items:flex-start;gap:.3rem;margin:.55rem 0 .2rem}
 .as-z-pobranych small{font-size:.74rem;opacity:.8}
+
+/* stały przełącznik sposobu podpisu (gov.pl | Odręcznie) na górze karty asystenta */
+.as-sposoby{display:inline-flex;gap:3px;padding:3px;border-radius:999px;background:rgb(90 60 220/.1);box-shadow:inset 0 0 0 1px rgb(90 60 220/.14)}
+.as-sposoby button{display:inline-flex;align-items:center;gap:.4rem;border:0;border-radius:999px;padding:.38rem .95rem;font:inherit;font-size:.82rem;font-weight:600;color:#4A3DB0;background:transparent;cursor:pointer}
+.as-sposoby button .ik{width:15px;height:15px}
+.as-sposoby button[aria-pressed="true"]{background:#fff;color:#1B1840;box-shadow:0 1px 4px rgb(30 20 100/.25)}

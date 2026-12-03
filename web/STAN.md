@@ -564,3 +564,6 @@ Część backend / silnik / program / CI — zrobiona (każdy pakiet z recenzją
 - Zdjęcie właściciela: przy 37 % linia była za 3. kropką, a kropki 4–7 już świeciły (wszystkie siedem „należało się” już przy 40 % postępu). Teraz i-ta kropka (leży na i/6 ścieżki) zapala się, gdy narysowana linia ją minie
   (js/widowisko.js: rysuj — f = (postęp − 10 %) / (85 % − 10 %); pierwsza kropka, gdy linia zaczyna się rysować). Dalej kolejka: po jednej, każda razem ze swoją nutą (skok linii nie zapala kilku naraz).
 - Testy: testy/widowisko_app.js (kropka nigdy nie świeci przed linią — próbka co 40 ms; liczba kropek rośnie razem z linią; zaktualizowane dawne założenia „po 40 % wszystkie siedem”).
+
+## Stały przełącznik sposobu podpisu (3.12) — NIE wdrożone
+- Prośba właściciela: drugi sposób (odręcznie) był schowany w małym linku. Na górze karty asystenta jest teraz zawsze widoczny przełącznik „gov.pl | Odręcznie” (js/podpis.js: as-sposoby; wybrany podświetlony, nieaktywny ma klasę as-przelacz). Dawne linki „Wolę podpisać …” usunięte. Znika po podpisaniu wszystkiego i po wysyłce.

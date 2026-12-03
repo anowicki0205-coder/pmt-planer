@@ -29,7 +29,7 @@ const { wpiszAdres, otworz, generuj } = require('./wspolne');
   });
   ok('start: scena jest na stronie, faza „GPS”, 7 punktów, żaden jeszcze nie świeci, napis „Start…”, 0%; nie blokuje kliknięć pod spodem (pointer-events: none)', w1.start.klasy.includes('faza-gps') && w1.start.kropek === 7 && w1.start.on === 0 && w1.start.faza === 'Start…' && w1.start.proc === '0%' && w1.start.nakladka === 'none', JSON.stringify(w1.start));
   ok('krok silnika „GPS 10 %”: tekst z silnika (kropki zamiast trzech kropek), postęp sam dopełza do progu następnego kroku, ale go nie przekracza (<40 %)', w1.gps.faza === 'Pobieranie współrzędnych GPS…' && w1.gps.on >= 1 && w1.gps.on <= 7 && parseInt(w1.gps.proc) > 10 && parseInt(w1.gps.proc) < 40, `${w1.gps.on}/7, ${w1.gps.proc}`);
-  ok('krok „trasy 40 %”: faza trasy, wszystkie 7 punktów świeci, ścieżka zaczyna się rysować (dashoffset < 1)', w1.trasa.klasy.includes('faza-trasa') && !w1.trasa.klasy.includes('faza-gps') && w1.trasa.on === 7 && w1.trasa.off < 1 && w1.trasa.off > 0, JSON.stringify(w1.trasa));
+  ok('krok „trasy 40 %”: faza trasy, ścieżka zaczyna się rysować (0 < dashoffset < 1), a świeci tylko tyle kropek, ile linia zdążyła minąć (nie wszystkie siedem)', w1.trasa.klasy.includes('faza-trasa') && !w1.trasa.klasy.includes('faza-gps') && w1.trasa.on >= 2 && w1.trasa.on <= 6 && w1.trasa.off < 1 && w1.trasa.off > 0, JSON.stringify(w1.trasa));
   ok('krok „PDF 85 %”: faza druku (stos kartek), ścieżka prawie cała, postęp poniżej 100 % aż do wyniku', w1.druk.klasy.includes('faza-druk') && w1.druk.off < 0.2 && parseInt(w1.druk.proc) >= 85 && parseInt(w1.druk.proc) < 100, JSON.stringify(w1.druk));
   const wynik1 = p.evaluate(() => window.__w.zakoncz({ polecenia: [{ nr: 1, kw: 805.7 }, { nr: 2, kw: 798.95 }], suma: 1604.65 }).then(() => 'koniec'));
   await p.waitForTimeout(500);
@@ -39,6 +39,20 @@ const { wpiszAdres, otworz, generuj } = require('./wspolne');
   const kw = await p.evaluate(() => { const s = document.querySelector('#gen-scena'); return s && { kwoty: [...s.querySelectorAll('.gen-kafel .num')].map(x => x.textContent), razem: s.querySelector('.gen-razem').textContent }; });
   ok('kwoty na kaflach i suma „Razem” liczą się w górę do prawdziwych wartości (805.70, 798.95, 1604.65; „2 polecenia i rozliczenie”)', kw && kw.kwoty.join() === '805.70,798.95,1604.65' && kw.razem === 'Razem 1604.65 zł · 2 polecenia i rozliczenie', JSON.stringify(kw));
   ok('pokaz kończy się sam, scena znika ze strony, a obietnica się rozwiązuje', (await wynik1) === 'koniec' && (await p.locator('#gen-scena').count()) === 0);
+  /* ---- kropka zapala się dopiero, gdy linia do niej DOCHODZI (zdjęcie właściciela 3.12: przy 37 % linia była za 3. kropką, a kropki 4–7 już świeciły) ---- */
+  const lin = await p.evaluate(async () => {
+    const { widowisko } = await import('/js/widowisko.js'), czekaj = ms => new Promise(r => setTimeout(r, ms)), zle = [], pr = [];
+    const w = widowisko({ naPunkt: () => -1 }); w.start();
+    const probka = nazwa => { const s = document.querySelector('#gen-scena'); if (!s) return; const f = 1 - Number(s.querySelector('.gen-sciezka').style.strokeDashoffset), on = s.querySelectorAll('.gen-punkty circle.on').length, minelo = Math.floor(f * 6 + 1e-6) + 1; if (on > minelo) zle.push({ nazwa, f: +f.toFixed(3), on, minelo }); return { f: +f.toFixed(3), on }; };
+    const zegar = setInterval(() => probka('petla'), 40);
+    w.postep('GPS', 0.10); await czekaj(1200); pr.push(probka('10%'));
+    w.postep('Trasy', 0.40); await czekaj(1500); pr.push(probka('40%'));
+    w.postep('Drogi', 0.62); await czekaj(2500); pr.push(probka('62%'));
+    w.postep('PDF', 0.85); await czekaj(2600); pr.push(probka('85%'));
+    clearInterval(zegar); w.przerwij(); return { zle, pr };
+  });
+  ok('kropka NIGDY nie świeci przed linią: przez cały przebieg (próbka co 40 ms) liczba świecących kropek ≤ liczba kropek, które linia już minęła (i-ta leży na i/6 ścieżki)', lin.zle.length === 0, JSON.stringify(lin.zle.slice(0, 3)));
+  ok('kropki dopasowują się do linii: im dalej linia, tym więcej kropek świeci (po 10 % niewiele, po 62 % mniej więcej połowa, po 85 % wszystkie siedem)', lin.pr[0].on >= 1 && lin.pr[0].on <= 3 && lin.pr[2].on >= 3 && lin.pr[2].on <= 6 && lin.pr[2].on > lin.pr[0].on && lin.pr[3].on === 7, JSON.stringify(lin.pr));
   await p.mouse.click(40, 40); await p.waitForTimeout(100);
   const klikPo = await p.evaluate(() => window.__klik);
   ok('po pokazie kliknięcia działają normalnie (nasłuch pominięcia zdjęty)', klikPo === 1, String(klikPo));
@@ -93,11 +107,11 @@ const { wpiszAdres, otworz, generuj } = require('./wspolne');
     const { widowisko } = await import('/js/widowisko.js'), czekaj = ms => new Promise(r => setTimeout(r, ms)), zgl = [];
     const w = widowisko({ naPunkt: (i, n) => { zgl.push([i, n]); return -1; } }); w.start(); const na0 = zgl.length;      // −1: „dźwięk nic nie zagra” → kropki w domyślnym tempie
     w.postep('GPS', 0.10); await czekaj(900); const przy10 = zgl.length;
-    w.postep('Trasy', 0.40); await czekaj(1600); const przy40 = zgl.length; w.postep('PDF', 0.85); await czekaj(500); const koniec = zgl.length;
+    w.postep('Trasy', 0.40); await czekaj(1600); const przy40 = zgl.length; w.postep('PDF', 0.85); await czekaj(2200); const koniec = zgl.length;      // kropki zgłaszają się, gdy linia do nich dochodzi — wszystkie siedem dopiero przy końcu linii (85 %)
     w.przerwij(); const w2 = widowisko({ naPunkt: () => { throw new Error('dźwięk padł'); } }); w2.start(); w2.postep('x', 0.4); await czekaj(1200); const dzialaMimoBledu = !!document.querySelector('#gen-scena'); w2.przerwij();
     return { na0, przy10, przy40, koniec, zgl: JSON.stringify(zgl), dzialaMimoBledu };
   });
-  ok('punkty trasy: przy starcie nic nie gra, potem punkty zgłaszają się po jednym (0…6 z 7), po drodze 10% tylko część, po 40% wszystkie siedem — i żaden dwa razy', wp.na0 === 0 && wp.przy10 > 0 && wp.przy10 < 7 && wp.przy40 === 7 && wp.koniec === 7 && wp.zgl === JSON.stringify([0, 1, 2, 3, 4, 5, 6].map(i => [i, 7])), JSON.stringify(wp));
+  ok('punkty trasy: przy starcie nic nie gra, potem punkty zgłaszają się po jednym (0…6 z 7), po drodze 10% i 40% tylko część (tyle, ile linia minęła), wszystkie siedem dopiero przy końcu linii (85%) — i żaden dwa razy', wp.na0 === 0 && wp.przy10 > 0 && wp.przy10 < 7 && wp.przy40 >= wp.przy10 && wp.przy40 < 7 && wp.koniec === 7 && wp.zgl === JSON.stringify([0, 1, 2, 3, 4, 5, 6].map(i => [i, 7])), JSON.stringify(wp));
   ok('błąd w wywołaniu dźwięku nie psuje pokazu (scena działa dalej)', wp.dzialaMimoBledu);
 
   /* ---- synchronizacja: kropka zapala się dokładnie wtedy, gdy zabrzmi jej nuta (naPunkt zwraca opóźnienie w ms); pokaz wyników czeka na ostatnią kropkę; naKoniec po niej ---- */
@@ -106,7 +120,7 @@ const { wpiszAdres, otworz, generuj } = require('./wspolne');
     const w = widowisko({ naPunkt: (i, n) => { const za = 600 + i * 450; pyt.push({ i, za, kiedy: performance.now() }); return za; }, naKoniec: () => { koniec = performance.now(); } });
     w.start();
     new MutationObserver(() => { const s = document.querySelector('#gen-scena'); if (!s) return; s.querySelectorAll('.gen-punkty circle').forEach((c, i) => { if (c.classList.contains('on') && !lit.some(x => x.i === i)) lit.push({ i, kiedy: performance.now() }); }); if (s.classList.contains('faza-wynik') && wynikKiedy === null) wynikKiedy = performance.now(); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
-    w.postep('x', 0.4); await czekaj(60);      // silnik skacze od razu do 40 %: wszystkie siedem punktów „należy się” naraz
+    w.postep('x', 0.4); await czekaj(60);      // silnik skacze od razu do 40 %, a zaraz potem kończy: wszystkie siedem punktów „należy się” naraz (zakoncz() dopełnia linię do końca)
     const pr = w.zakoncz({ polecenia: [{ nr: 1, kw: 1 }], suma: 1 }); await czekaj(150); const onPoPierwszych = document.querySelectorAll('#gen-scena .gen-punkty circle.on').length;
     await pr; return { pyt, lit, koniec, wynikKiedy, onPoPierwszych };
   });

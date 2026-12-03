@@ -559,3 +559,8 @@ Część backend / silnik / program / CI — zrobiona (każdy pakiet z recenzją
 - Chmurka, krok 2 w trybie z folderem: „Wróć tu i wczytaj podpisane pliki — jedno kliknięcie, resztę zrobię sam”.
 - NIE zrobione: kopiowanie przyjętych plików do „delegacje” (można dodać); usuwanie z „Pobrane” jest niemożliwe (strona nie kasuje plików poza folderem, który jej wskazano).
 - Testy: testy/pobrane_app.js (atrapa showOpenFilePicker: startIn/typy, przyjęcie pliku, anulowanie, błąd → zwykłe okno); wspolne.js wyłącza showOpenFilePicker (natywnego okna nie da się obsłużyć). NIE sprawdzone na prawdziwym Chrome/Edge (zachowanie startIn: 'downloads' i okna).
+
+## Kropki w pokazie generowania zapalają się, gdy linia do nich dotrze (3.12) — NIE wdrożone
+- Zdjęcie właściciela: przy 37 % linia była za 3. kropką, a kropki 4–7 już świeciły (wszystkie siedem „należało się” już przy 40 % postępu). Teraz i-ta kropka (leży na i/6 ścieżki) zapala się, gdy narysowana linia ją minie
+  (js/widowisko.js: rysuj — f = (postęp − 10 %) / (85 % − 10 %); pierwsza kropka, gdy linia zaczyna się rysować). Dalej kolejka: po jednej, każda razem ze swoją nutą (skok linii nie zapala kilku naraz).
+- Testy: testy/widowisko_app.js (kropka nigdy nie świeci przed linią — próbka co 40 ms; liczba kropek rośnie razem z linią; zaktualizowane dawne założenia „po 40 % wszystkie siedem”).

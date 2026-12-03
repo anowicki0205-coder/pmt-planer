@@ -455,7 +455,9 @@ export function zainstalujPodpis(k) {
       opis = `<p>Robisz to tylko raz. Po kliknięciu otworzy się okno wyboru folderu:</p><ol class="as-lista"><li>Kliknij <b>„Nowy folder”</b>.</li><li>Wpisz nazwę <b>${NAZWA_FOLDERU}</b>.</li><li>Kliknij <b>„Wybierz folder”</b> (a jeśli przeglądarka zapyta o zgodę — <b>„Edytuj pliki”</b>).</li></ol>${blad}`;
       akcja = duzy('folder-wskaz', 'Wskaż folder', 'i-pobierz');
     }
-    return `<ol class="as-kroki" aria-label="Postęp">${chipy}</ol><div class="as-karta"><h3 class="as-tytul">${tytul}</h3>${opis}${akcja ? `<div class="as-akcja">${akcja}</div>` : ''}${status}</div>${radaPrzegladarki()}`;
+    /* stały przełącznik sposobu podpisu na górze karty (prośba właściciela 3.12: drugi sposób był schowany w małym linku) */
+    const spos = (tryb === 'folder' ? fol.stan === 'zapisany' : true) && sp && !wys && !wyk ? `<div class="as-sposoby" role="group" aria-label="Sposób podpisu"><button type="button" data-akcja="sposob" data-sposob="gov" aria-pressed="${sp === 'gov'}">${ik('i-pioro')}gov.pl</button><button type="button" data-akcja="sposob" data-sposob="reczny" aria-pressed="${sp === 'reczny'}">${ik('i-drukuj')}Odręcznie</button></div>` : '';
+    return `<ol class="as-kroki" aria-label="Postęp">${chipy}</ol><div class="as-karta">${spos}<h3 class="as-tytul">${tytul}</h3>${opis}${akcja ? `<div class="as-akcja">${akcja}</div>` : ''}${status}</div>${radaPrzegladarki()}`;
   }
   /* Znacznik w tytule karty przeglądarki („✔ 2/6 · PMT Planer”), gdy podpisane pliki wczytały się, gdy użytkownik był na innej karcie (gov.pl); znika po powrocie na kartę aplikacji. */
   let tytulKarty = '';

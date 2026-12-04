@@ -375,7 +375,7 @@ print(json.dumps({'x': m['X-Unsent'], 'to': m['To'], 'temat': str(m['Subject']),
   // [H4b] wysłanie odmówione (np. brak uprawnienia Mail.Send): szkic zostaje, okno przechodzi na szkic, użytkownik klika „Wyślij” w Outlooku — jak dawniej
   await cofnijIOtworz(); Object.assign(ms, { szkic: null, zalaczniki: [], wyslane: [], odmowaWyslania: true });
   const [oknoOdmW] = await Promise.all([p.waitForEvent('popup', { timeout: 20000 }), p.click(wyslijSel2)]);
-  await czekajStan(/Nie udało się wysłać automatycznie/); await oknoOdmW.waitForURL(/outlook\.office365\.com\/owa\//, { timeout: 15000 }); await p.waitForTimeout(500);
+  await czekajStan(/Poczta nie pozwoliła aplikacji wysłać/); await oknoOdmW.waitForURL(/outlook\.office365\.com\/owa\//, { timeout: 15000 }); await p.waitForTimeout(500);
   ok('odmowa wysłania (403): szkic z paczką zostaje w skrzynce, okno przechodzi na szkic, komunikat mówi, że trzeba kliknąć „Wyślij” w Outlooku, jest odnośnik „Otwórz szkic”; nic nie wyszło (zero wywołań „send”)', !!ms.szkic && ms.wyslane.length === 0 && /outlook\.office365\.com\/owa\//.test(oknoOdmW.url()) && /Kliknij tam „Wyślij”/.test(await stanW()) && (await p.locator('#podp-wyslij-stan a[href^="https://outlook.office365.com/"]').count()) === 1, await stanW());
   await oknoOdmW.close(); ms.odmowaWyslania = false;
   // [H5] „Zmień sposób” przełącza kolejno: outlook → plik .eml → poczta (mailto) → outlook; wybór jest pamiętany

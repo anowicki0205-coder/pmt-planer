@@ -1,4 +1,4 @@
-/* „Szybka instrukcja” przy „Otwórz gov.pl” w oknie podpisu (js/chmurka.js); leży nad oknami (z-index 90). Nieprzezroczyste tło jak dymek DelegacyjAI — tekst czytelny na każdym tle; bez animacji. */
+/* „Szybka instrukcja” przy „Otwórz gov.pl” w oknie podpisu (js/chmurka.js); leży nad oknami (z-index 90). Nieprzezroczyste tło jak dymek DelegAI — tekst czytelny na każdym tle; bez animacji. */
 .chm-podpis{position:fixed;z-index:95;width:300px;box-sizing:border-box;padding:12px 14px 12px;border-radius:16px;
   --chm-tlo:rgb(8 14 30/.95);--chm-tekst:#e8eefc;--chm-sz:#9fb0cf;--chm-akc:#3dffc0;--chm-ramka:rgb(61 255 192/.35);
   background:var(--chm-tlo);color:var(--chm-tekst);border:1px solid var(--chm-ramka);box-shadow:0 12px 34px rgb(0 0 0/.35);font-size:13px;line-height:1.35}

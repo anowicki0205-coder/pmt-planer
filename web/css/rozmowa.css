@@ -1,4 +1,4 @@
-/* ============ DelegacyjAI — panel rozmowy, bąbel powitalny i pływający przycisk (js/rozmowa.js, silnik: js/delegacyjai.js) ============
+/* ============ DelegAI — panel rozmowy, bąbel powitalny i pływający przycisk (js/rozmowa.js, silnik: js/delegacyjai.js) ============
    Panel rozmowy NIE jest wyśrodkowanym oknem: stoi przy przycisku, po tej samej stronie ekranu (przycisk po prawej → panel po prawej), nad nim albo pod nim — zależnie od miejsca,
    i podąża za przyciskiem przy przeciąganiu. Nie zasłania reszty (można rozmawiać, patrząc na kalendarz). Szkło i kolory z motywu (Noc i Dzień same się odwracają).
    Ruch: wejście panelu i bąbla, dopisywanie wiadomości, kropki „pisze…” oraz POWOLNE PULSOWANIE przycisku to animacje „zycie-ai-*” wyłącznie pod html.zyje i tylko bez „ogranicz ruch”
@@ -74,7 +74,7 @@
 .ai-plywak.bialy{--ai-b:#00b97f;--ai-k:#fff;background:radial-gradient(120% 120% at 30% 16%,#fff 0%,#f1fff9 55%,#d3f7e8 100%);
   box-shadow:inset 0 2px 1px #fff,inset 0 -7px 16px rgb(0 120 85/.18),0 16px 34px -8px rgb(0 200 140/.55),0 3px 10px rgb(0 0 0/.3)}
 
-/* ---- bąbel powitalny („Cześć, jestem DelegacyjAI…”): stoi przy przycisku, po tej samej stronie ekranu, z ogonkiem wskazującym przycisk ---- */
+/* ---- bąbel powitalny („Cześć, jestem DelegAI…”): stoi przy przycisku, po tej samej stronie ekranu, z ogonkiem wskazującym przycisk ---- */
 .ai-wita{position:fixed;left:0;top:0;z-index:53;width:290px;border-radius:22px;color:var(--t1);transform-origin:var(--ai-ox,100%) 50%}
 .ai-wita>.w{position:relative;z-index:3;padding:1rem 1.05rem .9rem}
 .ai-wita-t{margin:0 1.7rem .3rem 0;font-size:1.02rem;font-weight:620;line-height:1.3}

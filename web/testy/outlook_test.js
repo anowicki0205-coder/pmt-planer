@@ -1,4 +1,4 @@
-// Szkic wiadomości w Outlooku (js/outlook.js): identyfikator aplikacji z pliku, PKCE, adres logowania, wymiana kodu na token, szkic z małym i dużym załącznikiem (granice kawałków), komunikaty błędów.
+// Wysyłka z poczty Microsoft (js/outlook.js): szkic + wysłanie. Dawniej tylko szkic: identyfikator aplikacji z pliku, PKCE, adres logowania, wymiana kodu na token, szkic z małym i dużym załącznikiem (granice kawałków), komunikaty błędów.
 // Microsoft jest atrapą (wstrzykiwany fetch) — przeglądarkowy przebieg z oknem logowania sprawdza podpis_offline_app.js. Uruchom: node outlook_test.js
 (async () => {
   const m = await import('../js/outlook.js'); const crypto = require('crypto');
@@ -17,9 +17,9 @@
   let blad = ''; try { await m.pkce(null); } catch (e) { blad = e.message; }
   ok('bez Web Crypto (strona bez https) PKCE zgłasza błąd zamiast cichego słabego klucza', /Web Crypto/.test(blad), blad);
   const url = new URL(m.adresLogowania({ klient: GUID, powrot: 'https://x.example/app/ms_powrot.html', state: 'ST', challenge: k1.challenge }));
-  ok('adres logowania: wspólny punkt Microsoft, kod + PKCE S256, jedyne uprawnienie Mail.ReadWrite (bez offline_access), adres powrotu i state przekazane',
+  ok('adres logowania: wspólny punkt Microsoft, kod + PKCE S256, uprawnienia Mail.ReadWrite i Mail.Send (bez offline_access), adres powrotu i state przekazane',
     url.origin === 'https://login.microsoftonline.com' && url.pathname === '/common/oauth2/v2.0/authorize' && url.searchParams.get('response_type') === 'code' && url.searchParams.get('code_challenge_method') === 'S256'
-    && url.searchParams.get('code_challenge') === k1.challenge && url.searchParams.get('scope') === 'https://graph.microsoft.com/Mail.ReadWrite' && url.searchParams.get('redirect_uri') === 'https://x.example/app/ms_powrot.html' && url.searchParams.get('state') === 'ST' && url.searchParams.get('client_id') === GUID);
+    && url.searchParams.get('code_challenge') === k1.challenge && url.searchParams.get('scope') === 'https://graph.microsoft.com/Mail.ReadWrite https://graph.microsoft.com/Mail.Send' && url.searchParams.get('redirect_uri') === 'https://x.example/app/ms_powrot.html' && url.searchParams.get('state') === 'ST' && url.searchParams.get('client_id') === GUID);
 
   /* ---- wymiana kodu na token ---- */
   let zad;
@@ -57,13 +57,20 @@
   ok('treść kawałków sklejona = oryginał, a wysyłanie NIE niesie nagłówka Authorization (adres sesji ma własne uwierzytelnienie)', Buffer.concat(put.map(x => Buffer.from(x.b))).equals(Buffer.from(duzy)) && put.every(x => !x.h.Authorization && x.h['Content-Type'] === 'application/octet-stream' && x.c === 'omit'));
   ok('postęp rośnie do 100 po każdym kawałku', postep2.length === 3 && postep2.every((p, i, w) => !i || p > w[i - 1]) && postep2[2] === 100, postep2.join());
 
+  /* ---- wysłanie szkicu (od 4.12) ---- */
+  { const log = []; const f = async (u, o = {}) => { log.push({ u, m: o.method, h: o.headers || {}, c: o.credentials }); return { ok: true, status: 202, json: async () => { throw new Error('202 nie ma treści'); } }; };
+    const r = await m.wyslijSzkic({ token: 'TOK', id: 'ID/+=1', fetchFn: f });
+    ok('wysłanie szkicu: POST …/me/messages/{id}/send (id zakodowany), token w nagłówku, bez ciasteczek; odpowiedź 202 bez treści jest sukcesem', r === true && log.length === 1 && log[0].m === 'POST' && /\/me\/messages\/ID%2F%2B%3D1\/send$/.test(log[0].u) && log[0].h.Authorization === 'Bearer TOK' && log[0].c === 'omit', JSON.stringify(log)); }
+  { let e = ''; try { await m.wyslijSzkic({ token: 'T', id: 'X', fetchFn: async () => ({ ok: false, status: 403, text: async () => JSON.stringify({ error: { code: 'ErrorAccessDenied', message: 'brak Mail.Send' } }) }) }); } catch (x) { e = x.message; }
+    ok('odmowa wysłania (403) przerywa z komunikatem technicznym; po polsku: odrzucona jako brak uprawnień do wysyłania poczty', /wysyłanie: HTTP 403/.test(e) && /uprawnień do wysyłania poczty/.test(m.komunikatBledu(new Error(e))), e); }
+
   /* ---- błędy ---- */
   const zle = async (opcje, zalacznik = { nazwa: 'a.zip', bajty: male }) => { try { await m.utworzSzkic({ token: 'T', adres: 'a@b.pl', temat: 't', tresc: 'x', zalacznik, fetchFn: graf(opcje).f }); return ''; } catch (e) { return e.message; } };
   const e401 = await zle({ bladSzkicu: 401 }), e413 = await zle({ bladZalacznika: 413 });
   ok('błąd tworzenia szkicu (401) i załącznika (413) przerywa z komunikatem technicznym', /szkic: HTTP 401/.test(e401) && /InvalidAuthenticationToken|zły token/.test(e401) && /załącznik: HTTP 413/.test(e413), e401 + ' | ' + e413);
   ok('komunikaty dla użytkownika po polsku: zgoda administratora, zła rejestracja, odmowa, 401, 413, sieć, nieznany błąd', [
     [new Error('token: HTTP 400 AADSTS65001: The user has not consented'), /zgody administratora/], [new Error('x AADSTS700016: Application not found'), /nie jest poprawnie zarejestrowana/], [new Error('access_denied: AADSTS65004: odmowa'), /Odmówiono zgody/],
-    [new Error('szkic: HTTP 401 InvalidAuthenticationToken'), /odrzuciła dostęp/], [new Error('wysyłanie paczki: HTTP 413 RequestEntityTooLarge'), /za duża/], [new TypeError('Failed to fetch'), /Brak połączenia/], [new Error('coś dziwnego'), /Nie udało się przygotować szkicu/],
+    [new Error('szkic: HTTP 401 InvalidAuthenticationToken'), /odrzuciła dostęp/], [new Error('wysyłanie paczki: HTTP 413 RequestEntityTooLarge'), /za duża/], [new TypeError('Failed to fetch'), /Brak połączenia/], [new Error('coś dziwnego'), /Nie udało się wysłać wiadomości/],
   ].every(([e, re]) => re.test(m.komunikatBledu(e))));
   ok('każdy komunikat błędu podpowiada wyjście („Zmień sposób”) albo poprawkę, a nie zostawia bez drogi', ['AADSTS65001', 'access_denied', 'HTTP 401', 'RequestEntityTooLarge'].every(t => /Zmień sposób|Zrób mniejsze|Spróbuj/.test(m.komunikatBledu(new Error(t)))));
 

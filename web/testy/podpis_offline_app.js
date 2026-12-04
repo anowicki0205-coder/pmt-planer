@@ -300,7 +300,7 @@ print(json.dumps({'x': m['X-Unsent'], 'to': m['To'], 'temat': str(m['Subject']),
   /* [H] SZKIC W OUTLOOKU (Microsoft Graph): gdy administrator wpisał identyfikator aplikacji Microsoft (plik poczta_microsoft.txt), „Wyślij” loguje do poczty użytkownika w osobnym oknie, tworzy szkic z adresem, tematem,
      treścią i zahasłowaną paczką i otwiera go w Outlooku. Microsoft jest tu atrapą (trasy Playwrighta): sprawdzamy to, co wysyłamy i jak aplikacja radzi sobie z odmową, złym tokenem i zablokowanym oknem. */
   const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,content-type,content-range', 'access-control-allow-methods': 'GET,POST,PUT,OPTIONS' };
-  const ms = { klient: '11111111-2222-3333-4444-555555555555', zadania: [], szkic: null, zalaczniki: [], sesja: null, kawalki: [], putZAutoryzacja: false, odmowa: false, zlyToken: false, token: 'TOKEN-TEST-Outlook' };
+  const ms = { klient: '11111111-2222-3333-4444-555555555555', zadania: [], szkic: null, wyslane: [], odmowaWyslania: false, zalaczniki: [], sesja: null, kawalki: [], putZAutoryzacja: false, odmowa: false, zlyToken: false, token: 'TOKEN-TEST-Outlook' };
   const wlaczMs = on => { OPSERW.pocztaMs = on ? ms.klient.toUpperCase() : undefined; };      // undefined = serwer oddaje prawdziwy plik z samymi komentarzami (jak produkcja), a nie 404      // plik poczta_microsoft.txt podaje serwer testowy (service worker pobiera go sam, więc trasa Playwrighta by go nie przechwyciła)
   await t.ctx.route('https://login.microsoftonline.com/**', async r => {
     const rq = r.request(), u = new URL(rq.url());
@@ -316,6 +316,7 @@ print(json.dumps({'x': m['X-Unsent'], 'to': m['To'], 'temat': str(m['Subject']),
     const rq = r.request(), u = new URL(rq.url()), m = rq.method(); if (m === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
     if (rq.headers()['authorization'] !== 'Bearer ' + ms.token) return r.fulfill({ status: 401, headers: CORS, contentType: 'application/json', body: JSON.stringify({ error: { code: 'InvalidAuthenticationToken', message: 'Access token is empty or invalid' } }) });
     if (u.pathname === '/v1.0/me/messages' && m === 'POST') { ms.szkic = JSON.parse(rq.postData()); return r.fulfill({ status: 201, headers: CORS, contentType: 'application/json', body: JSON.stringify({ id: 'AAMkTEST=', webLink: 'https://outlook.office365.com/owa/?ItemID=AAMkTEST%3D&exvsurl=1&viewmodel=ReadMessageItem' }) }); }
+    if (/\/send$/.test(u.pathname) && m === 'POST') { if (ms.odmowaWyslania) return r.fulfill({ status: 403, headers: CORS, contentType: 'application/json', body: JSON.stringify({ error: { code: 'ErrorAccessDenied', message: 'Access is denied (Mail.Send)' } }) }); ms.wyslane.push(decodeURIComponent(u.pathname.split('/')[4])); return r.fulfill({ status: 202, headers: CORS, body: '' }); }
     if (/\/attachments$/.test(u.pathname) && m === 'POST') { ms.zalaczniki.push(JSON.parse(rq.postData())); return r.fulfill({ status: 201, headers: CORS, contentType: 'application/json', body: '{}' }); }
     if (/createUploadSession$/.test(u.pathname) && m === 'POST') { ms.sesja = JSON.parse(rq.postData()); return r.fulfill({ status: 201, headers: CORS, contentType: 'application/json', body: JSON.stringify({ uploadUrl: 'https://outlook.office.com/api/gv2.0/upload/SESJA-TEST' }) }); }
     return r.fulfill({ status: 404, headers: CORS, body: '' });
@@ -334,7 +335,7 @@ print(json.dumps({'x': m['X-Unsent'], 'to': m['To'], 'temat': str(m['Subject']),
   wlaczMs(false); await cofnijIOtworz();
   ok('bez identyfikatora aplikacji Microsoft nie ma szkicu w Outlooku: „Wyślij” (tu: plik .eml, bo tak ustawia zestaw testów) i „Zmień sposób” między „otwórz pocztę” a „plik .eml”; opis bez Outlooka', (await p.locator(`${wyslijSel2}[data-metoda="plik"]`).count()) === 1 && (await p.locator('[data-akcja="zmien-poczte"]').count()) === 1 && !/Outlook/.test(await opisK5()) && (await ustawMetode('outlook')) === false, await opisK5());
   wlaczMs(true); await cofnijIOtworz();
-  ok('po wpisaniu identyfikatora w pliku poczta_microsoft.txt dochodzi trzeci sposób; po przełączeniu na „outlook” opis mówi o szkicu w Outlooku, a „Zmień sposób” zostaje obok', (await ustawMetode('outlook')) === true && (await p.locator(`${wyslijSel2}[data-metoda="outlook"]`).count()) === 1 && /Zmień sposób/.test(await p.locator('[data-akcja="zmien-poczte"]').innerText()) && /szkic wiadomości w Twoim Outlooku/.test(await opisK5()) && (await bezAdresu()), await opisK5());
+  ok('po wpisaniu identyfikatora w pliku poczta_microsoft.txt dochodzi trzeci sposób; po przełączeniu na „outlook” opis mówi o wysłaniu z poczty firmowej, a „Zmień sposób” zostaje obok', (await ustawMetode('outlook')) === true && (await p.locator(`${wyslijSel2}[data-metoda="outlook"]`).count()) === 1 && /Zmień sposób/.test(await p.locator('[data-akcja="zmien-poczte"]').innerText()) && /wyśle ją z Twojej poczty firmowej/.test(await opisK5()) && (await bezAdresu()), await opisK5());
   await p.screenshot({ path: tmp + '/7_outlook_krok5.png' });
   // [H1] przeglądarka blokuje okno logowania → jasny komunikat i wyjście plikiem .eml
   await p.evaluate(() => { window.__openOrig = window.open; window.open = () => null; });
@@ -356,9 +357,9 @@ print(json.dumps({'x': m['X-Unsent'], 'to': m['To'], 'temat': str(m['Subject']),
   ms.zlyToken = false; ms.zadania.length = 0;
   // [H4] wszystko poprawnie
   const [oknoOk] = await Promise.all([p.waitForEvent('popup', { timeout: 20000 }), p.click(wyslijSel2)]);
-  await czekajStan(/Szkic gotowy w Twoim Outlooku/); await oknoOk.waitForURL(/outlook\.office365\.com\/owa\//, { timeout: 15000 }); await p.waitForTimeout(500);
+  await czekajStan(/Wysłano ✔/); await p.waitForTimeout(800);
   const auth = (ms.zadania.find(z => z.co === 'authorize') || {}).q || {}, tok = (ms.zadania.find(z => z.co === 'token') || {}).body || {};
-  ok('logowanie: identyfikator aplikacji z pliku, kod autoryzacji z PKCE (S256), tylko uprawnienie Mail.ReadWrite (bez „offline_access”), adres powrotu = ms_powrot.html tej strony, losowy „state”', auth.client_id === ms.klient && auth.response_type === 'code' && auth.code_challenge_method === 'S256' && auth.scope === 'https://graph.microsoft.com/Mail.ReadWrite' && /\/ms_powrot\.html$/.test(auth.redirect_uri || '') && (auth.state || '').length >= 24 && !/offline_access/.test(JSON.stringify(auth)), JSON.stringify(auth));
+  ok('logowanie: identyfikator aplikacji z pliku, kod autoryzacji z PKCE (S256), tylko uprawnienia Mail.ReadWrite i Mail.Send (bez „offline_access”), adres powrotu = ms_powrot.html tej strony, losowy „state”', auth.client_id === ms.klient && auth.response_type === 'code' && auth.code_challenge_method === 'S256' && auth.scope === 'https://graph.microsoft.com/Mail.ReadWrite https://graph.microsoft.com/Mail.Send' && /\/ms_powrot\.html$/.test(auth.redirect_uri || '') && (auth.state || '').length >= 24 && !/offline_access/.test(JSON.stringify(auth)), JSON.stringify(auth));
   const sk = require('crypto').createHash('sha256').update(tok.code_verifier || '').digest('base64url');
   ok('wymiana kodu na token: ten sam adres powrotu, kod z odpowiedzi, a „code_verifier” pasuje do „code_challenge” z logowania (PKCE)', tok.grant_type === 'authorization_code' && tok.code === 'KOD-TEST-Outlook' && tok.redirect_uri === auth.redirect_uri && sk === auth.code_challenge && tok.client_id === ms.klient, JSON.stringify(tok));
   ok('szkic: adresat z arkusza, temat „[PMT] Delegacje — Jan Testowy — …”, treść zwykłym tekstem o zahasłowanej paczce, podpisana imieniem; bez hasła i PESEL-u', !!ms.szkic && ms.szkic.toRecipients[0].emailAddress.address === ADRES && /^\[PMT\] Delegacje — Jan Testowy — \S+ 20\d\d$/.test(ms.szkic.subject) && ms.szkic.body.contentType === 'text' && /zahasłowaną paczkę \(ZIP\)/.test(ms.szkic.body.content) && /pozdrawiam\r?\nJan Testowy\r?\n\r?\n—\r?\nWiadomość przygotowana automatycznie w aplikacji PMT Planer\.\r?\nOdpowiedź trafi bezpośrednio do nadawcy\.\s*$/.test(ms.szkic.body.content) && !ms.szkic.body.content.includes(HASLO) && !JSON.stringify(ms.szkic).includes('90010112349'), JSON.stringify(ms.szkic).slice(0, 200));
@@ -367,10 +368,16 @@ print(json.dumps({'x': m['X-Unsent'], 'to': m['To'], 'temat': str(m['Subject']),
   const zipOut = path.join(tmp, 'z_outlook.zip'); fs.writeFileSync(zipOut, sklejone);
   const zipOutlookOk = cp.spawnSync(PYZ, ['-I', '-c', 'import sys, zipfile\nz = zipfile.ZipFile(sys.argv[1]); z.setpassword(sys.argv[2].encode()); print(len(z.namelist()) if z.testzip() is None else 0)', zipOut, HASLO], { encoding: 'utf8' }).stdout.trim();
   ok('to, co trafiło do Outlooka, jest tą samą zahasłowaną paczką: otwiera się hasłem administratora, ≥ 7 plików', Number(zipOutlookOk) >= 7, zipOutlookOk);
-  ok('okno logowania przeszło na gotowy szkic (adres Outlooka), status „Wysłane” ustawiony sam, w kroku 5 jest odnośnik „Otwórz szkic” na wypadek zablokowanego przekierowania', /outlook\.office365\.com\/owa\//.test(oknoOk.url()) && (await p.locator('#status').innerText()).includes('Wysłane') && (await p.locator('#podp-wyslij-stan a[href^="https://outlook.office365.com/"]').count()) === 1 && /Kliknij tam „Wyślij”/.test(await stanW()), oknoOk.url());
+  ok('wiadomość WYSŁANA z poczty użytkownika: jedno wywołanie „send” na szkic z tej samej wiadomości, okno logowania zamknięte samo, status „Wysłane”, komunikat „Wysłano ✔ GG:MM” i informacja o folderze „Wysłane”, bez odnośnika do szkicu i bez prośby o ręczne „Wyślij”', ms.wyslane.length === 1 && ms.wyslane[0] === 'AAMkTEST=' && oknoOk.isClosed() && (await p.locator('#status').innerText()).includes('Wysłane') && /Wysłano ✔ \d\d:\d\d/.test(await stanW()) && /folderze „Wysłane”/.test(await stanW()) && (await p.locator('#podp-wyslij-stan a[href^="https://outlook.office365.com/"]').count()) === 0 && !/Kliknij tam „Wyślij”/.test(await stanW()), await stanW());
   ok('token ani kod autoryzacji nie zostają w pamięci przeglądarki (localStorage, sessionStorage, strona)', !(await p.evaluate(() => JSON.stringify(localStorage) + JSON.stringify(sessionStorage) + document.documentElement.outerHTML)).match(/TOKEN-TEST-Outlook|KOD-TEST-Outlook/));
-  ok('po utworzeniu szkicu w Outlooku adresu odbiorcy nie ma w oknie aplikacji (jest tylko w szkicu w skrzynce)', (await bezAdresu()) && /Szkic gotowy w Twoim Outlooku \(z zahasłowaną paczką\)/.test(await stanW()), await stanW());
-  await oknoOk.close(); await p.screenshot({ path: tmp + '/7b_outlook_gotowe.png' });
+  ok('po wysłaniu z poczty adresu odbiorcy nie ma w oknie aplikacji (jest tylko w wiadomości w skrzynce)', (await bezAdresu()) && /Wysłano ✔/.test(await stanW()), await stanW());
+  await p.screenshot({ path: tmp + '/7b_outlook_gotowe.png' });
+  // [H4b] wysłanie odmówione (np. brak uprawnienia Mail.Send): szkic zostaje, okno przechodzi na szkic, użytkownik klika „Wyślij” w Outlooku — jak dawniej
+  await cofnijIOtworz(); Object.assign(ms, { szkic: null, zalaczniki: [], wyslane: [], odmowaWyslania: true });
+  const [oknoOdmW] = await Promise.all([p.waitForEvent('popup', { timeout: 20000 }), p.click(wyslijSel2)]);
+  await czekajStan(/Nie udało się wysłać automatycznie/); await oknoOdmW.waitForURL(/outlook\.office365\.com\/owa\//, { timeout: 15000 }); await p.waitForTimeout(500);
+  ok('odmowa wysłania (403): szkic z paczką zostaje w skrzynce, okno przechodzi na szkic, komunikat mówi, że trzeba kliknąć „Wyślij” w Outlooku, jest odnośnik „Otwórz szkic”; nic nie wyszło (zero wywołań „send”)', !!ms.szkic && ms.wyslane.length === 0 && /outlook\.office365\.com\/owa\//.test(oknoOdmW.url()) && /Kliknij tam „Wyślij”/.test(await stanW()) && (await p.locator('#podp-wyslij-stan a[href^="https://outlook.office365.com/"]').count()) === 1, await stanW());
+  await oknoOdmW.close(); ms.odmowaWyslania = false;
   // [H5] „Zmień sposób” przełącza kolejno: outlook → plik .eml → poczta (mailto) → outlook; wybór jest pamiętany
   await cofnijIOtworz();
   await p.evaluate(() => { window.__mailto = []; window.__przechwycMailto = u => window.__mailto.push(u); });
@@ -530,16 +537,16 @@ print(json.dumps({'metoda': int.from_bytes(dane[8:10], 'little'), 'ok': z.testzi
   ok('przy paczce powyżej 20 MB krok 5 ostrzega przed limitem poczty (wiadomość jest mimo to gotowa)', duzyEml.nazwa === 'PMT_wiadomosc_do_wyslania.eml' && /20–25 MB/.test(await stanW()), await stanW());
 
   /* [H7] DUŻA paczka (22 MB, więcej niż 3 MB) w szkicu w Outlooku: nie jednym zapytaniem, tylko przez sesję wysyłania w kawałkach */
-  Object.assign(ms, { szkic: null, sesja: null, kawalki: [], zalaczniki: [], putZAutoryzacja: false }); ms.zadania.length = 0; wlaczMs(true);
+  Object.assign(ms, { szkic: null, sesja: null, kawalki: [], zalaczniki: [], wyslane: [], putZAutoryzacja: false }); ms.zadania.length = 0; wlaczMs(true);
   await cofnijIOtworz(); await ustawMetode('outlook');
   const [oknoDuze] = await Promise.all([p.waitForEvent('popup', { timeout: 20000 }), p.click(wyslijSel2)]);
-  await czekajStan(/Szkic gotowy w Twoim Outlooku/); await oknoDuze.waitForURL(/outlook\.office365\.com\/owa\//, { timeout: 15000 }); await p.waitForTimeout(500);
+  await czekajStan(/Wysłano ✔/); await p.waitForTimeout(500);
   const razemMs = ms.kawalki.length ? ms.kawalki[0].razemMs : 0, kawalkiPosort = ms.kawalki.slice().sort((a, b) => a.od - b.od), sklejoneDuze = Buffer.concat(kawalkiPosort.map(x => x.bajty));
   ok('duża paczka poszła przez sesję wysyłania: kawałki idą po kolei bez dziur i nakładania, razem tyle, ile zapowiedziała sesja, bez nagłówka Authorization w wysyłaniu; jeden załącznik, bez zapytania „załącznik”; nazwa i typ ZIP', ms.zalaczniki.length === 0 && !!ms.sesja && ms.sesja.AttachmentItem.size === razemMs && razemMs === sklejoneDuze.length && razemMs > 20 * 1048576 && ms.kawalki.length >= 5 && kawalkiPosort.every((x, i, w) => i === 0 ? x.od === 0 : x.od === w[i - 1].do + 1) && kawalkiPosort[kawalkiPosort.length - 1].do + 1 === razemMs && !ms.putZAutoryzacja && /^Dokumenty_.*\.zip$/.test(ms.sesja.AttachmentItem.name) && ms.sesja.AttachmentItem.contentType === 'application/zip', `kawałków: ${ms.kawalki.length}, razem: ${razemMs}`);
   const zipDuzy = path.join(tmp, 'z_outlook_duzy.zip'); fs.writeFileSync(zipDuzy, sklejoneDuze);
   const zipDuzyOk = cp.spawnSync(PYZ, ['-I', '-c', 'import sys, zipfile\nz = zipfile.ZipFile(sys.argv[1]); z.setpassword(sys.argv[2].encode()); print(len(z.namelist()) if z.testzip() is None else 0)', zipDuzy, HASLO], { encoding: 'utf8' }).stdout.trim();
   ok('sklejone kawałki to ta sama zahasłowana paczka: otwiera się hasłem administratora, ≥ 7 plików; w komunikacie jest ostrzeżenie o limicie poczty (> 20 MB)', Number(zipDuzyOk) >= 7 && /20–25 MB/.test(await stanW()), zipDuzyOk);
-  await oknoDuze.close(); wlaczMs(false);
+  wlaczMs(false);
   await cofnijIOtworz(); await ustawMetode('plik'); await pobierz(wyslijSel2); await p.waitForTimeout(400);      // wracamy do pliku .eml i stanu „Wysłane”, jak przed tym scenariuszem
 
   /* ---- praca bez internetu: service worker zapisał aplikację (w tym nowe moduły sprawdzania podpisów); na zwykłym http przeglądarka go nie dopuszcza ---- */

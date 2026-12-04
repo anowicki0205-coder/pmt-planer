@@ -884,7 +884,7 @@ export function zainstalujPodpis(k) {
       console.error('wysyłka z poczty', e); oznaczWyslane();
       const link = /^https:\/\//i.test(szkic.webLink || '') ? szkic.webLink : '';
       let otwarte = false; try { if (link && okno && !okno.closed) { okno.location.href = link; otwarte = true; } } catch (e2) { /* okno niedostępne — jest odnośnik niżej */ }
-      stanW(`Nie udało się wysłać automatycznie (${esc(komunikatBledu(e).slice(0, 140))}). Szkic czeka w Twoim Outlooku (z zahasłowaną paczką) — kliknij tam „Wyślij”. ${link ? `<a class="przycisk maly" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Otwórz szkic</a>` : 'Znajdziesz go w „Wersjach roboczych”.'}${duza}`, true);
+      stanW(`Poczta nie pozwoliła aplikacji wysłać wiadomości automatycznie. Szkic czeka w Twoim Outlooku (z zahasłowaną paczką). Kliknij tam „Wyślij”. ${link ? `<a class="przycisk maly" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Otwórz szkic</a>` : 'Znajdziesz go w „Wersjach roboczych”.'}${duza}`, true);
       return otwarte;
     }
     oznaczWyslane();

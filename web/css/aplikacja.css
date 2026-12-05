@@ -2500,3 +2500,11 @@ html.zyje .horyzont .pl2{translate:calc(var(--px)*-38px) calc(var(--py)*-9px);tr
 .as-sposoby button{display:inline-flex;align-items:center;gap:.4rem;border:0;border-radius:999px;padding:.38rem .95rem;font:inherit;font-size:.82rem;font-weight:600;color:#4A3DB0;background:transparent;cursor:pointer}
 .as-sposoby button .ik{width:15px;height:15px}
 .as-sposoby button[aria-pressed="true"]{background:#fff;color:#1B1840;box-shadow:0 1px 4px rgb(30 20 100/.25)}
+
+/* powiadomienie przy uruchomieniu: program w pełni działa w Edge i Chrome (js/przegladarka.js) */
+.przegl-start{position:fixed;left:50%;bottom:18px;translate:-50% 0;z-index:80;width:min(560px,calc(100vw - 24px));box-sizing:border-box;display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:16px;background:rgb(8 14 30/.96);color:#e8eefc;border:1px solid rgb(61 255 192/.4);box-shadow:0 14px 36px rgb(0 0 0/.4);font-size:13px;line-height:1.4}
+.przegl-start[hidden]{display:none}
+.przegl-start b{color:#3dffc0}
+.przegl-start .przegl-ok{flex:none;border:0;border-radius:999px;padding:.45rem .95rem;font:inherit;font-weight:600;background:#3dffc0;color:#062018;cursor:pointer}
+:root[data-theme="light"] .przegl-start{background:rgb(250 251 255/.98);color:#17203a;border-color:rgb(14 159 120/.4)}
+:root[data-theme="light"] .przegl-start b{color:#0a7a59}

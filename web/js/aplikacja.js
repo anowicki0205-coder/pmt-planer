@@ -8,6 +8,8 @@ import { zainstalujZywe } from './zywe.js';
 import { zainstalujPomoc } from './pomoc.js';
 import { zainstalujRozmowe } from './rozmowa.js';
 import { zainstalujChmurke } from './chmurka.js';
+import { zainstalujRadePrzegladarki } from './przegladarka.js';
+import { obslugiwany as przegladarkaMaFoldery } from './folder.js';
 import { zainstalujPodpis } from './podpis.js';
 import { widowisko } from './widowisko.js';
 import { zainstalujHolo } from './holo.js';
@@ -2698,6 +2700,8 @@ async function start() {
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { /* bez trwałego magazynu też działa */ }      // prosi przeglądarkę, by nie czyściła danych użytkownika (Safari/iOS i Chrome zwykle zgadzają się dla zainstalowanej aplikacji)
   const pomoc = zainstalujPomoc({ $, doc, otworzArkusz, naglowekArkusza, zamknijArkusz, arkTresc, bezZnacznikow, pokazToast, zamknijDymki });
   /* DelegAI (js/rozmowa.js + js/delegacyjai.js): lokalny asystent rozmowy. Dostaje MIGAWKĘ danych z tego urządzenia i niczego nie wysyła. */
+  /* powiadomienie przy uruchomieniu: w przeglądarce bez folderów — „w pełni działa w Edge i Chrome” (js/przegladarka.js) */
+  zainstalujRadePrzegladarki({ doc, obslugujeFoldery: przegladarkaMaFoldery, dotyk: () => matchMedia('(pointer:coarse)').matches, arkTlo });
   /* „Szybka instrukcja” w oknie podpisu, przy „Otwórz gov.pl”: podpisz na gov.pl → wróć i wgraj → Wyślij (js/chmurka.js) */
   const chmurka = zainstalujChmurke({ doc, arkTlo, arkTresc, stan: () => ({ podpisanych: M ? M.podpisane.slice(0, M.polecenia.length).filter(Boolean).length : 0, miesiac: M ? `${M.rok}-${dwa(M.mies)}` : '' }) });
   chmurka.odswiez();

@@ -1,6 +1,6 @@
 // PMT Planer (web) — service worker: aplikacja działa bez internetu po pierwszym uruchomieniu.
 // Plik sw.js jest GENEROWANY (narzedzia/zbuduj_sw.py): lista plików i wersja wynikają z zawartości katalogu.
-const WERSJA = '13db8b4285c7';
+const WERSJA = '1c1b92aedd92';
 const CACHE = 'pmt-web-' + WERSJA;
 const PLIKI = [
  "./",
@@ -34,6 +34,7 @@ const PLIKI = [
  "./js/podpis.js",
  "./js/podpis_reczny.js",
  "./js/pomoc.js",
+ "./js/przegladarka.js",
  "./js/przeniesienie.js",
  "./js/rozmowa.js",
  "./js/sejf.js",
@@ -71,7 +72,7 @@ const PLIKI = [
  "./vendor/qr/qrcode.mjs"
 ];
 const SKROTY = {
- "./css/aplikacja.css": "b67ec6c387763a25",
+ "./css/aplikacja.css": "187d205ce08cab0a",
  "./css/chmurka.css": "f7d07904ccbc973a",
  "./css/holo.css": "ac59707a2cd47da3",
  "./css/rozmowa.css": "b4fc8d08abe599af",
@@ -83,7 +84,7 @@ const SKROTY = {
  "./ikony/logo-512.png": "d14d554fd2207fee",
  "./index.html": "1cbee92fefbada98",
  "./js/adres.js": "810fcdd2ef8c6172",
- "./js/aplikacja.js": "2891df79097f3956",
+ "./js/aplikacja.js": "aaf3d16c043f5da8",
  "./js/chmurka.js": "7dc5678bdff936bf",
  "./js/delegacyjai.js": "93ea0116fb896df2",
  "./js/dokument_atrapa.js": "dd6c781d71e04fc8",
@@ -101,6 +102,7 @@ const SKROTY = {
  "./js/podpis.js": "4bb29f5f81f38fe1",
  "./js/podpis_reczny.js": "0edb49491ca0bb87",
  "./js/pomoc.js": "14a7187c8781a211",
+ "./js/przegladarka.js": "971e41505fe6bad4",
  "./js/przeniesienie.js": "6a373490ec3038b5",
  "./js/rozmowa.js": "53b0202aa49ce2a0",
  "./js/sejf.js": "c9969d31c10a7ed6",

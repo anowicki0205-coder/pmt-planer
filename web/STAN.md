@@ -570,3 +570,8 @@ Część backend / silnik / program / CI — zrobiona (każdy pakiet z recenzją
 
 ## Zmiana nazwy asystenta: DelegacyjAI → DelegAI (4.12)
 - Prośba właściciela („DelegacyjAI źle się czyta”). Nazwa w tekstach interfejsu (przycisk, okno, dymek, paleta), pomocy, testach i dokumentacji; nazwy plików (js/delegacyjai.js, testy/delegacyjai_*.js) zostały bez zmian, żeby nie ruszać importów.
+
+## Powiadomienie przy uruchomieniu: „w pełni działa w Edge i Chrome” (5.12) — NIE wdrożone
+- Prośba właściciela: użytkownik ma od razu wiedzieć, że program w pełni pracuje w Edge/Chrome. js/przegladarka.js (zainstalujRadePrzegladarki), podpięte w js/aplikacja.js; styl na końcu css/aplikacja.css.
+- Pokazuje się raz, po wejściu do aplikacji (gdy żadne okno nie jest otwarte), tylko na komputerze w przeglądarce BEZ dostępu do folderów (Firefox, Safari, Brave…); „Rozumiem” zapamiętuje (pmt-ui-przegl-start = 1). W Edge/Chrome i na telefonie go nie ma. Testy mają je domyślnie wyłączone (wspolne.js, opcja przegl: true).
+- Testy: testy/przegladarka_test.js (treść), testy/przegladarka_app.js (z folderami, bez, telefon, „Rozumiem”, zapamiętanie).

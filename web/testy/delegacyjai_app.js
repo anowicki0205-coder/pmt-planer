@@ -1,4 +1,4 @@
-// DelegacyjAI w aplikacji (js/rozmowa.js + js/delegacyjai.js): okno rozmowy, odpowiedzi z danych przykładowego miesiąca, przyciski akcji, paleta poleceń, telefon, brak ruchu w sieci.
+// DelegAI w aplikacji (js/rozmowa.js + js/delegacyjai.js): okno rozmowy, odpowiedzi z danych przykładowego miesiąca, przyciski akcji, paleta poleceń, telefon, brak ruchu w sieci.
 // NODE_PATH=/opt/node22/lib/node_modules node delegacyjai_app.js
 const { otworz } = require('./wspolne'); const fs = require('fs');
 (async () => {
@@ -32,7 +32,7 @@ const { otworz } = require('./wspolne'); const fs = require('fs');
     await p.mouse.move(60, 200); await p.waitForTimeout(300); }
   const zadania = []; p.on('request', r => zadania.push(r.url()));
   await p.click('#ai'); await p.waitForSelector('#ai-okno:not([hidden]) #ai-log .ai-w', { timeout: 5000 });
-  ok('rozmowa otwiera się jako panel z tytułem DelegacyjAI i powitaniem, a przycisk pokazuje stan (aria-expanded)', (await p.locator('#ai-tytul').innerText()) === 'DelegacyjAI' && /Cześć/.test(await tekstBota()) && (await p.getAttribute('#ai', 'aria-expanded')) === 'true', await tekstBota());
+  ok('rozmowa otwiera się jako panel z tytułem DelegAI i powitaniem, a przycisk pokazuje stan (aria-expanded)', (await p.locator('#ai-tytul').innerText()) === 'DelegAI' && /Cześć/.test(await tekstBota()) && (await p.getAttribute('#ai', 'aria-expanded')) === 'true', await tekstBota());
   ok('pod powitaniem są podpowiedzi (3–4), a fokus stoi w polu pytania', (await p.locator('#ai-chipy .ai-chip').count()) >= 3 && (await p.locator('#ai-chipy .ai-chip').count()) <= 4 && await p.evaluate(() => document.activeElement && document.activeElement.id === 'ai-in'));
   ok('opis pod tytułem mówi, że rozmowa nie jest wysyłana', /nigdzie nie jest wysyłana/.test(await p.locator('.ai-pod').innerText()));
   const geo = () => p.evaluate(() => { const o = document.querySelector('#ai-okno'), a = document.querySelector('#ai'), ob = o.getBoundingClientRect(), ab = a.getBoundingClientRect(), W = a.offsetWidth, cx = (ab.left + ab.right) / 2, cy = (ab.top + ab.bottom) / 2;
@@ -83,9 +83,9 @@ const { otworz } = require('./wspolne'); const fs = require('fs');
 
   /* paleta poleceń */
   await p.keyboard.press('Control+k'); await p.waitForSelector('#pal-in', { state: 'visible' }); await p.fill('#pal-in', 'delegacyjai'); await p.waitForTimeout(200);
-  ok('paleta poleceń zna „Zapytaj DelegacyjAI”', /Zapytaj DelegacyjAI/.test(await p.locator('#pal-lista li[role="option"]').first().innerText()));
+  ok('paleta poleceń zna „Zapytaj DelegAI”', /Zapytaj DelegAI/.test(await p.locator('#pal-lista li[role="option"]').first().innerText()));
   await p.keyboard.press('Enter'); await p.waitForSelector('#ai-okno:not([hidden]) #ai-log .ai-w', { timeout: 5000 });
-  ok('Enter w palecie otwiera rozmowę', (await p.locator('#ai-tytul').innerText()) === 'DelegacyjAI');
+  ok('Enter w palecie otwiera rozmowę', (await p.locator('#ai-tytul').innerText()) === 'DelegAI');
   await p.keyboard.press('Escape'); await p.waitForTimeout(300);
   ok('Esc zamyka panel rozmowy', !(await p.locator('#ai-okno').isVisible()));
   /* przełączanie przyciskiem i krzyżykiem */
@@ -128,7 +128,7 @@ const { otworz } = require('./wspolne'); const fs = require('fs');
     ok('z życiem: po odpowiedzi znikają kropki, a pole znów przyjmuje pytania', (await q.locator('#ai-log .ai-pisze').count()) === 0);
     await q.keyboard.press('Escape'); await q.waitForTimeout(400);
     ok('z życiem: po zamknięciu rozmowy pulsowanie wraca', (await anim()) === 'zycie-ai-oddech,zycie-ai-puls', await anim());
-    ok('z życiem: animacje DelegacyjAI ruszają tylko opacity, transform i scale (kompozytor, bez przerysowań)', await q.evaluate(() => { const R = [...document.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch (e) { return []; } }).filter(r => r.type === CSSRule.KEYFRAMES_RULE && /^zycie-ai-/.test(r.name));
+    ok('z życiem: animacje DelegAI ruszają tylko opacity, transform i scale (kompozytor, bez przerysowań)', await q.evaluate(() => { const R = [...document.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch (e) { return []; } }).filter(r => r.type === CSSRule.KEYFRAMES_RULE && /^zycie-ai-/.test(r.name));
       return R.length === 6 && R.every(r => [...r.cssRules].every(k => [...k.style].every(pr => ['opacity', 'transform', 'scale'].includes(pr)))); }));
     ok('z życiem: bez błędów w konsoli', z.bledy.length === 0, z.bledy.join(' | ').slice(0, 300)); await z.zamknij();
     { const l = await otworz({ w: 1440, h: 900, przyklad: true, bezZycia: false }); const q2 = l.p;      // bez wymuszenia pełnego wariantu: grafika programowa → „lekko” (bez pulsowania); inaczej → pulsuje
@@ -152,7 +152,7 @@ const { otworz } = require('./wspolne'); const fs = require('fs');
       ok('telefon: dotykowe przeciągnięcie przesuwa przycisk pod palec (bez otwierania rozmowy i bez przewijania strony)', Math.abs(po.x + po.width / 2 - 110) < 8 && Math.abs(po.y + po.height / 2 - 330) < 8 && !(await q.locator('#ai-okno').isVisible()) && await q.evaluate(() => document.scrollingElement.scrollTop === 0), JSON.stringify(po));
       await q.screenshot({ path: wyj + '/3c_telefon_przesuniety.png' }); }
     await q.tap('#ai'); await q.waitForSelector('#ai-okno:not([hidden]) #ai-log .ai-w', { timeout: 5000 }); await q.waitForTimeout(400);
-    ok('telefon: dotknięcie przycisku otwiera rozmowę', (await q.locator('#ai-tytul').innerText()) === 'DelegacyjAI');
+    ok('telefon: dotknięcie przycisku otwiera rozmowę', (await q.locator('#ai-tytul').innerText()) === 'DelegAI');
     await q.fill('#ai-in', 'ile mam do limitu?'); await q.tap('.ai-form button[type="submit"]'); await q.waitForFunction(() => /Najbliżej limitu/.test(document.querySelector('#ai-log').innerText), null, { timeout: 5000 });
     await q.fill('#ai-in', 'ile mam do limitu?'); await q.tap('.ai-form button[type="submit"]'); await q.waitForFunction(() => /Najbliżej limitu/.test(document.querySelector('#ai-log').innerText), null, { timeout: 5000 });
     const geo = await q.evaluate(() => { const r = s => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width }; };
@@ -202,7 +202,7 @@ const { otworz } = require('./wspolne'); const fs = require('fs');
     c = await srodek(); await q.focus('#ai'); await q.keyboard.press('Shift+ArrowLeft'); await q.keyboard.press('Shift+ArrowLeft'); await q.keyboard.press('Shift+ArrowDown'); await q.waitForTimeout(300);
     { const d = await srodek(); ok('z klawiatury: Shift + strzałki przesuwają przycisk o 24 px (2 × w lewo, 1 × w dół)', Math.abs(d.x - (c.x - 48)) < 2 && Math.abs(d.y - (c.y + 24)) < 2 && !(await q.locator('#ai-okno').isVisible()), JSON.stringify({ przed: [c.x, c.y], po: [d.x, d.y] })); }
     await q.keyboard.press('Enter'); await q.waitForSelector('#ai-okno:not([hidden]) #ai-log .ai-w', { timeout: 5000 });
-    ok('Enter na przycisku otwiera rozmowę; przycisk zostaje widoczny i pokazuje stan otwarcia', (await q.locator('#ai-tytul').innerText()) === 'DelegacyjAI' && await q.locator('#ai').isVisible() && (await q.getAttribute('#ai', 'aria-expanded')) === 'true');
+    ok('Enter na przycisku otwiera rozmowę; przycisk zostaje widoczny i pokazuje stan otwarcia', (await q.locator('#ai-tytul').innerText()) === 'DelegAI' && await q.locator('#ai').isVisible() && (await q.getAttribute('#ai', 'aria-expanded')) === 'true');
     await q.keyboard.press('Escape'); await q.waitForTimeout(500);
     ok('Esc zamyka rozmowę, a fokus wraca na przycisk', !(await q.locator('#ai-okno').isVisible()) && await q.evaluate(() => document.activeElement && document.activeElement.id === 'ai'));
     await q.mouse.move(c.x - 400, c.y - 200); await w.zamknij();
@@ -231,14 +231,14 @@ const { otworz } = require('./wspolne'); const fs = require('fs');
     await w.zamknij();
   }
 
-  /* =============== przedstawienie się po uruchomieniu: bąbel „Cześć, jestem DelegacyjAI” =============== */
+  /* =============== przedstawienie się po uruchomieniu: bąbel „Cześć, jestem DelegAI” =============== */
   {
     const w = await otworz({ w: 1440, h: 900, przyklad: true, intro: true }); const q = w.p;
     await w.ctx.addInitScript(() => { window.__aiIntro = { start: 200, zwloka: 300, czas: 3000, po: 1000, limit: 60000 }; });      // skrócone czasy (tylko testy)
     await q.goto(w.adres + '/index.html'); await q.waitForFunction(() => document.documentElement.classList.contains('przyklad'), null, { timeout: 120000 });
     await q.waitForSelector('#ai-wita:not([hidden])', { timeout: 30000 }); await q.waitForTimeout(300);
     const tekst = async () => (await q.locator('#ai-wita').innerText()).replace(/\s+/g, ' ');
-    ok('po uruchomieniu DelegacyjAI przedstawia się w bąblu przy przycisku („Cześć! Jestem DelegacyjAI…”) z przyciskami „Zapytaj” i „Później”', /Cześć! Jestem DelegacyjAI\./.test(await tekst()) && /ile zostało do limitu/.test(await tekst()) && await q.locator('#ai-wita-ok').isVisible() && await q.locator('#ai-wita-pozniej').isVisible(), await tekst());
+    ok('po uruchomieniu DelegAI przedstawia się w bąblu przy przycisku („Cześć! Jestem DelegAI…”) z przyciskami „Zapytaj” i „Później”', /Cześć! Jestem DelegAI\./.test(await tekst()) && /ile zostało do limitu/.test(await tekst()) && await q.locator('#ai-wita-ok').isVisible() && await q.locator('#ai-wita-pozniej').isVisible(), await tekst());
     { const g = await q.evaluate(() => { const o = document.querySelector('#ai-wita').getBoundingClientRect(), a = document.querySelector('#ai'), ab = a.getBoundingClientRect(), W = a.offsetWidth, cx = (ab.left + ab.right) / 2, cy = (ab.top + ab.bottom) / 2; return { wita: { l: o.left, r: o.right, t: o.top, b: o.bottom }, ai: { l: cx - W / 2, r: cx + W / 2, t: cy - W / 2, b: cy + W / 2 }, vw: innerWidth, strona: document.querySelector('#ai-wita').dataset.strona, kier: document.querySelector('#ai-wita').dataset.kierunek }; });
       ok('bąbel ma wyraźne tło (alfa ≥ 0,9)', await q.evaluate(() => { const c = getComputedStyle(document.querySelector('#ai-wita')); const m = c.backgroundColor.match(/rgba?\(([^)]+)\)/)[1].split(',').map(Number); return (m.length < 4 ? 1 : m[3]) >= 0.9; }));
       ok('bąbel stoi po tej samej stronie ekranu co przycisk (po prawej), nad nim, w całości na ekranie, bez nakładania', g.strona === 'prawa' && Math.abs(g.wita.r - g.ai.r) < 3 && g.kier === 'nad' && g.wita.b <= g.ai.t && g.wita.l >= 7.5 && g.wita.t >= 7.5 && g.wita.r <= g.vw - 7.5, JSON.stringify(g)); }
@@ -250,7 +250,7 @@ const { otworz } = require('./wspolne'); const fs = require('fs');
     await q.reload(); await q.waitForSelector('#ai-wita:not([hidden])', { timeout: 40000 });
     ok('przy kolejnym uruchomieniu (zanim ktoś otworzy rozmowę) bąbel pojawia się znowu', (await q.evaluate(() => localStorage.getItem('pmt-ui-ai-intro'))) === '2');
     await q.click('#ai-wita-ok'); await q.waitForSelector('#ai-okno:not([hidden])', { timeout: 5000 });
-    ok('„Zapytaj” w bąblu otwiera rozmowę i chowa bąbel', !(await q.locator('#ai-wita').isVisible()) && (await q.locator('#ai-tytul').innerText()) === 'DelegacyjAI');
+    ok('„Zapytaj” w bąblu otwiera rozmowę i chowa bąbel', !(await q.locator('#ai-wita').isVisible()) && (await q.locator('#ai-tytul').innerText()) === 'DelegAI');
     await q.keyboard.press('Escape'); await q.reload(); await q.waitForFunction(() => document.documentElement.classList.contains('przyklad'), null, { timeout: 120000 }); await q.waitForTimeout(6000);
     ok('po otwarciu rozmowy bąbel nie pojawia się już przy następnych uruchomieniach', !(await q.locator('#ai-wita').isVisible()) && (await q.evaluate(() => localStorage.getItem('pmt-ui-ai-intro'))) === '2');
     ok('powitanie: bez błędów w konsoli', w.bledy.length === 0, w.bledy.join(' | ').slice(0, 300)); await w.zamknij();

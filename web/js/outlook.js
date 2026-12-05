@@ -1,14 +1,14 @@
-// PMT Planer (web) — szkic wiadomości w skrzynce Outlook (Microsoft Graph): adres, temat, treść i zahasłowana paczka już w szkicu, użytkownik tylko klika „Wyślij” w swojej poczcie.
+// PMT Planer (web) — wysyłka wiadomości z firmowej skrzynki użytkownika (Microsoft Graph): adres, temat, treść i zahasłowana paczka — szkic powstaje i od razu wychodzi (od 4.12; wcześniej szkic zostawał do ręcznego „Wyślij”).
 // Strona internetowa nie może dołączyć pliku do programu pocztowego na komputerze, więc robi to przez konto Microsoft użytkownika (Outlook.com / Microsoft 365): logowanie w osobnym oknie
 // (OAuth 2.0, kod autoryzacji z PKCE — bez hasła i bez sekretu aplikacji w stronie), potem Graph: nowa wiadomość w „Wersjach roboczych” + załącznik (duży przez sesję wysyłania).
-//   • Uprawnienie „Mail.ReadWrite” (delegowane): aplikacja tworzy szkic i dokłada do niego plik; NIE czyta skrzynki. Token żyje tylko w pamięci strony (bez „offline_access”, bez zapisu na dysku).
+//   • Uprawnienia delegowane „Mail.ReadWrite” (szkic i duży załącznik) oraz „Mail.Send” (wysłanie tego szkicu): aplikacja NIE czyta skrzynki, wiadomość zostaje w „Wysłanych” użytkownika. Token żyje tylko w pamięci strony (bez „offline_access”, bez zapisu na dysku).
 //   • Identyfikator aplikacji (client ID) nie jest tajemnicą; wpisuje go administrator w pliku poczta_microsoft.txt (wdrożenie z repozytoryjnej zmiennej PMT_MS_KLIENT). Bez niego wszystko działa jak dotąd (plik .eml).
 // Czyste funkcje z wstrzykiwanym fetch — testowalne bez przeglądarki (testy/outlook_test.js); część z oknem logowania (pobierzKod) wymaga przeglądarki.
 import { b64, losowe } from './sejf.js';
 
 const WLADZA = 'https://login.microsoftonline.com/common/oauth2/v2.0';
 const GRAPH = 'https://graph.microsoft.com/v1.0';
-export const ZAKRES = 'https://graph.microsoft.com/Mail.ReadWrite';
+export const ZAKRES = 'https://graph.microsoft.com/Mail.ReadWrite https://graph.microsoft.com/Mail.Send';
 export const KANAL = 'pmt-ms-odpowiedz';
 const PROG_MALEGO = 3 * 1024 * 1024;          // do 3 MB załącznik idzie jednym zapytaniem; większy przez sesję wysyłania (do 150 MB)
 const KAWALEK = 12 * 327680;                   // 3 932 160 B: wielokrotność 320 KiB, poniżej limitu 4 MB na jedno PUT
@@ -40,19 +40,19 @@ export function adresLogowania({ klient, powrot, state, challenge }) {
 /** Komunikat po polsku z błędu Microsoft (token lub Graph); szczegół techniczny zostaje w nawiasie na końcu. */
 export function komunikatBledu(e) {
   const t = String((e && e.message) || e || ''), kod = (t.match(/AADSTS\d+/) || [])[0] || '';
-  if (/AADSTS65001|consent_required|interaction_required|AADSTS90094/.test(t)) return 'Poczta wymaga zgody administratora Twojej firmy na tę aplikację (uprawnienie do tworzenia szkiców). Poproś go o zgodę albo użyj „Zmień sposób”.';
+  if (/AADSTS65001|consent_required|interaction_required|AADSTS90094/.test(t)) return 'Poczta wymaga zgody administratora Twojej firmy na tę aplikację (uprawnienie do wysyłania poczty). Poproś go o zgodę albo użyj „Zmień sposób”.';
   if (/AADSTS700016|AADSTS50011|AADSTS900971/.test(t)) return `Aplikacja nie jest poprawnie zarejestrowana w Microsoft (identyfikator albo adres powrotu) — zgłoś to administratorowi (${kod}).`;
   if (/AADSTS50020|AADSTS500200|AADSTS90072|personal.*accounts/i.test(t)) return `To konto Microsoft nie jest dozwolone dla tej aplikacji (${kod}). Użyj „Zmień sposób”.`;
-  if (/access_denied|AADSTS65004/.test(t)) return 'Odmówiono zgody na dostęp do poczty — bez niej nie przygotuję szkicu. Spróbuj jeszcze raz albo użyj „Zmień sposób”.';
+  if (/access_denied|AADSTS65004/.test(t)) return 'Odmówiono zgody na dostęp do poczty — bez niej nie wyślę wiadomości. Spróbuj jeszcze raz albo użyj „Zmień sposób”.';
   if (/MailboxNotEnabledForRESTAPI|MailboxNotSupportedForRESTAPI|ResourceNotFound.*mailbox|REST API is not yet supported/i.test(t)) return 'To konto nie ma skrzynki Outlook obsługiwanej przez aplikację (np. skrzynka lokalna). Użyj „Zmień sposób”.';
-  if (/\b401\b|InvalidAuthenticationToken|\b403\b|ErrorAccessDenied/i.test(t)) return 'Poczta odrzuciła dostęp (brak uprawnień do tworzenia szkiców). Spróbuj jeszcze raz albo użyj „Zmień sposób”.';
+  if (/\b401\b|InvalidAuthenticationToken|\b403\b|ErrorAccessDenied/i.test(t)) return 'Poczta odrzuciła dostęp (brak uprawnień do wysyłania poczty). Spróbuj jeszcze raz albo użyj „Zmień sposób”.';
   if (/\b413\b|RequestEntityTooLarge|ErrorMessageSizeExceeded|too large/i.test(t)) return 'Paczka jest za duża dla Twojej skrzynki. Zrób mniejsze skany albo użyj „Zmień sposób”.';
   if (/Failed to fetch|NetworkError|Load failed/i.test(t)) return 'Brak połączenia z pocztą Microsoft. Sprawdź internet i spróbuj jeszcze raz.';
-  return 'Nie udało się przygotować szkicu w Outlooku (' + t.slice(0, 160) + ').';
+  return 'Nie udało się wysłać wiadomości z Outlooka (' + t.slice(0, 160) + ').';
 }
 
 async function json(r, co) {
-  if (r.ok) return r.status === 204 ? {} : r.json();
+  if (r.ok) return r.status === 204 || r.status === 202 ? {} : r.json();
   let t = ''; try { t = await r.text(); } catch (e) { /* bez treści */ }
   let m = t; try { const j = JSON.parse(t); m = (j.error_description || (j.error && (j.error.message || j.error.code)) || j.error || t); } catch (e) { /* nie JSON */ }
   throw new Error(`${co}: HTTP ${r.status} ${String(m).replace(/\s+/g, ' ').slice(0, 220)}`);
@@ -89,6 +89,12 @@ export async function utworzSzkic({ token, adres, temat, tresc, zalacznik, fetch
     }
   }
   return { id: wiad.id, webLink: wiad.webLink || '' };
+}
+
+/** Wysyła istniejący szkic (POST /me/messages/{id}/send → 202): wiadomość wychodzi z poczty użytkownika i trafia do jego „Wysłanych”. Błąd = szkic zostaje w „Wersjach roboczych”. */
+export async function wyslijSzkic({ token, id, fetchFn = globalThis.fetch }) {
+  await json(await fetchFn(`${GRAPH}/me/messages/${encodeURIComponent(id)}/send`, { method: 'POST', headers: { Authorization: 'Bearer ' + token }, credentials: 'omit' }), 'wysyłanie');
+  return true;
 }
 
 /** Logowanie w otwartym już oknie (okno otwiera się od razu po kliknięciu, inaczej przeglądarka je zablokuje): zwraca { kod, verifier }.

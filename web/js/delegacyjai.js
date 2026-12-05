@@ -1,4 +1,4 @@
-// DelegacyjAI — lokalny asystent rozmowy (wariant A: bez zewnętrznego modelu językowego).
+// DelegAI — lokalny asystent rozmowy (wariant A: bez zewnętrznego modelu językowego).
 // Odpowiada na pytania o miesiąc, który jest na ekranie (limity, dni i trasy, plan wizyt, podpisy, wysyłka) oraz o to, jak coś zrobić w aplikacji.
 // To czysta funkcja: dostaje MIGAWKĘ danych (zwykły obiekt, bez DOM-u), zwraca odpowiedź i nazwy akcji do wykonania przez okno. Niczego nie zapisuje
 // i nigdzie nie wysyła — cała „wiedza” to dane z urządzenia i krótka lista zasad aplikacji poniżej. Pytania spoza tej listy dostają uczciwe „nie wiem”
@@ -241,11 +241,11 @@ const PORADNIKI = {
 };
 
 function odpKim(ctx) {
-  return wynik('kim', '<p>Jestem ' + b('DelegacyjAI') + ' — asystent, który zna Twój miesiąc na ekranie. Mogę powiedzieć:</p><ul class="ai-lista"><li>gdzie jedziesz dziś, jutro, w piątek albo konkretnego dnia,</li><li>ile zostało do limitu i ile masz razem,</li><li>co jeszcze czeka na podpis i czy dokumenty są wysłane,</li><li>jak coś zrobić: generowanie, podpis, wysyłka, urlop, pliki.</li></ul><p class="ai-przypis">Odpowiadam tylko na to, co wiem z danych w aplikacji — przy innych pytaniach powiem uczciwie, że nie wiem.</p>', podpowiedzi(ctx));
+  return wynik('kim', '<p>Jestem ' + b('DelegAI') + ' — asystent, który zna Twój miesiąc na ekranie. Mogę powiedzieć:</p><ul class="ai-lista"><li>gdzie jedziesz dziś, jutro, w piątek albo konkretnego dnia,</li><li>ile zostało do limitu i ile masz razem,</li><li>co jeszcze czeka na podpis i czy dokumenty są wysłane,</li><li>jak coś zrobić: generowanie, podpis, wysyłka, urlop, pliki.</li></ul><p class="ai-przypis">Odpowiadam tylko na to, co wiem z danych w aplikacji — przy innych pytaniach powiem uczciwie, że nie wiem.</p>', podpowiedzi(ctx));
 }
 function odpPowitanie(ctx) {
   const imie = (ctx.imie || '').split(' ')[0];
-  return wynik('powitanie', `<p>Cześć${imie ? ', ' + esc(imie) : ''}! Jestem ${b('DelegacyjAI')}. Zapytaj o limity, dni i trasy, podpisy albo wysyłkę — odpowiadam z danych na Twoim urządzeniu.</p>`, podpowiedzi(ctx));
+  return wynik('powitanie', `<p>Cześć${imie ? ', ' + esc(imie) : ''}! Jestem ${b('DelegAI')}. Zapytaj o limity, dni i trasy, podpisy albo wysyłkę — odpowiadam z danych na Twoim urządzeniu.</p>`, podpowiedzi(ctx));
 }
 function odpDzieki() { return wynik('dzieki', '<p>Proszę! Pytaj dalej, jeśli czegoś potrzebujesz.</p>', ['Co mam teraz zrobić?']); }
 function odpNieWiem(ctx) {

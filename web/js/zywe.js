@@ -395,7 +395,7 @@ export function zainstalujZywe(k) {
     dodaj('Moje dane', 'Imię, PESEL, adres', 'i-pioro', 'profil dane adres pesel', () => k.otworzMojeDane(false));
     dodaj('Zmień hasło', '', 'i-klucz', 'haslo konto', () => k.arkuszZmianyHasla(false));
     dodaj(`Przełącz motyw: ${k.motywTeraz() === 'light' ? 'Noc' : 'Dzień'}`, '', k.motywTeraz() === 'light' ? 'i-ksiezyc' : 'i-slonce', 'motyw jasny ciemny dzien noc styl', () => k.ustawMotyw(k.motywTeraz() === 'light' ? 'dark' : 'light', $('#motyw')));
-    dodaj('Zapytaj DelegacyjAI', 'Asystent odpowiada z danych na tym urządzeniu: limity, trasy, podpisy', 'i-rozmowa', 'ai asystent chat czat rozmowa pytanie pytania delegacyjai bot pomoc', () => k.rozmowa.otworz());
+    dodaj('Zapytaj DelegAI', 'Asystent odpowiada z danych na tym urządzeniu: limity, trasy, podpisy', 'i-rozmowa', 'ai asystent chat czat rozmowa pytanie pytania delegacyjai bot pomoc', () => k.rozmowa.otworz());
     dodaj('Napisz uwagę', 'Zgłoś problem albo pomysł (z danymi technicznymi)', 'i-info', 'uwaga blad problem zgloszenie pomysl opinia', () => k.pomoc.otworzUwagi());
     if (!k.pomoc.czyZainstalowana()) dodaj('Zainstaluj na telefonie', 'Ikona na ekranie głównym, kod QR', 'i-pobierz', 'instalacja telefon pobierz aplikacja qr iphone android ios', () => k.pomoc.otworzInstalacje());
     dodaj('Pokaż wycieczkę po aplikacji', 'Kilka kroków: gdzie co jest', 'i-info', 'pomoc wprowadzenie tour', () => setTimeout(() => wycieczka.start(true), 260));

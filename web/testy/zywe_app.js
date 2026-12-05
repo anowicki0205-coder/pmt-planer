@@ -213,7 +213,7 @@ const chce = e => !ETAP || ETAP === e;
     await m.tap('#szukaj-menu'); await m.waitForSelector('.paleta-tlo.otwarta', { timeout: 10000 }); ok('telefon: wyszukiwanie z menu konta otwiera paletę', true);
     await m.keyboard.press('Escape'); await czekaj(m, () => document.querySelector('.paleta-tlo').hidden, null, 15000);
     const cdp = await m.context().newCDPSession(m);
-    const swipe = async (x0, x1, y = 520) => {      // y = 520: w punkcie (320, 640) leży pływający przycisk DelegacyjAI (domyślnie 298–366 × 618–686) — dotyk zaczęty na nim przesuwa przycisk, a nie zakładkę
+    const swipe = async (x0, x1, y = 520) => {      // y = 520: w punkcie (320, 640) leży pływający przycisk DelegAI (domyślnie 298–366 × 618–686) — dotyk zaczęty na nim przesuwa przycisk, a nie zakładkę
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] });
       for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + (x1 - x0) * i / 8, y: y + i }] });
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });

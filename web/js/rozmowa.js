@@ -1,4 +1,4 @@
-// DelegacyjAI — interfejs: pływający przycisk, panel rozmowy przyczepiony do przycisku, bąbel powitalny i powolne pulsowanie.
+// DelegAI — interfejs: pływający przycisk, panel rozmowy przyczepiony do przycisku, bąbel powitalny i powolne pulsowanie.
 // Silnik odpowiedzi to js/delegacyjai.js: czysta funkcja nad migawką danych z urządzenia (bez zewnętrznego modelu).
 // Rozmowa żyje tylko w pamięci strony: nie trafia na dysk i nigdzie nie jest wysyłana (znika po odświeżeniu albo po „Wyczyść”).
 // Odpowiedź może mieć przyciski akcji (np. „Otwórz podpisywanie”) — wykonuje je aplikacja, nie silnik.
@@ -33,9 +33,9 @@ export function zainstalujRozmowe(k) {
   okno.id = 'ai-okno'; okno.className = 'ai-okno szklo dym'; okno.hidden = true;
   okno.setAttribute('role', 'dialog'); okno.setAttribute('aria-modal', 'false'); okno.setAttribute('aria-labelledby', 'ai-tytul');
   okno.innerHTML = `<div class="pod" aria-hidden="true"></div><div class="w">
-    <div class="ai-gora"><h2 id="ai-tytul">DelegacyjAI</h2><button type="button" class="ai-zamknij" id="ai-zamknij" aria-label="Zamknij rozmowę">${ik('i-zamknij')}</button></div>
+    <div class="ai-gora"><h2 id="ai-tytul">DelegAI</h2><button type="button" class="ai-zamknij" id="ai-zamknij" aria-label="Zamknij rozmowę">${ik('i-zamknij')}</button></div>
     <p class="ai-pod">Odpowiadam na podstawie danych z tej aplikacji — działam na Twoim urządzeniu, a rozmowa nigdzie nie jest wysyłana.</p>
-    <div class="ai-log" id="ai-log" role="log" aria-live="polite" aria-relevant="additions" aria-label="Rozmowa z DelegacyjAI" tabindex="0"></div>
+    <div class="ai-log" id="ai-log" role="log" aria-live="polite" aria-relevant="additions" aria-label="Rozmowa z DelegAI" tabindex="0"></div>
     <div class="ai-chipy" id="ai-chipy" role="group" aria-label="Podpowiedzi"></div>
     <form class="ai-form" id="ai-form" autocomplete="off"><input class="ai-in" id="ai-in" type="text" enterkeyhint="send" maxlength="${MAX_DLUGOSC}" placeholder="Zapytaj o limit, trasę, podpisy…" aria-label="Twoje pytanie"><button class="przycisk glowny" type="submit">Wyślij</button></form>
     <button type="button" class="ai-czysc" id="ai-czysc">Wyczyść rozmowę</button></div>`;
@@ -192,7 +192,7 @@ export function zainstalujRozmowe(k) {
   if (Number(PAMIEC.daj(KLUCZ_UZYCIA, '0')) >= 3) setTimeout(() => przycisk.classList.remove('puls'), 25000);
 
   /* ---------------- przedstawienie się po uruchomieniu ----------------
-     Bąbel obok przycisku (po tej samej stronie ekranu): „Cześć, jestem DelegacyjAI…”. Pojawia się, gdy aplikacja skończy wchodzić i nic jej nie zasłania (okno, wycieczka, paleta),
+     Bąbel obok przycisku (po tej samej stronie ekranu): „Cześć, jestem DelegAI…”. Pojawia się, gdy aplikacja skończy wchodzić i nic jej nie zasłania (okno, wycieczka, paleta),
      najwyżej przy 3 uruchomieniach i wcale, gdy ktoś już otworzył rozmowę. Znika sam po ~18 s (nie znika, póki kursor jest nad nim). */
   const T = (window.__testy && window.__aiIntro) || {};      // tylko testy: skrócone czasy
   const wita = doc.createElement('div');
@@ -213,7 +213,7 @@ export function zainstalujRozmowe(k) {
   function pokazWita() {
     if (otwarte || przycisk.classList.contains('schowany')) return;
     const imie = String((kontekst().imie || '')).split(' ')[0];
-    $('#ai-wita-t', wita).innerHTML = `Cześć${imie ? ', ' + esc(imie) : ''}! Jestem <b>DelegacyjAI</b>.`;
+    $('#ai-wita-t', wita).innerHTML = `Cześć${imie ? ', ' + esc(imie) : ''}! Jestem <b>DelegAI</b>.`;
     wita.hidden = false; ustawWita(); wita.classList.remove('wchodzi'); void wita.offsetWidth; wita.classList.add('wchodzi');
     PAMIEC.ustaw(KLUCZ_INTRO, Number(PAMIEC.daj(KLUCZ_INTRO, '0')) + 1);
     clearTimeout(witaCzas); witaCzas = setTimeout(ukryjWita, T.czas || 18000);

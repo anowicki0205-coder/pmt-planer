@@ -1,4 +1,4 @@
-// DelegacyjAI — silnik odpowiedzi (js/delegacyjai.js): czysta funkcja nad migawką danych, bez przeglądarki.
+// DelegAI — silnik odpowiedzi (js/delegacyjai.js): czysta funkcja nad migawką danych, bez przeglądarki.
 // node delegacyjai_test.js
 const path = require('path'), fs = require('fs'), { pathToFileURL } = require('url');
 (async () => {

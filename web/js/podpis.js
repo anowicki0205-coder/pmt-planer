@@ -14,7 +14,7 @@ import { zipujKlasycznie } from './zipklasyczny.js';
 import { zipujAes } from './zipaes.js';
 import { zbudujEml, wczytajSposobWysylki, STOPKA_TEKST } from './poczta.js';
 import { dzwiek } from './dzwiek.js';
-import { wczytajKlienta, pobierzKod, wymienKod, utworzSzkic, komunikatBledu } from './outlook.js';
+import { wczytajKlienta, pobierzKod, wymienKod, utworzSzkic, wyslijSzkic, komunikatBledu } from './outlook.js';
 import { karuzela } from './karuzela.js';
 import { obslugiwany as folderMozliwy, wczytajFolder, zapamietajFolder, zapomnijFolder, wskazFolder, zgoda as zgodaFolderu, podfolder, korzenDelegacji, NAZWA_FOLDERU, zapiszPlik, wypisz as wypiszFolder } from './folder.js';
 import { atrapaHtml, daneDelegacji, daneRozliczenia } from './dokument_atrapa.js';
@@ -213,13 +213,13 @@ export function zainstalujPodpis(k) {
   const mailtoDo = (adres, tem, tr) => `mailto:${encodeURIComponent(adres).replace(/%40/g, '@')}?subject=${encodeURIComponent(tem)}&body=${encodeURIComponent(String(tr).replace(/\r?\n/g, '\r\n'))}`;
   /** Otwarcie poczty. Test może przechwycić adres (okno __testy), bo przeglądarka bez zainstalowanego programu pocztowego nic z mailto: nie robi. */
   const otworzMailto = u => { if (window.__testy && typeof window.__przechwycMailto === 'function') { window.__przechwycMailto(u); return; } try { location.href = u; } catch (e) { /* bez programu pocztowego — jest odnośnik w komunikacie */ } };
-  const NAZWA_METODY = { outlook: 'szkic w Outlooku', folder: 'wiadomość w folderze „delegacje”', plik: 'plik wiadomości .eml', pulpit: 'zapis na pulpicie (.eml)', poczta: 'samo otwarcie poczty — paczkę dołączysz sam' };
+  const NAZWA_METODY = { outlook: 'wysyłka z Twojej poczty (Microsoft)', folder: 'wiadomość w folderze „delegacje”', plik: 'plik wiadomości .eml', pulpit: 'zapis na pulpicie (.eml)', poczta: 'samo otwarcie poczty — paczkę dołączysz sam' };
   const przyciskWyslij = () => mozeWyslac() ? `${dostepneMetody().length > 1 ? `<span class="wyslij-sposob">Sposób: <b>${NAZWA_METODY[metodaWysylki()]}</b></span>` : ''}<button type="button" class="przycisk glowny" data-akcja="wyslij" data-metoda="${metodaWysylki()}">${ik('i-wyslij')}Wyślij</button>${dostepneMetody().length > 1 ? `<button type="button" class="przycisk maly" data-akcja="zmien-poczte">Zmień sposób</button>` : ''}`
     : `<button type="button" class="przycisk glowny" disabled aria-disabled="true">${ik(wyslane() ? 'i-ok' : 'i-wyslij')}${wyslane() ? 'Wysłano' : 'Wyślij'}</button>`;
   const opisWyslij = () => !wszystkoPodpisane() ? 'Odblokuje się, gdy wgrasz i sprawdzę wszystkie podpisane dokumenty.'
     : wyslane() ? `Dokumenty wysłane${M().wyslaneKiedy ? ' ' + dataPl(M().wyslaneKiedy) : ''}. Gdyby wiadomość nie wyszła z poczty, „Cofnij wysłanie” na pulpicie przywraca stan sprzed wysyłki.`
     : zablokowana() ? esc(daneWysylki.komunikat)
-    : `Wszystkie dokumenty sprawdzone. „Wyślij” zrobi z nich zahasłowaną paczkę i ${({ outlook: 'otworzy gotowy szkic wiadomości w Twoim Outlooku (adres, temat, treść i załącznik)', folder: 'zapisze w folderze „delegacje” gotową wiadomość (adres, temat, treść i paczka w jednym pliku .eml) — klikniesz ją dwukrotnie, a otworzy się poczta i zostanie tylko kliknąć „Wyślij”', plik: matchMedia('(pointer:coarse)').matches ? 'otworzy pocztę z gotową wiadomością (paczkę dołączysz z folderu Pobrane)' : 'przygotuje gotową wiadomość (adres, temat, treść i paczka w jednym pliku .eml) — otworzy się w Twojej poczcie i zostanie tylko kliknąć „Wyślij”', pulpit: 'zapisze na pulpicie ikonę gotowej wiadomości (adres, temat, treść i paczka w jednym pliku) — klikniesz ją dwukrotnie, a otworzy się poczta ze wszystkim', poczta: 'otworzy Twój program pocztowy z adresem, tematem i treścią (paczkę zapisze w folderze Pobrane, do dołączenia)' })[metodaWysylki()] || 'przygotuje wiadomość'}.`;      // adres odbiorcy zna tylko administrator — użytkownikowi się go nie pokazuje (trafia tylko do pola „Do” gotowej wiadomości)
+    : `Wszystkie dokumenty sprawdzone. „Wyślij” zrobi z nich zahasłowaną paczkę i ${({ outlook: 'wyśle ją z Twojej poczty firmowej (Microsoft) do odbiorcy — zalogujesz się w małym oknie, a wiadomość zostanie w Twoich „Wysłanych”', folder: 'zapisze w folderze „delegacje” gotową wiadomość (adres, temat, treść i paczka w jednym pliku .eml) — klikniesz ją dwukrotnie, a otworzy się poczta i zostanie tylko kliknąć „Wyślij”', plik: matchMedia('(pointer:coarse)').matches ? 'otworzy pocztę z gotową wiadomością (paczkę dołączysz z folderu Pobrane)' : 'przygotuje gotową wiadomość (adres, temat, treść i paczka w jednym pliku .eml) — otworzy się w Twojej poczcie i zostanie tylko kliknąć „Wyślij”', pulpit: 'zapisze na pulpicie ikonę gotowej wiadomości (adres, temat, treść i paczka w jednym pliku) — klikniesz ją dwukrotnie, a otworzy się poczta ze wszystkim', poczta: 'otworzy Twój program pocztowy z adresem, tematem i treścią (paczkę zapisze w folderze Pobrane, do dołączenia)' })[metodaWysylki()] || 'przygotuje wiadomość'}.`;      // adres odbiorcy zna tylko administrator — użytkownikowi się go nie pokazuje (trafia tylko do pola „Do” gotowej wiadomości)
   function wczytajDane() { if (daneWysylki !== undefined || pobieranieDanych) return; pobieranieDanych = true; hasloDoPaczki().then(o => { daneWysylki = o; daneWysylkiTs = Date.now(); }).finally(() => { pobieranieDanych = false; odswiezWidok(); }); }
   /* ---------------------------------- folder roboczy na pulpicie (Chrome, Edge) ---------------------------------- */
   /* stan: 'start' (sprawdzam) | 'bez-folderu' | 'gotowy' (folder wskazany, dokumenty tego miesiąca jeszcze nie zapisane) | 'zapisany' (dokumenty w folderze, folder jest obserwowany) | 'zgoda' (przeglądarka chce
@@ -869,21 +869,31 @@ export function zainstalujPodpis(k) {
     try { if (o) { o.document.title = 'PMT Planer — Outlook'; o.document.body.style.cssText = 'margin:0;display:grid;place-items:center;height:100vh;font:16px system-ui,sans-serif;background:#2a2f70;color:#fff'; o.document.body.textContent = 'Przygotowuję paczkę…'; } } catch (e) { /* okno bez dostępu — zostaje puste */ }
     return o;
   }
-  /** Logowanie → szkic z załącznikiem → okno przechodzi na gotowy szkic. Zwraca true, gdy okno zostało przekierowane na szkic (wtedy zostaje otwarte). */
+  /** Logowanie → szkic z załącznikiem → WYSŁANIE z poczty użytkownika (od 4.12). Okno logowania zamyka się samo po sukcesie. Gdyby samo wysłanie się nie udało (np. brak uprawnienia Mail.Send), szkic zostaje w
+   *  „Wersjach roboczych” i okno przechodzi na niego jak dawniej — użytkownik klika „Wyślij” w Outlooku. Zwraca true, gdy okno ma zostać otwarte (szkic do ręcznego wysłania). */
   async function szkicOutlook(okno, { adres, tem, tr, blob, duza }) {
     const powrot = new URL('ms_powrot.html', location.href).href;
-    stanW('Zaloguj się do Outlooka w otwartym oknie (potwierdzenie dostępu do szkiców) — to potrwa chwilę…');
+    stanW('Zaloguj się do poczty w otwartym oknie (potwierdzenie dostępu do wysyłania) — to potrwa chwilę…');
     const { kod, verifier } = await pobierzKod({ okno, klient: klientMs, powrot });
-    stanW('Tworzę szkic wiadomości w Outlooku…');
+    stanW('Przygotowuję wiadomość w Twojej poczcie…');
     const token = await wymienKod({ klient: klientMs, powrot, kod, verifier });
-    const szkic = await utworzSzkic({ token, adres, temat: tem, tresc: tr, zalacznik: { nazwa: nazwaZip(), bajty: new Uint8Array(await blob.arrayBuffer()), typ: 'application/zip' }, postep: pr => stanW(`Dołączam zahasłowaną paczkę do szkicu… ${pr}%`) });
+    const szkic = await utworzSzkic({ token, adres, temat: tem, tresc: tr, zalacznik: { nazwa: nazwaZip(), bajty: new Uint8Array(await blob.arrayBuffer()), typ: 'application/zip' }, postep: pr => stanW(`Dołączam zahasłowaną paczkę… ${pr}%`) });
+    stanW('Wysyłam…');
+    try { await wyslijSzkic({ token, id: szkic.id }); }
+    catch (e) {
+      console.error('wysyłka z poczty', e); oznaczWyslane();
+      const link = /^https:\/\//i.test(szkic.webLink || '') ? szkic.webLink : '';
+      let otwarte = false; try { if (link && okno && !okno.closed) { okno.location.href = link; otwarte = true; } } catch (e2) { /* okno niedostępne — jest odnośnik niżej */ }
+      stanW(`Poczta nie pozwoliła aplikacji wysłać wiadomości automatycznie. Szkic czeka w Twoim Outlooku (z zahasłowaną paczką). Kliknij tam „Wyślij”. ${link ? `<a class="przycisk maly" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Otwórz szkic</a>` : 'Znajdziesz go w „Wersjach roboczych”.'}${duza}`, true);
+      return otwarte;
+    }
     oznaczWyslane();
-    const link = /^https:\/\//i.test(szkic.webLink || '') ? szkic.webLink : '';
-    let otwarte = false; try { if (link && okno && !okno.closed) { okno.location.href = link; otwarte = true; } } catch (e) { /* okno niedostępne — jest odnośnik niżej */ }
-    stanW(`Szkic gotowy w Twoim Outlooku (z zahasłowaną paczką). Kliknij tam „Wyślij”. ${link ? `Jeśli się nie otworzył: <a class="przycisk maly" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Otwórz szkic</a>` : 'Znajdziesz go w „Wersjach roboczych”.'}${duza}`);
-    pokazToast('Szkic gotowy w Outlooku — kliknij tam „Wyślij”');
-    return otwarte;
+    const g = new Date(), godz = `${dwa2(g.getHours())}:${dwa2(g.getMinutes())}`;
+    stanW(`<b>Wysłano ✔ ${godz}</b> — wiadomość z zahasłowaną paczką wyszła z Twojej poczty i jest w folderze „Wysłane”.${duza}`);
+    pokazToast('Wysłano z Twojej poczty');
+    return false;
   }
+  const dwa2 = n => String(n).padStart(2, '0');
   /* Jednorazowa wskazówka po pierwszym pobraniu .eml: przeglądarka może sama otwierać pobrane pliki .eml („Zawsze otwieraj pliki tego typu”) — wtedy „Wyślij” od razu pokazuje okno poczty.
      Strona nie umie tego ustawić ani sprawdzić (to ustawienie przeglądarki), więc wskazówka znika dopiero po „Zrobione”; potem w komunikacie zostaje tylko odnośnik do niej. */
   const EML = 'PMT_wiadomosc_do_wyslania.eml';

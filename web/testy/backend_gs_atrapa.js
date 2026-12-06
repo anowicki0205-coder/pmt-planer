@@ -36,6 +36,27 @@ function zaladuj(opcje = {}) {
   const stan = { zajety: false, zwolnien: 0 };
   // atrapa usługi Maps (Apps Script): droga = linia prosta × 1,25, czas 60 km/h; maps.wyjatek = true symuluje wyczerpany dzienny limit; maps.zwolnieniaPrzyWywolaniu — ile razy zwolniono blokadę w chwili zapytania
   const maps = { wywolania: 0, wyjatek: false, odpowiedz: null, zwolnieniaPrzyWywolaniu: [] };
+  // atrapa UrlFetchApp dla prognozy MET Norway (akcja „pogoda”): seria jak w prawdziwym API (co 1 h przez 60 h, dalej co 6 h, 10 dni); met.odpowiedz(lat, lon) → { kod, tresc } zastępuje dane;
+  // met.wyjatek = true symuluje wyczerpany limit UrlFetchApp; met.zapytania zbiera adresy i nagłówki, met.zwolnieniaPrzyWywolaniu — czy blokada była już zwolniona
+  const met = { zapytania: [], wyjatek: false, odpowiedz: null, zwolnieniaPrzyWywolaniu: [] };
+  const seriaMet = (lat, lon) => {
+    const t0 = Math.floor(zegar / 3600000) * 3600000, ts = [];
+    for (let h = 0; h <= 240; h += h < 60 ? 1 : 6) {
+      const czas = t0 + h * 3600000, godz = new Date(czas).getUTCHours(), dzien = Math.floor(h / 24);
+      const temp = Math.round((2 - (lat - 50) * 1.5 + 4 * Math.sin((godz - 8) / 24 * 2 * Math.PI) - dzien * 0.8) * 10) / 10, deszcz = dzien % 3 === 1 ? 0.4 : 0;
+      const sym = dzien % 3 === 1 ? (temp <= 1 ? 'lightsnow' : 'lightrain') : dzien % 3 === 2 ? 'cloudy' : 'partlycloudy_day';
+      const wpis = { time: new Date(czas).toISOString().replace('.000', ''), data: { instant: { details: { air_temperature: temp, wind_speed: 3 + (dzien % 4) * 2.4 } } } };
+      if (h < 60) wpis.data.next_1_hours = { summary: { symbol_code: sym }, details: { precipitation_amount: deszcz } };
+      wpis.data.next_6_hours = { summary: { symbol_code: sym }, details: { precipitation_amount: deszcz * 6 } };
+      ts.push(wpis);
+    }
+    return { type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties: { timeseries: ts } };
+  };
+  const odpowiedzMet = z => {
+    met.zapytania.push(z); const u = new URL(z.url), lat = Number(u.searchParams.get('lat')), lon = Number(u.searchParams.get('lon'));
+    const o = met.odpowiedz ? met.odpowiedz(lat, lon) : { kod: 200, tresc: JSON.stringify(seriaMet(lat, lon)) };
+    return { getResponseCode: () => o.kod, getContentText: () => o.tresc };
+  };
   const prosta = (a, b) => { const p = Math.PI / 180; return 6371 * Math.hypot((b[1] - a[1]) * p * Math.cos((a[0] + b[0]) * p / 2), (b[0] - a[0]) * p); };      // zajety: tryLock nie dostaje blokady (kolejka dłuższa niż 20 s)
   const arkusz = {
     getSheetByName: n => zak.get(n) || null,
@@ -47,6 +68,10 @@ function zaladuj(opcje = {}) {
     Maps: { DirectionFinder: { Mode: { DRIVING: 'DRIVING' } }, newDirectionFinder: () => { const f = {}; f.setOrigin = (la, lo) => { f.o = [la, lo]; return f; }; f.setDestination = (la, lo) => { f.d = [la, lo]; return f; }; f.setMode = () => f;
       f.getDirections = () => { maps.wywolania++; maps.zwolnieniaPrzyWywolaniu.push(stan.zwolnien); if (maps.wyjatek) throw new Error('Service invoked too many times for one day: route.'); if (maps.odpowiedz) return maps.odpowiedz(f.o, f.d);
         const km = prosta(f.o, f.d) * 1.25; return { status: 'OK', routes: [{ legs: [{ distance: { value: km * 1000 }, duration: { value: km / 60 * 3600 } }] }] }; }; return f; } },
+    UrlFetchApp: {
+      fetchAll: zap => { met.zwolnieniaPrzyWywolaniu.push(stan.zwolnien); if (met.wyjatek) throw new Error('Service invoked too many times for one day: urlfetch.'); return zap.map(odpowiedzMet); },
+      fetch: (url, o = {}) => { if (met.wyjatek) throw new Error('Service invoked too many times for one day: urlfetch.'); return odpowiedzMet({ url, ...o }); },
+    },
     Logger: { log: () => {} },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: s => ({ tresc: s, setMimeType() { return this; } }) },
     LockService: { getScriptLock: () => ({ tryLock: () => !stan.zajety, releaseLock() { stan.zwolnien++; } }) },
@@ -81,6 +106,6 @@ function zaladuj(opcje = {}) {
     const klucz = hashKlucza || (haslo ? sha256hex(`PMT|${o.kod}|${haslo}`) : ''); if (klucz) o.podpis_hasla = crypto.createHmac('sha256', klucz).update(baza, 'utf8').digest('hex'); return o; };
   const post = (d, { bezPodpisu = false, haslo = '', hashKlucza = '' } = {}) => { const o = vm.runInContext('doPost', ctx)({ postData: { contents: typeof d === 'string' ? d : JSON.stringify(bezPodpisu ? d : podpisz(d, haslo, hashKlucza)) } }); return JSON.parse(o.tresc); };
   const formuly = () => { const wynik = []; zak.forEach((z, n) => z.w.forEach((r, i) => r.forEach((v, j) => { if (czyFormula(v)) wynik.push(`${n}!R${i + 1}C${j + 1}=${String(v).slice(0, 60)}`); }))); return wynik; };
-  return { maps, ctx, zak, arkusz, pamiec, post, formuly, dodajUzytkownika, dalej: ms => { zegar += ms; }, blokada: stan, hash: (kod, haslo) => sha256hex(`PMT|${kod}|${haslo}`), uz, wywolaj: kod => vm.runInContext(kod, ctx), get: n => zak.get(n) };
+  return { maps, met, seriaMet, ctx, zak, arkusz, pamiec, post, formuly, dodajUzytkownika, dalej: ms => { zegar += ms; }, blokada: stan, hash: (kod, haslo) => sha256hex(`PMT|${kod}|${haslo}`), uz, wywolaj: kod => vm.runInContext(kod, ctx), get: n => zak.get(n) };
 }
 module.exports = { zaladuj, SCIEZKA, czyFormula, istnieje: () => fs.existsSync(SCIEZKA) };

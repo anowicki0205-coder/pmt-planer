@@ -202,7 +202,7 @@ var WERSJA_Z_SEKRETEM = '3.24.0';
 // a program na komputerze podpisuje każde zapytanie. Po włączeniu
 // PODPIS_OBOWIAZKOWY nikt bez sekretu aplikacji nie zaloguje się, nie
 // zmieni hasła i nie wyzeruje go przez sam adres /exec.
-var AKCJE_PODPISANE = ['logowanie', 'puls', 'sesja', 'zmien_haslo', 'reset_hasla', 'haslo_paczki', 'miejscowosci', 'droga', 'zlozono'];
+var AKCJE_PODPISANE = ['logowanie', 'puls', 'sesja', 'zmien_haslo', 'reset_hasla', 'haslo_paczki', 'miejscowosci', 'droga', 'zlozono', 'pogoda'];
 
 // Odcięcie starych wersji programu. Puste = nie odcinamy nikogo.
 // Wpisz numer (np. '3.24.0') dopiero wtedy, gdy zespół ma już nową
@@ -608,7 +608,7 @@ function doPost(e) {
   // Bez blokady liczniki prób i statystyki ścigałyby się z równoległym wywołaniem — lepiej odmówić (klient ponowi).
   if (!blokada.tryLock(20000)) return _json({ status: "blad", opis: "Serwer zajety — sprobuj ponownie za chwile" });
   var zwolniona = false;
-  // akcja „droga” zwalnia blokadę wcześniej: jej zapytania do Google trwają sekundy i nie mogą wstrzymywać logowania innych
+  // akcje „droga” i „pogoda” zwalniają blokadę wcześniej: ich zapytania do usług zewnętrznych trwają sekundy i nie mogą wstrzymywać logowania innych
   var zwolnij = function () { if (!zwolniona) { zwolniona = true; blokada.releaseLock(); } };
   try {
     var tresc = e && e.postData && e.postData.contents ? String(e.postData.contents) : "{}";
@@ -645,7 +645,7 @@ function doPost(e) {
     }
 
     // Aplikacja na telefon zostala wycofana (3.24.0) — backend obsluguje program na komputerze
-    // i aplikacje web: dziewiec akcji, wszystkie podpisane.
+    // i aplikacje web: dziesiec akcji, wszystkie podpisane.
     switch (dane.akcja) {
       case "logowanie":   return _json(logowanie(dane));
       case "puls":        return _json(obsluzPuls(dane));
@@ -655,6 +655,7 @@ function doPost(e) {
       case "haslo_paczki": return _json(hasloPaczki(dane));
       case "miejscowosci": return _json(obsluzMiejscowosci(dane));
       case "droga": return _json(obsluzDroge(dane, zwolnij));
+      case "pogoda": return _json(obsluzPogode(dane, zwolnij));
       case "zlozono": return _json(obsluzZlozono(dane));
       default: return _json({ status: "blad", opis: "Nieznana akcja" });
     }
@@ -1084,6 +1085,128 @@ function autoryzujMapy() {
   var d = _droga1(51.4027, 21.1471, 50.8661, 20.6286);      // Radom → Kielce
   Logger.log("Maps działa: " + JSON.stringify(d));
   return d;
+}
+
+
+/* ====== POGODA DLA DelegAI: prognoza na trasach użytkownika ==================================================
+   Asystent DelegAI w aplikacji odpowiada na pytania „jaka pogoda na trasie / jutro / w piątek”. Prognozę daje MET Norway (Norweski Instytut
+   Meteorologiczny — dane, z których korzysta yr.no): bezpłatnie także do użytku w firmie, na licencji CC BY 4.0 (aplikacja podaje źródło pod odpowiedzią).
+   Pyta ten skrypt, a nie przeglądarka, bo warunki MET wymagają, by każde zapytanie przedstawiało aplikację (nagłówek User-Agent, którego przeglądarka
+   nie ustawi) i żeby prognozę trzymać w pamięci (dla Polski co najmniej 3 h). Tu jedna kopia prognozy dla okolicy służy wszystkim użytkownikom,
+   a MET nie widzi adresów IP pracowników. Nowe uprawnienie (połączenia z usługami zewnętrznymi): raz uruchom w edytorze funkcję autoryzujPogode()
+   i zatwierdź zgodę, potem Wdróż → Zarządzaj wdrożeniami → ołówek → Wersja: Nowa → Wdróż.
+   Zabezpieczenia jak przy drogach: podpis aplikacji ORAZ podpis hasłem użytkownika, tylko punkty z obszaru Polski, do POGODA_PUNKTOW_MAKS punktów,
+   współrzędne zaokrąglone do 0,01° (ok. 1 km — prognoza i tak nie jest dokładniejsza), limit nowych pobrań na konto i wspólny w oknie 6 h
+   (wyczerpany = „limit”: DelegAI mówi, że prognoza jest chwilowo niedostępna). Współrzędne nie trafiają do arkusza ani do Log — tylko liczba punktów.
+   Odpowiedź: { status:"ok", punkty:[ { dni:[{ data:"RRRR-MM-DD", tmin, tmax, opad, wiatr, symbol }] } | null, … ], limit, zrodlo:"MET Norway" }
+   (temperatury w °C, opad w mm na dobę, wiatr w m/s — najsilniejszy w ciągu doby, symbol — kod MET, np. "lightsnow", dla przedpołudnia). */
+var POGODA_PUNKTOW_MAKS = 12;
+var POGODA_NA_KONTO_W_OKNIE = 80;       // jedno pytanie o pogodę to zwykle 2–10 punktów (dom + cele najbliższych dni); powtórki biorą prognozę z pamięci
+var POGODA_WSPOLNIE_W_OKNIE = 1500;     // wspólny bezpiecznik (limit UrlFetchApp: 20 000 zapytań na dobę konto prywatne, 100 000 Workspace)
+var POGODA_OKNO_S = 21600;
+var POGODA_PAMIEC_S = 10800;            // 3 h: warunek MET dla miejsc poza Skandynawią
+var POGODA_DNI = 10;
+var POGODA_ADRES = "https://api.met.no/weatherapi/locationforecast/2.0/compact";
+var POGODA_PRZEDSTAWIENIE = "PMT-Planer/1.0 github.com/anowicki0205-coder/pmt-planer";      // MET wymaga nazwy aplikacji i kontaktu (adres strony albo e-mail)
+var _POGODA_SYMBOL = /^[a-z_]{2,40}$/;
+function _kluczPogody(la, lo) { return "pg:" + la.toFixed(2) + "," + lo.toFixed(2); }
+/** Prognoza MET (seria co 1 h, dalej co 6 h) → doby czasu polskiego: najniższa i najwyższa temperatura, suma opadu, najsilniejszy wiatr, symbol przedpołudnia. */
+function _pogodaDni(json) {
+  var ts = json && json.properties && json.properties.timeseries;
+  if (!Array.isArray(ts) || !ts.length) return null;
+  var dni = {}, kolejnosc = [];
+  for (var i = 0; i < ts.length; i++) {
+    var t = ts[i], czas = new Date(t && t.time);
+    if (!t || !t.data || isNaN(czas.getTime())) continue;
+    var data = Utilities.formatDate(czas, "Europe/Warsaw", "yyyy-MM-dd"), godz = Number(Utilities.formatDate(czas, "Europe/Warsaw", "HH"));
+    var d = dni[data];
+    if (!d) { d = dni[data] = { data: data, tmin: null, tmax: null, opad: 0, wiatr: 0, symbol: "", odl: 99 }; kolejnosc.push(data); }
+    var det = (t.data.instant && t.data.instant.details) || {};
+    if (typeof det.air_temperature === "number") {
+      d.tmin = d.tmin === null ? det.air_temperature : Math.min(d.tmin, det.air_temperature);
+      d.tmax = d.tmax === null ? det.air_temperature : Math.max(d.tmax, det.air_temperature);
+    }
+    if (typeof det.wind_speed === "number") d.wiatr = Math.max(d.wiatr, det.wind_speed);
+    // opad: blok o długości kroku do następnego wpisu (na początku 1 h, potem 6 h) — każda godzina liczy się raz
+    var nast = i + 1 < ts.length ? new Date(ts[i + 1].time) : null, krok = nast && !isNaN(nast.getTime()) ? Math.round((nast - czas) / 3600000) : 6;
+    var b1 = t.data.next_1_hours && t.data.next_1_hours.details, b6 = t.data.next_6_hours && t.data.next_6_hours.details;
+    if (krok <= 1 && b1 && typeof b1.precipitation_amount === "number") d.opad += b1.precipitation_amount;
+    else if (krok >= 6 && b6 && typeof b6.precipitation_amount === "number") d.opad += b6.precipitation_amount;
+    else if (b1 && typeof b1.precipitation_amount === "number") d.opad += b1.precipitation_amount * krok;
+    else if (b6 && typeof b6.precipitation_amount === "number") d.opad += b6.precipitation_amount * krok / 6;
+    // symbol doby: blok najbliżej 10:00 (pora jazdy) — najpierw 6-godzinny, a gdy go nie ma, godzinny
+    var sym = ((t.data.next_6_hours || t.data.next_1_hours || {}).summary || {}).symbol_code;
+    if (sym && Math.abs(godz - 10) < d.odl) { d.odl = Math.abs(godz - 10); d.symbol = String(sym).replace(/_(day|night|polartwilight)$/, ""); }
+  }
+  var wynik = [];
+  for (var k = 0; k < kolejnosc.length && wynik.length < POGODA_DNI; k++) {
+    var x = dni[kolejnosc[k]];
+    if (x.tmin === null) continue;
+    wynik.push({ data: x.data, tmin: Math.round(x.tmin), tmax: Math.round(x.tmax), opad: Math.round(x.opad * 10) / 10, wiatr: Math.round(x.wiatr),
+      symbol: _POGODA_SYMBOL.test(x.symbol) ? x.symbol : "" });
+  }
+  return wynik.length ? wynik : null;
+}
+function obsluzPogode(dane, zwolnijBlokade) {
+  var kod = String(dane.kod || "").trim();
+  if (!_kodPoprawny(kod)) return { status: "odmowa" };
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var shU = _zakladka(ss, ZAKLADKA_UZYTKOWNICY, []);
+  var wiersze = shU.getDataRange().getValues(), w = null;
+  for (var i = 1; i < wiersze.length; i++) { if (String(wiersze[i][0]).trim() === kod) { w = wiersze[i]; break; } }
+  if (!w || !_podpisHaslaOk(dane, String(w[13] || "").trim())) {
+    _log(ss, kod, "pogoda_odmowa", "brak podpisu hasla albo nieznany kod", "raz");
+    return { status: "odmowa" };
+  }
+  var wazne = _dataKomorki(ss, kod, "Wazne do", w[3]);
+  var dzis = new Date(); dzis.setHours(0, 0, 0, 0);
+  if (!(wazne && wazne >= dzis)) return { status: "wygasla" };
+  var punkty = dane.punkty;
+  if (!Array.isArray(punkty) || punkty.length < 1 || punkty.length > POGODA_PUNKTOW_MAKS) return { status: "blad", opis: "Nieprawidlowa liczba punktow" };
+  var wejscie = [];
+  for (var q = 0; q < punkty.length; q++) {
+    var p = punkty[q];
+    if (!Array.isArray(p) || p.length !== 2 || !_wspPolski(p[0], p[1])) return { status: "blad", opis: "Nieprawidlowe wspolrzedne" };
+    wejscie.push([Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100]);
+  }
+  var pam = CacheService.getScriptCache(), wyniki = new Array(wejscie.length), doPobrania = [];
+  for (var k = 0; k < wejscie.length; k++) {
+    var zap = pam.get(_kluczPogody(wejscie[k][0], wejscie[k][1]));
+    if (zap) { try { wyniki[k] = { dni: JSON.parse(zap) }; continue; } catch (e) { /* uszkodzony wpis: pobierzemy od nowa */ } }
+    doPobrania.push(k);
+  }
+  var limit = false, wolneKonto = POGODA_NA_KONTO_W_OKNIE - _licznik("pg:k:" + kod, POGODA_OKNO_S, false), wolneWspolne = POGODA_WSPOLNIE_W_OKNIE - _licznik("pg:w", POGODA_OKNO_S, false);
+  var ile = Math.max(0, Math.min(doPobrania.length, wolneKonto, wolneWspolne));
+  if (ile < doPobrania.length) limit = true;
+  doPobrania = doPobrania.slice(0, ile);
+  if (ile > 0) { _licznikIle("pg:k:" + kod, POGODA_OKNO_S, ile); _licznikIle("pg:w", POGODA_OKNO_S, ile); }
+  _log(ss, kod, "pogoda", wejscie.length + " punktow, nowych " + ile + (limit ? ", LIMIT" : ""), "raz");
+  zwolnijBlokade();      // zapytania do MET (do kilku sekund) nie mogą wstrzymywać innych użytkowników
+  if (doPobrania.length) {
+    var zapytania = doPobrania.map(function (idx) {
+      return { url: POGODA_ADRES + "?lat=" + wejscie[idx][0].toFixed(2) + "&lon=" + wejscie[idx][1].toFixed(2),
+        headers: { "User-Agent": POGODA_PRZEDSTAWIENIE, "Accept": "application/json" }, muteHttpExceptions: true, followRedirects: true };
+    });
+    var odpowiedzi = null;
+    try { odpowiedzi = UrlFetchApp.fetchAll(zapytania); } catch (e) { limit = true; }      // wyczerpany dzienny limit UrlFetchApp albo brak uprawnienia (autoryzujPogode)
+    for (var m = 0; odpowiedzi && m < doPobrania.length; m++) {
+      var idx2 = doPobrania[m], r = odpowiedzi[m], kodHttp = r ? r.getResponseCode() : 0;
+      if (kodHttp !== 200 && kodHttp !== 203) { if (kodHttp === 429 || kodHttp === 403) limit = true; continue; }      // 203 = dane z ostrzeżeniem o przyszłej zmianie usługi (nadal poprawne)
+      var dni = null; try { dni = _pogodaDni(JSON.parse(r.getContentText())); } catch (e) { dni = null; }
+      if (!dni) continue;
+      wyniki[idx2] = { dni: dni };
+      try { pam.put(_kluczPogody(wejscie[idx2][0], wejscie[idx2][1]), JSON.stringify(dni), POGODA_PAMIEC_S); } catch (e) { /* pełna pamięć podręczna: prognoza i tak wraca do aplikacji */ }
+    }
+  }
+  for (var z = 0; z < wyniki.length; z++) { if (wyniki[z] === undefined) wyniki[z] = null; }
+  return { status: "ok", punkty: wyniki, limit: limit, zrodlo: "MET Norway" };
+}
+// Jednorazowo w edytorze: uruchom, zatwierdź uprawnienie „łączenie z usługami zewnętrznymi”, potem Wdróż → Zarządzaj wdrożeniami → ołówek → Wersja: Nowa → Wdróż.
+function autoryzujPogode() {
+  var r = UrlFetchApp.fetch(POGODA_ADRES + "?lat=51.40&lon=21.15", { headers: { "User-Agent": POGODA_PRZEDSTAWIENIE, "Accept": "application/json" }, muteHttpExceptions: true });      // Radom
+  var dni = r.getResponseCode() === 200 || r.getResponseCode() === 203 ? _pogodaDni(JSON.parse(r.getContentText())) : null;
+  Logger.log("Prognoza MET Norway: HTTP " + r.getResponseCode() + (dni ? ", dni: " + dni.length + ", jutro: " + JSON.stringify(dni[1] || dni[0]) : " — brak danych"));
+  return dni;
 }
 
 

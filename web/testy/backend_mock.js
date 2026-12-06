@@ -97,9 +97,10 @@ class BackendMock {
     const wPl = (la, lo) => typeof la === 'number' && typeof lo === 'number' && la >= 48.8 && la <= 55.2 && lo >= 13.9 && lo <= 24.4;
     if (punkty.some(p => !Array.isArray(p) || p.length !== 2 || !wPl(p[0], p[1]))) return { status: 'blad', opis: 'Nieprawidlowe wspolrzedne' };
     this.zapytaniaPogody = (this.zapytaniaPogody || []).concat(punkty.map(p => ({ kod, punkt: p })));
+    this.polaPogody = (this.polaPogody || []).concat([Object.keys(d).sort().join(',')]);      // jakie pola przyszły w zapytaniu (test: żadnej treści pytania ani adresu)
     if (this.pogodaLimit) return { status: 'ok', punkty: punkty.map(() => null), limit: true, zrodlo: 'MET Norway' };
     const SYM = ['partlycloudy', 'lightsnow', 'cloudy', 'rain', 'fair', 'sleet', 'fog', 'clearsky', 'heavysnow', 'lightrain'];
-    const dzis = new Date(); dzis.setHours(12, 0, 0, 0);
+    const dzis = this.dzisTestu ? new Date(this.dzisTestu) : new Date(); dzis.setHours(12, 0, 0, 0);      // dzisTestu: ta sama data, co w przeglądarce testowej (PMT_DZIEN), gdy różni się od daty maszyny
     return { status: 'ok', limit: false, zrodlo: 'MET Norway', punkty: punkty.map(p => ({ dni: Array.from({ length: 10 }, (_, i) => {
       const x = new Date(dzis); x.setDate(x.getDate() + i); const t = Math.round(3 - (p[0] - 50) * 2 - i % 4), sym = SYM[i % SYM.length];
       return { data: iso(x), tmin: t - 3, tmax: t + 2, opad: /snow|rain|sleet/.test(sym) ? 2.4 + i % 3 : 0, wiatr: i === 3 ? 14 : 4 + i % 3, symbol: sym };

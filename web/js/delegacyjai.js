@@ -12,8 +12,12 @@
 //   m       miesiąc na ekranie: { rok, mies, demo, stan:'plan'|'gotowe', etap:'ustaw'|'podpisz'|'wyslij'|'wyslane'|'przyklad', kwota, suma, stawka, silnik, tryb,
 //             wolne:[dni], robocze:liczba, dni:[{ d, data, km, suma, etapy:[{skad,dokad,wyjazd,przyjazd,km,kwota}] }],
 //             polecenia:[{nr,od,do,kw}], rozliczenie:bool, podpisane:[bool …], wyslane:bool, wyslaneKiedy:napis }
+//   punktyDnia(iso) → [{ m, lat, lng }]  — FUNKCJA na żądanie (nie dane migawki): miejscowości z trasy dnia, bez domu; używana tylko przy pytaniu o pogodę i słońce
+//   okolicaDomu()  → { lat, lng } | null  — okolica domu zaokrąglona do 0,1° (ok. 11 km), tylko do liczenia słońca na urządzeniu; nigdy nie jest wysyłana
 //   plan    plan wizyt: { przyklad, okolica, dni:[{ data, km, wizyty:[{ g, s, m, a, ok }] }] }
 // Odpowiedź: { id, html, chipy:[pytania do kliknięcia], akcje:[{ id, t, arg? }] }.
+
+import { swietaPL, swietoDnia, dzienTygodnia, czyRoboczy, roboczeMiesiaca, najblizszeSwieto, roznicaDni, slonce, naMinuty, opisSymbolu, ostrzezenia } from './wiedza.js';
 
 const MIES_D = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
 const MIES_M = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
@@ -237,11 +241,11 @@ const PORADNIKI = {
   haslo: () => wynik('haslo', '<p>Hasło zmienisz w menu konta (kółko z inicjałem w prawym górnym rogu) → ' + b('Zmień hasło') + '.</p>', ['Jak zmienić dane osobowe?'], [{ id: 'haslo', t: 'Zmień hasło' }]),
   dane: () => wynik('dane', '<p>Imię, PESEL, adres i stanowisko ustawiasz w ' + b('Moich danych') + ' (menu konta → „Moje dane”). Po zmianie adresu kolejne miesiące układają się od nowego domu; dokumenty już wygenerowane zostają, jakie były.</p>', ['Jak wygenerować dokumenty?'], [{ id: 'dane', t: 'Moje dane' }]),
   motyw: () => wynik('motyw', '<p>Wygląd przełączysz między ' + b('Nocą') + ' a ' + b('Dniem') + ' przyciskiem z księżycem albo słońcem w górnym pasku. Przełączyć teraz?</p>', [], [{ id: 'motyw', t: 'Przełącz motyw' }]),
-  prywatnosc: () => wynik('prywatnosc', '<p>Nasza rozmowa ' + b('zostaje na tym urządzeniu') + ': działam lokalnie, bez zewnętrznego modelu językowego, niczego z rozmowy nie wysyłam i nie zapisuję na dysku — znika po odświeżeniu strony albo po „Wyczyść rozmowę”.</p>', ['Do czego służysz?']),
+  prywatnosc: () => wynik('prywatnosc', '<p>Nasza rozmowa ' + b('zostaje na tym urządzeniu') + ': działam lokalnie, bez zewnętrznego modelu językowego, treści pytań nie wysyłam i nie zapisuję na dysku — znika po odświeżeniu strony albo po „Wyczyść rozmowę”.</p><p class="ai-przypis">Jedyny wyjątek to pytanie o pogodę: wtedy aplikacja pobiera prognozę przez serwer firmy i wysyła tylko współrzędne miejscowości z Twojej trasy (zaokrąglone do ok. 1 km) — bez adresu domowego, imienia i treści pytania.</p>', ['Do czego służysz?']),
 };
 
 function odpKim(ctx) {
-  return wynik('kim', '<p>Jestem ' + b('DelegAI') + ' — asystent, który zna Twój miesiąc na ekranie. Mogę powiedzieć:</p><ul class="ai-lista"><li>gdzie jedziesz dziś, jutro, w piątek albo konkretnego dnia,</li><li>ile zostało do limitu i ile masz razem,</li><li>co jeszcze czeka na podpis i czy dokumenty są wysłane,</li><li>jak coś zrobić: generowanie, podpis, wysyłka, urlop, pliki.</li></ul><p class="ai-przypis">Odpowiadam tylko na to, co wiem z danych w aplikacji — przy innych pytaniach powiem uczciwie, że nie wiem.</p>', podpowiedzi(ctx));
+  return wynik('kim', '<p>Jestem ' + b('DelegAI') + ' — asystent, który zna Twój miesiąc na ekranie. Mogę powiedzieć:</p><ul class="ai-lista"><li>gdzie jedziesz dziś, jutro, w piątek albo konkretnego dnia,</li><li>ile zostało do limitu i ile masz razem,</li><li>co jeszcze czeka na podpis i czy dokumenty są wysłane,</li><li>jaka będzie pogoda na Twojej trasie (prognoza na ok. 10 dni) i czy wrócisz przed zmrokiem,</li><li>kiedy wschodzi i zachodzi słońce, kiedy jest najbliższe święto i ile jest dni roboczych,</li><li>jak coś zrobić: generowanie, podpis, wysyłka, urlop, pliki.</li></ul><p class="ai-przypis">Odpowiadam na to, co wiem z danych w aplikacji, z kalendarza i z prognozy — przy innych pytaniach powiem uczciwie, że nie wiem.</p>', podpowiedzi(ctx));
 }
 function odpPowitanie(ctx) {
   const imie = (ctx.imie || '').split(' ')[0];
@@ -258,9 +262,120 @@ export function podpowiedzi(ctx) {
   if (!m) return ['Jak wygenerować dokumenty?', 'Do czego służysz?', 'Jak zainstalować aplikację?'];
   L.push('Co mam teraz zrobić?');
   if (ctx.plan && wizytyDnia(ctx, ctx.dzis)) L.push('Gdzie jadę dziś?');
+  if (m.stan === 'gotowe') { const bliska = aktywnoscDni(ctx).find(d => d >= ctx.dzis && miejscowosciDnia(ctx, d).length && Math.round((dataZ(d) - dataZ(ctx.dzis)) / 86400000) <= DNI_DO_PRZODU); if (bliska) L.push('Jaka będzie pogoda na trasie?'); }
   if (m.stan === 'gotowe') L.push('Ile mam do limitu?', 'Kiedy następna delegacja?', m.etap === 'wyslane' ? 'Ile mam razem w tym miesiącu?' : 'Co zostało do podpisu?');
   else L.push('Jak wygenerować dokumenty?', 'Jak zaznaczyć urlop?', 'Co to jest limit?');
   return L.slice(0, 4);
+}
+
+/* ============================== wiedza ogólna: pogoda, słońce, kalendarz ============================== */
+const stopnie = n => (n < 0 ? '−' : '') + Math.abs(n);
+const kmh = ms => Math.round(ms * 3.6);
+const DNI_DO_PRZODU = 9;      // prognoza MET obejmuje ok. 10 dób: dziś + 9
+/** Miejscowości z trasy dnia (ctx.punktyDnia daje je bez domu), nie więcej niż 6, rozłożone równomiernie wzdłuż trasy. */
+function miejscowosciDnia(ctx, iso) {
+  const p = typeof ctx.punktyDnia === 'function' ? ctx.punktyDnia(iso) || [] : [];
+  const uniq = []; for (const x of p) if (x && Number.isFinite(x.lat) && Number.isFinite(x.lng) && !uniq.some(u => u.m === x.m)) uniq.push(x);
+  return uniq.length <= 6 ? uniq : Array.from({ length: 6 }, (_, i) => uniq[Math.round(i * (uniq.length - 1) / 5)]);
+}
+/** Dzień, o który pytano: data z pytania, „w piątek” = najbliższy piątek od dziś; bez daty — najbliższy dzień z trasą (gdy pytanie o trasę) albo dziś. */
+function dzienPytania(q, ctx, domyslnieTrasa) {
+  const w = wskazanaData(q, ctx.dzis);
+  if (w && w.iso) return w.iso;
+  if (w && w.dzienTyg !== undefined) { for (let i = 0; i < 7; i++) { const iso = plus(ctx.dzis, i); if (dzienTyg(iso) === w.dzienTyg) return iso; } }
+  if (domyslnieTrasa) { const d = aktywnoscDni(ctx).find(x => x >= ctx.dzis && trasaDnia(ctx, x)); if (d) return d; }
+  return ctx.dzis;
+}
+const dlugoscDnia = s => { const m = s.minZ - s.minW; return `${Math.floor(m / 60)} h ${dwa(m % 60)} min`; };
+/** Zdanie o tym, jak trasa dnia ma się do wschodu i zachodu słońca (godziny wyjazdu i powrotu są z dokumentów). */
+function zdanieOZmroku(tr, s) {
+  const e = (tr && tr.etapy) || []; if (!e.length || !s) return '';
+  const wyj = naMinuty(e[0].wyjazd), pow = naMinuty(e[e.length - 1].przyjazd); if (wyj == null || pow == null) return '';
+  const c = [];
+  if (wyj < s.minW) c.push(`wyjeżdżasz o ${esc(e[0].wyjazd)}, jeszcze przed wschodem słońca (${s.wschod}) — pierwsze kilometry po ciemku`);
+  if (pow > s.minZ) c.push(`wracasz około ${esc(e[e.length - 1].przyjazd)}, czyli ${licz(pow - s.minZ, 'minutę', 'minuty', 'minut')} po zachodzie słońca (${s.zachod}) — końcówka trasy po ciemku`);
+  else if (s.minZ - pow < 45) c.push(`wracasz około ${esc(e[e.length - 1].przyjazd)}, tuż przed zachodem słońca (${s.zachod})`);
+  else if (!c.length) c.push(`wyjeżdżasz o ${esc(e[0].wyjazd)}, a wracasz około ${esc(e[e.length - 1].przyjazd)} — całą trasę masz za dnia`);
+  else c.push(`wracasz około ${esc(e[e.length - 1].przyjazd)}, jeszcze za dnia`);
+  return `<p>Twoja trasa: ${c.join('; ')}.</p>`;
+}
+const srodek = pts => ({ lat: pts.reduce((a, p) => a + p.lat, 0) / pts.length, lng: pts.reduce((a, p) => a + p.lng, 0) / pts.length });
+
+/** Pogoda: odpowiedź powstaje w dwóch krokach. Tu — pytanie o dzień i miejscowości; okno rozmowy pobiera prognozę (przez serwer aplikacji) i dopiero opiszPogode() układa odpowiedź. */
+function odpPogoda(ctx, q) {
+  const iso = dzienPytania(q, ctx, true), et = etykieta(iso, ctx.dzis), r = Math.round((dataZ(iso) - dataZ(ctx.dzis)) / 86400000);
+  const chipy = ['Co mam teraz zrobić?', 'Kiedy następna delegacja?'];
+  if (!poprawnaData(iso)) return odpNieWiem(ctx);
+  if (r < 0) return wynik('pogoda-brak', `<p>${b(et)}: ten dzień już minął — prognozę mam tylko od dziś, na ok. 10 dni do przodu.</p>`, chipy);
+  if (r > DNI_DO_PRZODU) return wynik('pogoda-brak', `<p>${b(et)}: to za daleko — prognoza sięga ok. 10 dni od dziś (do ${esc(etykieta(plus(ctx.dzis, DNI_DO_PRZODU), null))}).</p>`, chipy);
+  const tr = trasaDnia(ctx, iso), miejsca = miejscowosciDnia(ctx, iso);
+  if (!miejsca.length) return wynik('pogoda-brak', `<p>${b(et)}: ${tr ? 'nie mam współrzędnych miejscowości z tej trasy' : 'nie mam trasy na ten dzień, więc nie wiem, dla jakich miejscowości sprawdzić prognozę'}.</p><p class="ai-przypis">Prognozę podaję dla miejscowości z wygenerowanej trasy — adresu domowego nie sprawdzam ani nie wysyłam.</p>`, chipy);
+  const w = wynik('pogoda-czekaj', `<p>Sprawdzam prognozę na ${b(et)}…</p>`, []);
+  w.potrzebuje = { rodzaj: 'pogoda', iso, punkty: miejsca.map(x => ({ m: x.m, lat: x.lat, lng: x.lng })) };
+  return w;
+}
+/** Układa odpowiedź o pogodzie z prognozy pobranej przez okno rozmowy. odp: { ok, powod:'logowanie'|'nieznana'|'dostep'|'siec', limit, punkty:[{ dni:[{ data, tmin, tmax, opad, wiatr, symbol }] } | null] }. */
+export function opiszPogode(ctx, zad, odp) {
+  const F = ctx.fmt || fmtWbud, et = etykieta(zad.iso, ctx.dzis), chipy = ['Czy wrócę przed zmrokiem?', 'Co mam teraz zrobić?'];
+  const brak = tekst => wynik('pogoda-brak', `<p>${tekst}</p>`, ['Co mam teraz zrobić?']);
+  if (!odp || odp.ok === false) {
+    switch (odp && odp.powod) {
+      case 'logowanie': return brak('Prognozę pobieram przez serwer aplikacji, a do tego trzeba być zalogowanym hasłem (w przykładzie się nie da). Wyloguj się i zaloguj ponownie.');
+      case 'nieznana': return brak('Prognoza pogody nie jest jeszcze włączona po stronie serwera — administrator musi zaktualizować skrypt aplikacji.');
+      case 'dostep': return brak('Twój dostęp do aplikacji wygasł — skontaktuj się z administratorem.');
+      default: return brak('Nie udało się teraz pobrać prognozy (brak połączenia z serwerem albo serwer jest zajęty). Spróbuj za chwilę.');
+    }
+  }
+  const dane = (odp.punkty || []).map((p, i) => { const d = p && Array.isArray(p.dni) && p.dni.find(x => x.data === zad.iso); return d && zad.punkty[i] ? { ...d, m: zad.punkty[i].m } : null; }).filter(Boolean);
+  if (!dane.length) return brak(odp.limit ? 'Prognoza jest chwilowo niedostępna (wyczerpany dzienny limit zapytań) — spróbuj za kilka godzin.' : `Nie mam prognozy na ${b(et)} — dostawca danych jej nie opublikował albo jest niedostępny. Spróbuj później.`);
+  const tmin = Math.min(...dane.map(d => d.tmin)), tmax = Math.max(...dane.map(d => d.tmax)), opad = Math.max(...dane.map(d => d.opad)), wiatr = Math.max(...dane.map(d => d.wiatr));
+  let h = `<p>${b(et)} — prognoza dla ${licz(dane.length, 'miejscowość', 'miejscowości', 'miejscowości')} na trasie:</p>` +
+    `<p>temperatura od ${b(stopnie(tmin) + ' °C')} do ${b(stopnie(tmax) + ' °C')}, ${opad > 0 ? 'opad do ' + b(F(opad, 1) + ' mm') : 'bez opadów'}, wiatr do ${b(kmh(wiatr) + ' km/h')}.</p>` +
+    `<ul class="ai-lista">${dane.map(d => { const o = opisSymbolu(d.symbol); return `<li><span>${b(d.m)} ${stopnie(d.tmin)}…${stopnie(d.tmax)} °C${o ? ', ' + esc(o) : ''}${d.opad > 0 ? ', ' + F(d.opad, 1) + ' mm' : ''}, wiatr ${kmh(d.wiatr)} km/h</span></li>`; }).join('')}</ul>`;
+  const uwagi = [...new Set(dane.flatMap(d => ostrzezenia(d)))];
+  if (uwagi.length) h += `<p>${b('Uwaga')}: ${uwagi.map(esc).join('; ')}.</p>`;
+  const tr = trasaDnia(ctx, zad.iso), gdzie = zad.punkty.length ? srodek(zad.punkty) : null, zm = gdzie ? zdanieOZmroku(tr, slonce(zad.iso, gdzie.lat, gdzie.lng)) : '';
+  if (zm && /po ciemku|tuż przed zachodem/.test(zm)) h += zm;
+  h += '<p class="ai-przypis">Źródło prognozy: MET Norway (CC BY 4.0). To prognoza, nie pewność — przed wyjazdem sprawdź ją jeszcze raz.</p>';
+  const dzien = tr && ctx.m && Number(zad.iso.slice(5, 7)) === ctx.m.mies && Number(zad.iso.slice(0, 4)) === ctx.m.rok ? [{ id: 'dzien', t: 'Pokaż ten dzień', arg: Number(zad.iso.slice(8, 10)) }] : [];
+  return wynik('pogoda', h, chipy, dzien);
+}
+
+function odpSlonce(ctx, q) {
+  const iso = dzienPytania(q, ctx, ma(q, 'wroc', 'wracam', 'trasa', 'trasy', 'jade', 'jazd') || zawiera(q, 'przed zmrokiem', 'po zmroku', 'po ciemku')), et = etykieta(iso, ctx.dzis);
+  if (!poprawnaData(iso)) return odpNieWiem(ctx);
+  const tr = trasaDnia(ctx, iso), pt = miejscowosciDnia(ctx, iso), dom = typeof ctx.okolicaDomu === 'function' ? ctx.okolicaDomu() : null;
+  const gdzie = pt.length ? srodek(pt) : (dom && Number.isFinite(dom.lat) ? dom : null), zrodlo = pt.length ? 'dla Twojej trasy' : gdzie ? 'dla okolicy Twojego domu' : 'dla środka Polski (Łódź) — bez wygenerowanej trasy nie znam Twojej okolicy, więc godziny mogą się różnić o kilkanaście minut';
+  const s = gdzie ? slonce(iso, gdzie.lat, gdzie.lng) : slonce(iso, 51.76, 19.46);
+  if (!s) return odpNieWiem(ctx);
+  const h = `<p>${b(et)}: wschód słońca ${b(s.wschod)}, zachód ${b(s.zachod)} — dzień trwa ${dlugoscDnia(s)}.</p>${zdanieOZmroku(tr, s)}<p class="ai-przypis">Policzone na urządzeniu ${zrodlo}.</p>`;
+  return wynik('slonce', h, ['Jaka będzie pogoda na trasie?', 'Co mam teraz zrobić?'], tr && ctx.m && Number(iso.slice(5, 7)) === ctx.m.mies ? [{ id: 'dzien', t: 'Pokaż ten dzień', arg: Number(iso.slice(8, 10)) }] : []);
+}
+
+function odpKalendarz(ctx, q) {
+  const dzis = ctx.dzis, w = wskazanaData(q, dzis), chipy = ['Kiedy następna delegacja?', 'Co mam teraz zrobić?'];
+  const opisDnia = iso => { const sw = swietoDnia(iso), wd = dzienTygodnia(iso); return sw ? `${b(sw)} — dzień ustawowo wolny od pracy` : wd >= 5 ? 'weekend, dzień wolny' : 'zwykły dzień roboczy'; };
+  const zaIle = iso => { const r = roznicaDni(dzis, iso); return r === 0 ? 'to dziś' : r === 1 ? 'to jutro' : r > 0 ? `to za ${licz(r, 'dzień', 'dni', 'dni')}` : `to było ${licz(-r, 'dzień', 'dni', 'dni')} temu`; };
+  if (ma(q, 'robocz') && (jest(q, 'ile') || zawiera(q, 'dni robocz', 'liczba dni'))) {      // ile dni roboczych w miesiącu (a „czy 8 grudnia jest dniem roboczym” to pytanie o jeden dzień — niżej)
+    const mi = q.t.map(x => MIES_PREF.findIndex(r => r.test(x))).find(i => i >= 0);
+    const mies = mi !== undefined ? mi + 1 : w && w.iso ? Number(w.iso.slice(5, 7)) : (ctx.m ? ctx.m.mies : Number(dzis.slice(5, 7)));
+    const rok = w && w.iso ? Number(w.iso.slice(0, 4)) : ctx.m && ctx.m.mies === mies ? ctx.m.rok : Number(dzis.slice(0, 4));
+    const sw = [...swietaPL(rok)].filter(([d]) => Number(d.slice(5, 7)) === mies && dzienTygodnia(d) < 5);
+    return wynik('kalendarz', `<p>${MIES_M[mies - 1][0].toUpperCase() + MIES_M[mies - 1].slice(1)} ${rok}: ${b(licz(roboczeMiesiaca(rok, mies), 'dzień roboczy', 'dni robocze', 'dni roboczych'))} (poniedziałek–piątek bez świąt).</p>${sw.length ? `<p class="ai-przypis">Święta w tygodniu: ${sw.map(([d, n]) => `${krotka(d)} (${esc(n)})`).join(', ')}.</p>` : ''}`, chipy);
+  }
+  if (zawiera(q, 'do swiat', 'do bozego narodzenia', 'do wigilii') || (zawiera(q, 'ile dni do') && jest(q, 'wigilii', 'swiat'))) {
+    const rok = Number(dzis.slice(0, 4)), wig = ((r) => (swietoDnia(`${r}-12-24`) ? `${r}-12-24` : `${r}-12-25`));
+    const cel = wig(rok) >= dzis ? wig(rok) : wig(rok + 1), bn = `${cel.slice(0, 4)}-12-25`;
+    return wynik('kalendarz', `<p>${cel.endsWith('24') ? 'Wigilia' : 'Boże Narodzenie'} (${esc(etykieta(cel, null))}): ${zaIle(cel)}, a Boże Narodzenie (${krotka(bn)}) ${zaIle(bn)}.</p>`, chipy);
+  }
+  if (zawiera(q, 'ile dni do') && w && w.iso) return wynik('kalendarz', `<p>${b(etykieta(w.iso, dzis))}: ${zaIle(w.iso)} (${opisDnia(w.iso)}).</p>`, chipy);
+  if (w && (w.iso || w.dzienTyg !== undefined)) {
+    let iso = dzienPytania(q, ctx, false);
+    if (w.iso && iso < dzis && !/\b20\d\d\b/.test(q.s)) { const nast = `${Number(iso.slice(0, 4)) + 1}${iso.slice(4)}`; if (poprawnaData(nast)) iso = nast; }      // data bez roku, która już minęła: chodzi o następny rok („jaki dzień tygodnia będzie 1 stycznia”)
+    return wynik('kalendarz', `<p>${b(etykieta(iso, dzis))}${w.iso ? ` (${iso.slice(0, 4)})` : ''}: ${opisDnia(iso)}; ${zaIle(iso)}.</p>${trasaDnia(ctx, iso) ? `<p class="ai-przypis">W tym dniu masz trasę — zapytaj „co mam ${krotka(iso)}”.</p>` : ''}`, chipy);
+  }
+  const n = najblizszeSwieto(dzis), nast = [...swietaPL(Number(dzis.slice(0, 4))), ...swietaPL(Number(dzis.slice(0, 4)) + 1)].filter(([d]) => d > (n ? n.iso : dzis)).sort((a, c) => a[0].localeCompare(c[0])).slice(0, 3);
+  return wynik('kalendarz', n ? `<p>Najbliższe święto: ${b(n.nazwa)} — ${esc(etykieta(n.iso, dzis))}${n.dni === 0 ? '' : `, za ${licz(n.dni, 'dzień', 'dni', 'dni')}`}.</p>${nast.length ? `<p class="ai-przypis">Potem: ${nast.map(([d, nz]) => `${esc(nz)} (${krotka(d)})`).join(', ')}.</p>` : ''}` : '<p>Nie widzę najbliższego święta.</p>', chipy);
 }
 
 /* ============================== wybór odpowiedzi ============================== */
@@ -277,6 +392,10 @@ function wybierz(q, ctx) {
   if (zawiera(q, 'kim jestes', 'co potrafisz', 'co umiesz', 'w czym', 'co mozesz', 'do czego sluzysz', 'jak sie nazywasz', 'pomoc', 'jak to dziala', 'czym sie zajmujesz', 'jak z tego korzystac', 'jak uzywac', 'jak korzystac', 'co tu mozna') || ma(q, 'help', 'pomoz', 'instrukcj')) dod(9, 'kim');
   if (ma(q, 'prywat', 'bezpiecz', 'poufn') || zawiera(q, 'czy wysylasz', 'ktos widzi', 'ktos czyta', 'gdzie ta rozmowa', 'zapisujesz')) dod(9, 'prywatnosc');
   if (zawiera(q, 'co teraz', 'co dalej', 'co mam zrobic', 'co mam teraz', 'co jeszcze mam', 'co jest do zrobienia', 'na czym stoje', 'jak mi idzie', 'podsumowan', 'status', 'od czego zaczac', 'co nastepne', 'co z moimi', 'zalegl', 'do zrobienia', 'czy cos mam') && !dataW) dod(9, 'co-dalej');
+  if (ma(q, 'pogod', 'prognoz', 'deszcz', 'snieg', 'sniezn', 'opad', 'mroz', 'przymroz', 'slisk', 'golole', 'wiatr', 'wichur', 'burz', 'mgl', 'temperatur', 'zimno', 'cieplo', 'upal', 'parasol', 'ulew') && !ma(q, 'dlaczego', 'czemu')) dod(10, 'pogoda');
+  if (jest(q, 'slonce', 'slonca', 'sloncu', 'wschod', 'wschodu', 'wschodzi', 'zachod', 'zachodu', 'zachodzi', 'zmrok', 'zmroku', 'swit', 'switu', 'zmierzch', 'zmierzchu') || zawiera(q, 'po ciemku', 'przed zmrokiem', 'po zmroku', 'czy bedzie ciemno', 'jak dlugo jasno')) dod(10, 'slonce');
+  if (!jak && (ma(q, 'swiet', 'swiatecz', 'robocz') || jest(q, 'swiat', 'wigilia', 'wigilii') || zawiera(q, 'wolny od pracy', 'wolne od pracy', 'dzien wolny od pracy'))) dod(10, 'kalendarz');
+  if (zawiera(q, 'jaki dzien tygodnia', 'jaki to dzien', 'ktory to dzien tygodnia') || (zawiera(q, 'ile dni do') && !ma(q, 'wyjazd', 'delegac', 'trasa', 'trasy', 'polecen', 'limit', 'konca'))) dod(10, 'kalendarz');
   if (dataW && !jak) dod(8 + (dataW.wyraznie ? 1 : 0), 'data');
   if (zawiera(q, 'nastepn', 'najblizsz', 'kolejn') && ma(q, 'delegac', 'wyjazd', 'trasa', 'trase', 'jazd', 'jade', 'jedz', 'polecen')) dod(9, 'nastepna');
   if (jest(q, 'kiedy') && ma(q, 'jade', 'jedz', 'jazd', 'wyjezd', 'wyjazd', 'delegac') && !dataW) dod(9, 'nastepna');
@@ -325,6 +444,9 @@ export function odpowiedz(pytanie, ctx) {
     case 'co-dalej': return odpCoDalej(ctx);
     case 'data': { const d = wskazanaData(q, ctx.dzis); if (d.iso) return poprawnaData(d.iso) ? odpDzien(ctx, F, d.iso, d.wyraznie) : odpNieWiem(ctx); return odpDzienTygodnia(ctx, F, d.dzienTyg); }
     case 'nastepna': return odpNastepna(ctx, F);
+    case 'pogoda': return odpPogoda(ctx, q);
+    case 'slonce': return odpSlonce(ctx, q);
+    case 'kalendarz': return odpKalendarz(ctx, q);
     case 'limit': return odpLimit(ctx, F);
     case 'limit-co': return PORADNIKI.limitCo();
     case 'podpisy': return odpPodpisy(ctx);

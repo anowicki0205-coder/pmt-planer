@@ -81,7 +81,7 @@ export function sekret() {
 export const zapomnijSekret = () => { sekretObietnica = null; };
 /* Puls i rejestr sesji backend przyjmuje w pełni tylko z podpisem KLUCZEM POCHODNYM OD HASŁA: HMAC, którego kluczem jest skrót hasła „PMT|kod|hasło” (ten sam, który serwer
    trzyma w kolumnie „Haslo hash”, a my mamy zapisany po logowaniu). Samo hasło nie jedzie, a znajomość samego 5-cyfrowego kodu nie wystarcza, by dostać imię, rejon i L4 innego pracownika. */
-const AKCJE_Z_HASLEM = ['puls', 'sesja', 'haslo_paczki', 'miejscowosci', 'droga', 'zlozono'];
+const AKCJE_Z_HASLEM = ['puls', 'sesja', 'haslo_paczki', 'miejscowosci', 'droga', 'zlozono', 'pogoda'];
 /* serwer przyjmuje podpis tylko w oknie 600 s od SWOJEGO czasu: zegar urządzenia przestawiony o kwadrans dawał niezrozumiałe odmowy, więc czas podpisu poprawiamy
    o różnicę względem czasu serwera z ostatniej odpowiedzi (czas_serwera) */
 let przesuniecie = 0;
@@ -180,6 +180,37 @@ export async function drogiGoogle(pary, limit = 45000, postep = null) {
   };
   await Promise.all([robotnik(), robotnik(), robotnik(), robotnik()]);
   return { ok: !odmowa, wyniki, limit: limitUslugi, powod: odmowa ? 'odmowa' : '' };
+}
+/* ---------- prognoza pogody dla DelegAI (przez Twój backend → MET Norway) ----------
+   Asystent pyta o pogodę na trasie. Zapytanie niesie WYŁĄCZNIE współrzędne miejscowości z trasy (zaokrąglone do 0,01°, ok. 1 km), bez adresu domowego, imienia i treści pytania; backend trzyma prognozę 3 h
+   (jedna kopia dla okolicy służy wszystkim) i sam pyta MET z nagłówkiem User-Agent, którego przeglądarka nie ustawi. Wyniki żyją w pamięci strony przez pół godziny (nie na dysku). */
+const pamiecPogody = new Map();      // „lat,lng” → { t, dni }
+const POGODA_WAZNA_MS = 30 * 60 * 1000;
+const zaokr = x => Math.round(Number(x) * 100) / 100;
+export const zapomnijPogode = () => pamiecPogody.clear();      // tylko dla testów (okno __pmtAI): kolejne pytanie znów idzie do serwera
+/** punkty: [{ lat, lng }, …] (do 12) → { ok:true, punkty:[{ dni:[{ data, tmin, tmax, opad, wiatr, symbol }] } | null, …], limit } albo { ok:false, powod:'logowanie'|'nieznana'|'dostep'|'odmowa'|'siec' }. */
+export async function prognozaPogody(punkty, limit = 25000) {
+  const kod = stan().kod; if (!gotowyDoRejestru(kod)) return { ok: false, powod: 'logowanie' };
+  const lista = (punkty || []).map(p => [zaokr(p.lat), zaokr(p.lng)]), klucz = p => `${p[0].toFixed(2)},${p[1].toFixed(2)}`, teraz0 = teraz();
+  const wyniki = lista.map(p => { const z = pamiecPogody.get(klucz(p)); return z && teraz0 - z.t < POGODA_WAZNA_MS ? { dni: z.dni } : null; });
+  const brakujace = lista.map((p, i) => i).filter(i => !wyniki[i]);
+  let limitUslugi = false;
+  if (brakujace.length) {
+    const unikalne = [...new Map(brakujace.map(i => [klucz(lista[i]), lista[i]])).values()];
+    let odp; try { odp = await wyslij({ akcja: 'pogoda', kod, punkty: unikalne }, limit); } catch (e) { return { ok: false, powod: 'siec' }; }
+    const s = odp && odp.status;
+    if (s === 'odmowa') { skrotNieaktualny = kod; return { ok: false, powod: 'odmowa' }; }
+    if (s === 'wygasla') return { ok: false, powod: 'dostep' };
+    if (s === 'blad' && /Nieznana akcja/i.test(String(odp.opis || ''))) return { ok: false, powod: 'nieznana' };      // starszy skrypt na serwerze: bez tej akcji
+    if (s !== 'ok' || !Array.isArray(odp.punkty) || odp.punkty.length !== unikalne.length) return { ok: false, powod: 'siec' };
+    limitUslugi = !!odp.limit;
+    unikalne.forEach((p, j) => {
+      const w = odp.punkty[j], dni = w && Array.isArray(w.dni) ? w.dni.filter(d => d && /^\d{4}-\d\d-\d\d$/.test(String(d.data)) && [d.tmin, d.tmax, d.opad, d.wiatr].every(Number.isFinite)).map(d => ({ data: d.data, tmin: d.tmin, tmax: d.tmax, opad: d.opad, wiatr: d.wiatr, symbol: /^[a-z_]{0,40}$/.test(String(d.symbol)) ? String(d.symbol) : '' })) : null;
+      if (dni && dni.length) pamiecPogody.set(klucz(p), { t: teraz(), dni });
+    });
+    brakujace.forEach(i => { const z = pamiecPogody.get(klucz(lista[i])); wyniki[i] = z ? { dni: z.dni } : null; });
+  }
+  return { ok: true, punkty: wyniki, limit: limitUslugi };
 }
 export const oczekujaceRejestru = () => Object.keys((stan().rejestr || {})[stan().kod] || {}).length;
 let rejestrWToku = null;

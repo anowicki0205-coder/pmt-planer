@@ -576,7 +576,10 @@ Część backend / silnik / program / CI — zrobiona (każdy pakiet z recenzją
 - Pokazuje się raz, po wejściu do aplikacji (gdy żadne okno nie jest otwarte), tylko na komputerze w przeglądarce BEZ dostępu do folderów (Firefox, Safari, Brave…); „Rozumiem” zapamiętuje (pmt-ui-przegl-start = 1). W Edge/Chrome i na telefonie go nie ma. Testy mają je domyślnie wyłączone (wspolne.js, opcja przegl: true).
 - Testy: testy/przegladarka_test.js (treść), testy/przegladarka_app.js (z folderami, bez, telefon, „Rozumiem”, zapamiętanie).
 
-## Wysyłka z poczty Microsoft: wdrożona w PR #33, logowanie NIE działa (AADSTS900971); już nie domyślna (6.12) — poprawka NIE wdrożona
+## Wysyłka z poczty Microsoft: WYŁĄCZONA (6.12) — wracamy do sprawdzonej wysyłki (folder „delegacje” / plik .eml)
+- Decyzja właściciela 6.12: „Wracamy do poprzedniego rozwiązania, które działało. Do tego kroku powrócimy, jak będzie luźniej.” Wdrożenie (.github/workflows/web-pages.yml) nie wpisuje już
+  identyfikatora do poczta_microsoft.txt (PMT_MS_KLIENT: ''), więc sposobu „Microsoft” nie ma nigdzie — wysyłka działa jak przed PR #33. Zmienna repozytorium PMT_MS_KLIENT i kod (js/outlook.js) zostają;
+  żeby wrócić: w web-pages.yml przywrócić PMT_MS_KLIENT: ${{ vars.PMT_MS_KLIENT }} (najpierw naprawić rejestrację, niżej).
 - Stan: rejestracja w Entra (identyfikator 1854ba22-…, zmienna repozytorium PMT_MS_KLIENT) jest, ale okno logowania Microsoft kończy się błędem „AADSTS900971: No reply address provided”
   — także na żywej stronie. Wcześniejszy zrzut „Nic tu do zrobienia” z ms_powrot.html NIE był udanym logowaniem (to było samo otwarcie adresu), więc ta droga nigdy nie została sprawdzona.
   Aplikacja wysyła redirect_uri = …/pmt-planer/ms_powrot.html; do sprawdzenia w Entra: Manifest → spa.redirectUris (dokładny zapis, podejrzenie kropki na końcu) i signInAudience.

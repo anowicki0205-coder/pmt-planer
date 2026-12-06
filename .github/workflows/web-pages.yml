@@ -48,7 +48,9 @@ jobs:
           PMT_ADRES: ${{ secrets.PMT_ADRES }}
           PMT_SEKRET: ${{ secrets.PMT_SEKRET }}
           PMT_MENEDZER: ${{ secrets.PMT_MENEDZER }}
-          PMT_MS_KLIENT: ${{ vars.PMT_MS_KLIENT }}
+          # wysyłka z poczty Microsoft WYŁĄCZONA 6.12 (prośba właściciela: wracamy do sprawdzonej wysyłki, logowanie kończyło się błędem AADSTS900971).
+          # Zmienna repozytorium PMT_MS_KLIENT zostaje; żeby włączyć z powrotem, przywróć tu: PMT_MS_KLIENT: ${{ vars.PMT_MS_KLIENT }}
+          PMT_MS_KLIENT: ''
         run: |
           set -e
           mkdir -p strona

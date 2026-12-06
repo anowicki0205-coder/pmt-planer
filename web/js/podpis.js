@@ -12,7 +12,7 @@
 import { scalPdf, dopasujPliki, rozpakujZip, zawieraOryginal, normalizujNazwe } from './pliki.js';
 import { zipujKlasycznie } from './zipklasyczny.js';
 import { zipujAes } from './zipaes.js';
-import { zbudujEml, wczytajSposobWysylki, STOPKA_TEKST } from './poczta.js';
+import { zbudujEml, wczytajSposobWysylki, wybierzSposobWysylki, STOPKA_TEKST } from './poczta.js';
 import { dzwiek } from './dzwiek.js';
 import { wczytajKlienta, pobierzKod, wymienKod, utworzSzkic, wyslijSzkic, komunikatBledu } from './outlook.js';
 import { karuzela } from './karuzela.js';
@@ -206,7 +206,7 @@ export function zainstalujPodpis(k) {
   const dostepneMetody = () => matchMedia('(pointer:coarse)').matches ? ['plik'] : [...(czyOutlook() ? ['outlook'] : []), ...(czyFolder() ? ['folder'] : []), 'plik', ...(czyPulpit() ? ['pulpit'] : []), 'poczta'];
   /** Okno „Zapisz jako” na Pulpicie — wywoływane SYNCHRONICZNIE w obsłudze kliknięcia (przeglądarka pozwala na nie tylko tuż po geście użytkownika); zwraca obietnicę uchwytu pliku. */
   const zapytajOMiejsceZapisu = () => { const o = window.showSaveFilePicker({ suggestedName: 'PMT_wiadomosc_do_wyslania.eml', startIn: 'desktop', types: [{ description: 'Wiadomość e-mail (.eml)', accept: { 'message/rfc822': ['.eml'] } }] }); o.catch(() => {}); return o; };
-  const metodaWysylki = () => { const d = dostepneMetody(); return d.includes(prefPoczty) ? prefPoczty : d[0]; };
+  const metodaWysylki = () => wybierzSposobWysylki(dostepneMetody(), prefPoczty);      // wysyłka przez konto Microsoft nigdy nie jest domyślna — tylko świadomy wybór w „Zmień sposób”
   function wczytajKlientaMs() { if (pobieranieKlienta) return; pobieranieKlienta = true; wczytajKlienta().then(id => { if (id !== klientMs) { klientMs = id; odswiezWidok(); } }).finally(() => { pobieranieKlienta = false; }); }      // przy każdym otwarciu okna (mały plik, bez pamięci podręcznej): zmiana ustawienia działa od razu
   function zmienPoczte() { const d = dostepneMetody(); prefPoczty = d[(d.indexOf(metodaWysylki()) + 1) % d.length]; try { localStorage.setItem('pmt-ui-poczta', prefPoczty); } catch (e) { /* bez pamięci przeglądarki wybór obowiązuje do zamknięcia okna */ } odswiezWidok(); }
   /** mailto: (RFC 6068): „@” zostaje w adresie, temat i treść zakodowane, nowe wiersze jako CRLF. */

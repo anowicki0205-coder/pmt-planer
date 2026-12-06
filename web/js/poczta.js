@@ -61,6 +61,11 @@ export function zbudujEml({ adres, temat, tresc, zalacznik, data = new Date() })
   return enc.encode(linie.join('\r\n'));
 }
 
+/** Sposób wysyłki, który obowiązuje: świadomy wybór użytkownika (jeśli na tym urządzeniu jest dostępny), a bez wyboru pierwszy dostępny — z pominięciem wysyłki przez konto Microsoft
+ *  („outlook”): ta działa tylko dla poczty Microsoft (firmowej albo Outlook.com), a większość użytkowników ma pocztę prywatną (np. Gmail), więc wybiera się ją wyłącznie w „Zmień sposób”. */
+export function wybierzSposobWysylki(dostepne, wybor) {
+  return dostepne.includes(wybor) ? wybor : (dostepne.find(m => m !== 'outlook') || dostepne[0]);
+}
 /** Zapamiętany na urządzeniu sposób wysyłki (osobny w każdej przeglądarce). Wersja 3 wysyłki zeruje dawny wybór jednorazowo — po próbach z poprzednich wersji łatwo było zostawić „otwarcie poczty”,
  *  które otwiera wiadomość BEZ załącznika (mailto: nie umie go dołączyć), a od wersji 3 jest nowy, domyślny sposób „folder” (wiadomość .eml zapisana wprost do folderu „delegacje”, bez ostrzeżenia przeglądarki). mag: localStorage (albo atrapa), metody: dozwolone nazwy; zwraca nazwę albo '' (= sposób domyślny). */
 export function wczytajSposobWysylki(mag, metody) {

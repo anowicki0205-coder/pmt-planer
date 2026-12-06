@@ -537,13 +537,13 @@ Część backend / silnik / program / CI — zrobiona (każdy pakiet z recenzją
 - Góry: trzy plany (granie ze śniegiem i cieniami stoków, niższe pasmo, las z drzewami o piętrach) + mgła; pas 22% wysokości ekranu, SVG rysowany raz.
 - Paralaksa sceny (świadomy wyjątek od trybu spokojnego): tylko mysz, `translate` warstw przez zmienne `--px/--py` na `.scena`; wyłączona przy „Ogranicz ruch”.
 
-## Treść wiadomości do księgowości (2.12) — NIE wdrożone
+## Treść wiadomości do księgowości (2.12) — wdrożone (PR #29)
 - „w załączeniu przesyłam zahasłowaną paczkę…”, liczba plików z twardą spacją, „Z góry dziękuję i pozdrawiam”.
 - Stopka: „Wiadomość przygotowana automatycznie w aplikacji PMT Planer. Odpowiedź trafi bezpośrednio do nadawcy.” („przygotowana”, nie „wysłana” — wysyła sam pracownik).
   Zwykły tekst (mailto:, szkic w Outlooku, część tekstowa .eml): trzy linijki po „—”. HTML (.eml): znaczek „PMT” z samego koloru i tekstu (bez pliku graficznego — nie pojawia się jako załącznik).
   js/poczta.js (STOPKA_TEKST, trescHtml), js/podpis.js (trescWiad). Bez listy zawartości paczki (decyzja właściciela). Testy: paczka_test.js (stopka), podpis_offline_app.js.
 
-## „Szybka instrukcja” (chmurka) przy „Otwórz gov.pl” (2.12) — NIE wdrożone
+## „Szybka instrukcja” (chmurka) przy „Otwórz gov.pl” (2.12) — wdrożone (PR #30)
 - Prośba właściciela: podpowiedź w chwili przejścia na gov.pl — podpisz na gov.pl, program przeczyta podpisane pliki, potem „Wyślij”. js/chmurka.js + css/chmurka.css, podpięte w js/aplikacja.js (zainstalujChmurke).
 - Pokazuje się w oknie podpisu, gdy „Otwórz gov.pl” jest aktywny (po pobraniu dokumentów) i nie wczytano jeszcze żadnego podpisu (kolejna tura — bez chmurki). Po kliknięciu przycisku podświetla krok 2. ✕ chowa do następnego miesiąca (localStorage pmt-ui-chmurka-podpis = „RRRR-MM”, „nigdy” = wyłączona; testy mają „nigdy”, opcja chmurka:true w wspolne.js).
 - Wygląd: z prawej strony przycisku, niska wstążka z trzema krokami (inaczej karta nad/pod/obok); na wąskim ekranie (< 700 px, telefon) jej nie ma — karta okna pokazuje te same kroki.
@@ -551,7 +551,7 @@ Część backend / silnik / program / CI — zrobiona (każdy pakiet z recenzją
 - UWAGA (do rozmowy z właścicielem): przeglądarka nie pozwala stronie czytać folderu „Pobrane” (showDirectoryPicker go blokuje), a gov.pl zapisuje tam podpisane pliki — „samo” działa tylko gdy użytkownik raz ustawi folder pobierania na „delegacje”; inaczej pliki trzeba przeciągnąć na okno (rada w oknie jest).
 - Testy: testy/chmurka_test.js (kroki, tryby), testy/chmurka_app.js (bez folderu, z folderem, telefon, ✕, pamięć).
 
-## Wczytywanie z „Pobrane” (2.12) — NIE wdrożone
+## Wczytywanie z „Pobrane” (2.12) — wdrożone (PR #30)
 - Prośba właściciela: program ma sam przejąć podpisany plik (z „Pobrane”). Strona NIE może czytać ani przenosić plików z „Pobrane” (przeglądarka blokuje ten folder dla showDirectoryPicker), więc: w Chrome/Edge z folderem pod paskiem „Czekam na podpisane pliki”
   jest przycisk „Wczytaj podpisane pliki z „Pobrane”” — jedno kliknięcie otwiera okno wyboru plików od razu w „Pobrane” (showOpenFilePicker, startIn: 'downloads', id pmt-podpisane, wielokrotny wybór); użytkownik zaznacza Ctrl+A → „Otwórz”,
   a aplikacja przyjmuje i sprawdza pliki jak zawsze (niepasujące odrzuca z wyjaśnieniem). Anulowanie nic nie robi; błąd API → zwykłe okno wyboru (js/podpis.js: wybierzPliki, TYPY_PODPISANE). Firefox, Safari, telefon bez zmian.
@@ -560,18 +560,30 @@ Część backend / silnik / program / CI — zrobiona (każdy pakiet z recenzją
 - NIE zrobione: kopiowanie przyjętych plików do „delegacje” (można dodać); usuwanie z „Pobrane” jest niemożliwe (strona nie kasuje plików poza folderem, który jej wskazano).
 - Testy: testy/pobrane_app.js (atrapa showOpenFilePicker: startIn/typy, przyjęcie pliku, anulowanie, błąd → zwykłe okno); wspolne.js wyłącza showOpenFilePicker (natywnego okna nie da się obsłużyć). NIE sprawdzone na prawdziwym Chrome/Edge (zachowanie startIn: 'downloads' i okna).
 
-## Kropki w pokazie generowania zapalają się, gdy linia do nich dotrze (3.12) — NIE wdrożone
+## Kropki w pokazie generowania zapalają się, gdy linia do nich dotrze (3.12) — wdrożone (PR #31)
 - Zdjęcie właściciela: przy 37 % linia była za 3. kropką, a kropki 4–7 już świeciły (wszystkie siedem „należało się” już przy 40 % postępu). Teraz i-ta kropka (leży na i/6 ścieżki) zapala się, gdy narysowana linia ją minie
   (js/widowisko.js: rysuj — f = (postęp − 10 %) / (85 % − 10 %); pierwsza kropka, gdy linia zaczyna się rysować). Dalej kolejka: po jednej, każda razem ze swoją nutą (skok linii nie zapala kilku naraz).
 - Testy: testy/widowisko_app.js (kropka nigdy nie świeci przed linią — próbka co 40 ms; liczba kropek rośnie razem z linią; zaktualizowane dawne założenia „po 40 % wszystkie siedem”).
 
-## Stały przełącznik sposobu podpisu (3.12) — NIE wdrożone
+## Stały przełącznik sposobu podpisu (3.12) — wdrożone (PR #32)
 - Prośba właściciela: drugi sposób (odręcznie) był schowany w małym linku. Na górze karty asystenta jest teraz zawsze widoczny przełącznik „gov.pl | Odręcznie” (js/podpis.js: as-sposoby; wybrany podświetlony, nieaktywny ma klasę as-przelacz). Dawne linki „Wolę podpisać …” usunięte. Znika po podpisaniu wszystkiego i po wysyłce.
 
-## Zmiana nazwy asystenta: DelegacyjAI → DelegAI (4.12)
+## Zmiana nazwy asystenta: DelegacyjAI → DelegAI (4.12) — wdrożone (PR #33)
 - Prośba właściciela („DelegacyjAI źle się czyta”). Nazwa w tekstach interfejsu (przycisk, okno, dymek, paleta), pomocy, testach i dokumentacji; nazwy plików (js/delegacyjai.js, testy/delegacyjai_*.js) zostały bez zmian, żeby nie ruszać importów.
 
-## Powiadomienie przy uruchomieniu: „w pełni działa w Edge i Chrome” (5.12) — NIE wdrożone
+## Powiadomienie przy uruchomieniu: „w pełni działa w Edge i Chrome” (5.12) — wdrożone (PR #33)
 - Prośba właściciela: użytkownik ma od razu wiedzieć, że program w pełni pracuje w Edge/Chrome. js/przegladarka.js (zainstalujRadePrzegladarki), podpięte w js/aplikacja.js; styl na końcu css/aplikacja.css.
 - Pokazuje się raz, po wejściu do aplikacji (gdy żadne okno nie jest otwarte), tylko na komputerze w przeglądarce BEZ dostępu do folderów (Firefox, Safari, Brave…); „Rozumiem” zapamiętuje (pmt-ui-przegl-start = 1). W Edge/Chrome i na telefonie go nie ma. Testy mają je domyślnie wyłączone (wspolne.js, opcja przegl: true).
 - Testy: testy/przegladarka_test.js (treść), testy/przegladarka_app.js (z folderami, bez, telefon, „Rozumiem”, zapamiętanie).
+
+## Wysyłka z poczty Microsoft: WYŁĄCZONA (6.12) — wracamy do sprawdzonej wysyłki (folder „delegacje” / plik .eml)
+- Decyzja właściciela 6.12: „Wracamy do poprzedniego rozwiązania, które działało. Do tego kroku powrócimy, jak będzie luźniej.” Wdrożenie (.github/workflows/web-pages.yml) nie wpisuje już
+  identyfikatora do poczta_microsoft.txt (PMT_MS_KLIENT: ''), więc sposobu „Microsoft” nie ma nigdzie — wysyłka działa jak przed PR #33. Zmienna repozytorium PMT_MS_KLIENT i kod (js/outlook.js) zostają;
+  żeby wrócić: w web-pages.yml przywrócić PMT_MS_KLIENT: ${{ vars.PMT_MS_KLIENT }} (najpierw naprawić rejestrację, niżej).
+- Stan: rejestracja w Entra (identyfikator 1854ba22-…, zmienna repozytorium PMT_MS_KLIENT) jest, ale okno logowania Microsoft kończy się błędem „AADSTS900971: No reply address provided”
+  — także na żywej stronie. Wcześniejszy zrzut „Nic tu do zrobienia” z ms_powrot.html NIE był udanym logowaniem (to było samo otwarcie adresu), więc ta droga nigdy nie została sprawdzona.
+  Aplikacja wysyła redirect_uri = …/pmt-planer/ms_powrot.html; do sprawdzenia w Entra: Manifest → spa.redirectUris (dokładny zapis, podejrzenie kropki na końcu) i signInAudience.
+- Skutek PR #33: przy ustawionym identyfikatorze „wysyłka z Twojej poczty (Microsoft)” była PIERWSZYM, czyli domyślnym sposobem dla każdego użytkownika komputera — także z pocztą prywatną (Gmail).
+- Poprawka: bez świadomego wyboru domyślny jest pierwszy sposób inny niż Microsoft (folder „delegacje”, bez folderu plik .eml) — jak przed PR #33; Microsoft zostaje w „Zmień sposób”
+  (js/poczta.js: wybierzSposobWysylki; js/podpis.js: metodaWysylki). Wybór zapisuje się tylko po „Zmień sposób”, więc kto tylko klikał „Wyślij”, od razu dostaje nowy domyślny.
+- Testy: testy/paczka_test.js (wybierzSposobWysylki), testy/podpis_offline_app.js (cała wysyłka, przełączanie sposobów).

@@ -138,6 +138,8 @@ print(json.dumps({'x': m['X-Unsent'], 'to': m['To'], 'temat': str(m['Subject']),
   { const m = atrapa({ 'pmt-ui-poczta-v': '3', 'pmt-ui-poczta': 'poczta' }); ok('po zerowaniu świadomy wybór użytkownika jest już pamiętany', E.wczytajSposobWysylki(m, METODY) === 'poczta'); }
   { const m = atrapa({ 'pmt-ui-poczta-v': '3', 'pmt-ui-poczta': 'cokolwiek' }); ok('nieznana wartość jest ignorowana (sposób domyślny)', E.wczytajSposobWysylki(m, METODY) === ''); }
   ok('zablokowana pamięć przeglądarki nie wywraca wysyłki (sposób domyślny)', E.wczytajSposobWysylki(atrapa({}, true), METODY) === '');
+  ok('bez wyboru użytkownika wysyłka przez konto Microsoft NIE jest domyślna: pierwszy inny dostępny sposób (folder, a bez folderu plik .eml)', E.wybierzSposobWysylki(['outlook', 'folder', 'plik', 'poczta'], '') === 'folder' && E.wybierzSposobWysylki(['outlook', 'plik', 'poczta'], '') === 'plik' && E.wybierzSposobWysylki(['plik', 'poczta'], '') === 'plik');
+  ok('świadomy wybór „outlook” w „Zmień sposób” nadal obowiązuje; gdy sposobu nie ma na tym urządzeniu — domyślny; sam „outlook” zostaje tylko, gdy nie ma nic innego', E.wybierzSposobWysylki(['outlook', 'plik', 'poczta'], 'outlook') === 'outlook' && E.wybierzSposobWysylki(['plik', 'poczta'], 'outlook') === 'plik' && E.wybierzSposobWysylki(['outlook'], '') === 'outlook');
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(kod ? 'KONIEC kod=1' : 'KONIEC kod=0'); process.exit(kod);
 })().catch(e => { console.error(e); process.exit(1); });

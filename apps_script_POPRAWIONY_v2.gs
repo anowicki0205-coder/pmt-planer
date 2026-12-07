@@ -1219,7 +1219,8 @@ function autoryzujPogode() {
    Przegladowy raport „kto zlozyl, kto nie” robi odswiezKompletnosc() — uruchom w edytorze (albo ustaw wyzwalacz czasowy); wynik trafia do zakladki „Kompletnosc”. */
 var ZAKLADKA_ZLOZONE = "Zlozone";
 var ZAKLADKA_KOMPLETNOSC = "Kompletnosc";
-var NAGLOWKI_ZLOZONE = ["Miesiac", "Kod", "Imie i nazwisko", "Kiedy", "Plikow", "Skrot paczki (SHA-256)", "Sposob", "Razy", "Status"];
+var NAGLOWKI_ZLOZONE = ["Miesiac", "Kod", "Imie i nazwisko", "Kiedy", "Plikow", "Skrot paczki (SHA-256)", "Sposob", "Razy", "Status", "Podpis"];
+var ZLOZONE_PODPISY = { gov: 1, reczny: 1 };      // jak uzytkownik podpisal dokumenty (gov.pl / odrecznie); starsze zgloszenia i starsze wersje aplikacji: puste
 var ZLOZONE_WIERSZE_MAKS = 4000;
 var ZLOZONE_SPOSOBY = { folder: 1, poczta: 1, outlook: 1, pulpit: 1, telefon: 1, plik: 1 };
 function obsluzZlozono(dane) {
@@ -1240,14 +1241,16 @@ function obsluzZlozono(dane) {
   if (!miesiac) return { status: "blad", opis: "Nieprawidlowy miesiac" };
   var op = String(dane.op || "");
   var sh = _zakladka(ss, ZAKLADKA_ZLOZONE, NAGLOWKI_ZLOZONE);
-  var wpisy = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues() : [];
+  if (sh.getMaxColumns() < 10) sh.insertColumnsAfter(sh.getMaxColumns(), 10 - sh.getMaxColumns());      // zakladka z 9 kolumnami: Arkusz nie pozwala siegnac poza siatke
+  if (!String(sh.getRange(1, 10).getValue() || "")) sh.getRange(1, 10).setValue("Podpis").setFontWeight("bold");      // zakladka sprzed kolumny „Podpis”: dopisujemy naglowek
+  var wpisy = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 10).getValues() : [];
   var moj = -1;
   for (var j = 0; j < wpisy.length; j++) {
     if (String(wpisy[j][0]).trim() === miesiac && String(wpisy[j][1]).trim() === kod) { moj = j; break; }
   }
   var teraz = new Date();
   if (op === "cofnij") {
-    if (moj >= 0) { var r = wpisy[moj]; sh.getRange(moj + 2, 1, 1, 9).setValues([[r[0], r[1], r[2], teraz, r[4], r[5], r[6], r[7], "cofnieto"]]); }
+    if (moj >= 0) { var r = wpisy[moj]; sh.getRange(moj + 2, 1, 1, 10).setValues([[r[0], r[1], r[2], teraz, r[4], r[5], r[6], r[7], "cofnieto", r[9] || ""]]); }
     _log(ss, kod, "zlozono", "cofniete " + miesiac, "raz");
     return { status: "ok" };
   }
@@ -1258,11 +1261,13 @@ function obsluzZlozono(dane) {
     if (!(liczba >= 1 && liczba <= 60)) return { status: "blad", opis: "Nieprawidlowa liczba plikow" };
     if (!/^[0-9a-f]{64}$/.test(skrot)) return { status: "blad", opis: "Nieprawidlowy skrot" };
     if (!ZLOZONE_SPOSOBY.hasOwnProperty(sposob)) return { status: "blad", opis: "Nieprawidlowy sposob" };
+    var podpis = String(dane.sposob_podpisu || "").trim();      // nie „podpis”: to pole zajmuje podpis aplikacji (HMAC)
+    if (podpis && !ZLOZONE_PODPISY.hasOwnProperty(podpis)) return { status: "blad", opis: "Nieprawidlowy podpis" };
     var razy = moj >= 0 ? (Number(wpisy[moj][7]) || 0) + 1 : 1;
-    var wiersz = [miesiac, kod, _tekst(w[1], 60), teraz, liczba, skrot, sposob, razy, "zlozono"];
-    if (moj >= 0) sh.getRange(moj + 2, 1, 1, 9).setValues([wiersz]);
+    var wiersz = [miesiac, kod, _tekst(w[1], 60), teraz, liczba, skrot, sposob, razy, "zlozono", podpis || (moj >= 0 ? wpisy[moj][9] || "" : "")];
+    if (moj >= 0) sh.getRange(moj + 2, 1, 1, 10).setValues([wiersz]);
     else { _przytnijZlozone(sh); sh.appendRow(wiersz); }
-    _log(ss, kod, "zlozono", miesiac + ": " + liczba + " plikow, " + sposob, "raz");
+    _log(ss, kod, "zlozono", miesiac + ": " + liczba + " plikow, " + sposob + (podpis ? ", podpis " + podpis : ""), "raz");
     return { status: "ok", razy: razy };
   }
   return { status: "blad", opis: "Nieznana operacja" };
@@ -1282,7 +1287,7 @@ function odswiezKompletnosc() {
   var teraz = new Date(), poprz = new Date(teraz.getFullYear(), teraz.getMonth() - 1, 1);
   var m0 = teraz.getFullYear() * 100 + teraz.getMonth() + 1, m1 = poprz.getFullYear() * 100 + poprz.getMonth() + 1;
   var dzis = new Date(); dzis.setHours(0, 0, 0, 0);
-  var shZ = _zakladka(ss, ZAKLADKA_ZLOZONE, NAGLOWKI_ZLOZONE), wpisy = shZ.getLastRow() > 1 ? shZ.getRange(2, 1, shZ.getLastRow() - 1, 9).getValues() : [];
+  var shZ = _zakladka(ss, ZAKLADKA_ZLOZONE, NAGLOWKI_ZLOZONE), wpisy = shZ.getLastRow() > 1 ? shZ.getRange(2, 1, shZ.getLastRow() - 1, 10).getValues() : [];
   var po = {};
   for (var i = 0; i < wpisy.length; i++) po[String(wpisy[i][0]).trim() + "|" + String(wpisy[i][1]).trim()] = wpisy[i];
   var fmt = function (m, kod) {
@@ -1305,7 +1310,34 @@ function odswiezKompletnosc() {
   sh.appendRow(["Kod", "Imie i nazwisko", "Rejon", "Miesiac " + etyk(m1), "Miesiac " + etyk(m0)]);
   if (wynik.length) sh.getRange(2, 1, wynik.length, 5).setValues(wynik);
   sh.getRange(1, 1, 1, 5).setFontWeight("bold"); sh.setFrozenRows(1);
+  odswiezPodsumowanie();
   return { poprzedni: m1, biezacy: m0, uzytkownikow: wynik.length, brakPoprzedniego: wynik.filter(function (x) { return x[3] === "BRAK"; }).length };
+}
+
+/* Podsumowanie „jak podpisuja i jak wysylaja”: dla kazdego miesiaca z zakladki „Zlozone” liczba zlozonych dokumentow, ile osob podpisalo na gov.pl, ile odrecznie, ile bez danych
+   (zgloszenia sprzed wprowadzenia kolumny „Podpis” albo ze starszej wersji aplikacji) oraz ile razy uzyto kazdego sposobu wysylki. Tylko wartosci. Uruchom w edytorze albo ustaw wyzwalacz
+   czasowy; odswiezKompletnosc() wola ja tez, wiec jeden wyzwalacz wystarczy. Zakladka „Podsumowanie”. Anulowane wysylki (Status „cofnieto”) nie sa liczone. */
+var ZAKLADKA_PODSUMOWANIE = "Podsumowanie";
+function odswiezPodsumowanie() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var shZ = _zakladka(ss, ZAKLADKA_ZLOZONE, NAGLOWKI_ZLOZONE), wpisy = shZ.getLastRow() > 1 ? shZ.getRange(2, 1, shZ.getLastRow() - 1, 10).getValues() : [];
+  var SP = ["folder", "plik", "poczta", "pulpit", "outlook", "telefon"], miesiace = {};
+  for (var i = 0; i < wpisy.length; i++) {
+    var r = wpisy[i]; if (String(r[8]) !== "zlozono") continue;
+    var m = String(r[0]).trim(), a = miesiace[m] || (miesiace[m] = { osob: 0, gov: 0, reczny: 0, brak: 0, sp: {} });
+    a.osob++; var p = String(r[9] || "").trim(); if (p === "gov") a.gov++; else if (p === "reczny") a.reczny++; else a.brak++;
+    var s = String(r[6]).trim(); a.sp[s] = (a.sp[s] || 0) + 1;
+  }
+  var klucze = Object.keys(miesiace).sort().reverse(), wiersze = klucze.map(function (m) {
+    var a = miesiace[m]; return [m.slice(0, 4) + "-" + m.slice(4), a.osob, a.gov, a.reczny, a.brak].concat(SP.map(function (s) { return a.sp[s] || 0; }));
+  });
+  var sh = ss.getSheetByName(ZAKLADKA_PODSUMOWANIE) || ss.insertSheet(ZAKLADKA_PODSUMOWANIE);
+  sh.clear();
+  var naglowek = ["Miesiac", "Zlozylo osob", "Podpis gov.pl", "Podpis odrecznie", "Podpis: brak danych", "Wysylka: folder", "Wysylka: plik .eml", "Wysylka: otwarcie poczty", "Wysylka: pulpit", "Wysylka: Outlook", "Wysylka: telefon"];
+  sh.appendRow(naglowek);
+  if (wiersze.length) sh.getRange(2, 1, wiersze.length, naglowek.length).setValues(wiersze);
+  sh.getRange(1, 1, 1, naglowek.length).setFontWeight("bold"); sh.setFrozenRows(1);
+  return { miesiecy: wiersze.length };
 }
 
 

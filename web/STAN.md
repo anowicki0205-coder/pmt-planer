@@ -629,3 +629,13 @@ Część backend / silnik / program / CI — zrobiona (każdy pakiet z recenzją
   test z 29.10 nie zna zasady z 3.11 „nieznane hasło — automat najwyżej raz na ekran logowania” (ochrona limitu prób). Do poprawy w teście, nie w programie.
 - ZMIANA po uwadze właściciela („czarna chmurka nie pasuje”): zamiast osobnej chmurki bąbel DelegAI — ten sam szklany wygląd co jego powitanie, z awatarem („Cześć! Jestem DelegAI. Zanim się zalogujesz: …”). Dodana rozwijana instrukcja „Jak mieć program na pulpicie?”
   (Edge/Chrome: ikona „Zainstaluj” w pasku adresu albo menu → Zainstaluj jako aplikację, zaznaczyć skrót na pulpicie; inne przeglądarki: użyć Edge/Chrome). Gdy bąbel po rozwinięciu nie mieści się nad ani pod oknem, staje obok niego.
+
+## Jak podpisują i jak wysyłają: statystyka dla administratora + dwa osobne okna DelegAI przed logowaniem (7.12) — NIE wdrożone
+- Pytanie właściciela: którą drogą użytkownicy podpisują (gov.pl / odręcznie) i czy korzystają z „automatycznej” wysyłki. Sposób WYSYŁKI był już w zakładce „Zlozone” (kolumna „Sposob”); sposobu PODPISU serwer nie dostawał.
+  Teraz zgłoszenie „Wyślij” niesie też sposób podpisu: js/podpis.js (sposobPodpisuTeraz) → js/dostep.js zglosZlozenie → pole sposob_podpisu („gov” albo „reczny”; NIE „podpis” — to pole zajmuje podpis aplikacji HMAC; kolizję wykrył test).
+  Skrypt serwera: nowa 10. kolumna „Podpis” w „Zlozone” (zakładka sprzed zmiany dostaje nagłówek sama, także z 9 kolumnami; stare wiersze zostają z pustym podpisem; ponowne zgłoszenie bez sposobu nie kasuje zapisanego; cofnięcie go zachowuje)
+  oraz nowa zakładka „Podsumowanie” (odswiezPodsumowanie(), wołana także przez odswiezKompletnosc — jeden wyzwalacz wystarczy): na miesiąc liczba osób, ile podpisało gov.pl / odręcznie / bez danych, ile razy użyto każdego sposobu wysyłki. Anulowane wysyłki nie są liczone. Dane od dnia wdrożenia, nie wstecz.
+  Uwaga: to zapis kliknięcia „Wyślij”, nie potwierdzenie doręczenia; wysyłki automatycznej z serwera nie ma (Microsoft wyłączony).
+- DelegAI przed logowaniem: zamiast jednego bąbla z rozwijaną instrukcją — DWA osobne okna (js/odswiezanie.js): nad panelem „twarde odświeżenie” (Ctrl + F5 / Fn + Ctrl + F5 / Mac Cmd + Shift + R albo ✓ najnowsza wersja), z boku „Chcesz mieć program na pulpicie?” (instrukcja zawsze widoczna, Edge/Chrome).
+  Każde ma własne ✕; położenie: pierwsze wolne miejsce z listy (nad / pod / z boku), bez nakładania na panel i na siebie; brak miejsca → schowane.
+- Testy: backend_gs_test.js 259 (m.in. sposób podpisu, stara zakładka z 9 kolumnami, Podsumowanie), podpis_offline_app.js 147 (zgłoszenie niesie sposob_podpisu), odswiezanie_app.js 16, logowanie_app/uklad, menu_konta_uklad OK.

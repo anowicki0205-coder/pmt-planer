@@ -514,4 +514,27 @@ const F = '=IMPORTXML("https://zly.example/?"&JOIN(",";Uzytkownicy!A:N);"//a")';
   { const S = swiezy({ start: START }); const dni = S.wywolaj('autoryzujPogode()');
     ok('autoryzujPogode() w edytorze: jedno zapytanie (Radom) z User-Agent, zwraca doby prognozy', Array.isArray(dni) && dni.length >= 9 && S.met.zapytania.length === 1 && /PMT-Planer/.test(S.met.zapytania[0].headers['User-Agent'])); }
 }
+/* ---- 19. sposób podpisu w „Zlozone” i zakładka „Podsumowanie” (jak podpisują, jak wysyłają) ---- */
+{
+  const B = swiezy(); const H1 = { haslo: 'haslo123' }, SK = 'a'.repeat(64);
+  B.dodajUzytkownika('44444', 'Piotr Inny', 'mazowieckie', '2099-12-31', '', 'haslo444'); B.dodajUzytkownika('55555', 'Maria Trzecia', 'mazowieckie', '2099-12-31', '', 'haslo555');
+  const zl = (kodu, haslo, o = {}) => B.post({ akcja: 'zlozono', kod: kodu, op: 'zloz', miesiac: '202611', liczba: 3, skrot: SK, sposob: 'folder', ...o }, { haslo });
+  ok('zgłoszenie ze sposobem podpisu (gov.pl): zapisane w 10. kolumnie „Podpis”, nagłówek jest', zl('12345', 'haslo123', { sposob_podpisu: 'gov' }).status === 'ok' && B.get('Zlozone').w[0][9] === 'Podpis' && B.get('Zlozone').w[1][9] === 'gov', JSON.stringify(B.get('Zlozone').w));
+  ok('zgłoszenie z podpisem odręcznym', zl('44444', 'haslo444', { sposob_podpisu: 'reczny', sposob: 'plik' }).status === 'ok' && B.get('Zlozone').w[2][9] === 'reczny');
+  ok('zgłoszenie bez sposobu podpisu (starsza wersja aplikacji) nadal przechodzi, a komórka zostaje pusta', zl('55555', 'haslo555', { sposob: 'poczta' }).status === 'ok' && B.get('Zlozone').w[3][9] === '');
+  ok('nieznany sposób podpisu jest odrzucony (błąd, nic nie zapisano)', zl('12345', 'haslo123', { sposob_podpisu: 'cokolwiek', miesiac: '202610' }).status === 'blad' && B.get('Zlozone').w.length === 4);
+  ok('ponowne zgłoszenie BEZ sposobu podpisu nie kasuje zapisanego wcześniej; ze sposobem — aktualizuje go', (zl('12345', 'haslo123'), B.get('Zlozone').w[1][9] === 'gov') && (zl('12345', 'haslo123', { sposob_podpisu: 'reczny' }), B.get('Zlozone').w[1][9] === 'reczny'));
+  B.post({ akcja: 'zlozono', kod: '12345', op: 'cofnij', miesiac: '202611' }, H1);
+  ok('cofnięcie zostawia zapisany sposób podpisu w wierszu', B.get('Zlozone').w[1][8] === 'cofnieto' && B.get('Zlozone').w[1][9] === 'reczny');
+  zl('12345', 'haslo123', { sposob_podpisu: 'gov' });      // znów złożone
+  { const S = swiezy(); const sh = S.wywolaj('_zakladka(SpreadsheetApp.getActiveSpreadsheet(), ZAKLADKA_ZLOZONE, NAGLOWKI_ZLOZONE)'); sh.w.length = 0; sh.appendRow(['Miesiac', 'Kod', 'Imie i nazwisko', 'Kiedy', 'Plikow', 'Skrot paczki (SHA-256)', 'Sposob', 'Razy', 'Status']); sh.appendRow(['202610', '12345', 'Jan', new Date(), 3, SK, 'folder', 1, 'zlozono']); sh.kolumny = 9;
+    S.post({ akcja: 'zlozono', kod: '12345', op: 'zloz', miesiac: '202611', liczba: 3, skrot: SK, sposob: 'plik', sposob_podpisu: 'gov' }, H1);
+    ok('zakładka sprzed zmiany (9 kolumn, stare wiersze): kolumna „Podpis” dopisana, stary wiersz zostaje z pustym podpisem, nowy ma wartość', sh.getMaxColumns() >= 10 && sh.w[0][9] === 'Podpis' && (sh.w[1][9] ?? '') === '' && sh.w[2][9] === 'gov', JSON.stringify(sh.w.map(r => r.slice(6)))); }
+  { const r = B.wywolaj('odswiezPodsumowanie()'); const w = B.get('Podsumowanie').w;
+    ok('podsumowanie: nagłówek i jeden miesiąc (2026-11) z liczbami: 3 osoby, gov.pl 1, odręcznie 1, brak danych 1; wysyłka: folder 1, plik 1, otwarcie poczty 1', r.miesiecy === 1 && w[0][0] === 'Miesiac' && w[1][0] === '2026-11' && w[1][1] === 3 && w[1][2] === 1 && w[1][3] === 1 && w[1][4] === 1 && w[1][5] === 1 && w[1][6] === 1 && w[1][7] === 1 && w[1][8] === 0, JSON.stringify(w)); }
+  { B.post({ akcja: 'zlozono', kod: '44444', op: 'cofnij', miesiac: '202611' }, { haslo: 'haslo444' }); B.wywolaj('odswiezPodsumowanie()'); const w = B.get('Podsumowanie').w;
+    ok('wysyłka cofnięta nie jest liczona w podsumowaniu (2 osoby, odręcznie 0)', w[1][1] === 2 && w[1][3] === 0, JSON.stringify(w[1])); }
+  { B.wywolaj('odswiezKompletnosc()'); ok('odswiezKompletnosc() odświeża też „Podsumowanie” (jeden wyzwalacz czasowy wystarcza)', !!B.get('Podsumowanie') && B.get('Podsumowanie').w.length >= 2); }
+  ok('podsumowanie: same wartości, żadnych formuł', B.formuly().length === 0);
+}
 process.exit(kod);

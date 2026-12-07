@@ -10,6 +10,8 @@ const odczyt = v => (typeof v === 'string' && v.charAt(0) === "'" ? v.slice(1) :
 class Zakladka {
   constructor(nazwa) { this.nazwa = nazwa; this.w = []; this.formaty = {}; }
   getLastRow() { return this.w.length; }
+  getMaxColumns() { return this.kolumny ?? 26; }      // jak Arkusz: nowa zakładka ma 26 kolumn; test może ustawić 9, by sprawdzić dopisywanie kolumny
+  insertColumnsAfter(po, ile) { this.kolumny = (this.kolumny ?? 26) + ile; }
   appendRow(r) { this.w.push(r.slice()); }
   setFrozenRows() {}
   deleteRow(n) { this.w.splice(n - 1, 1); }
@@ -17,14 +19,15 @@ class Zakladka {
   getDataRange() { const t = this; return { getValues: () => t.w.map(r => r.map(odczyt)) }; }
   getRange(r, c, nr = 1, nc = 1) {
     const t = this;
-    return {
+    const o = {
       getValues: () => { const o = []; for (let i = 0; i < nr; i++) { const x = []; for (let j = 0; j < nc; j++) x.push(odczyt((t.w[r - 1 + i] || [])[c - 1 + j] ?? '')); o.push(x); } return o; },
       getValue: () => odczyt((t.w[r - 1] || [])[c - 1] ?? ''),
       setValues: v => { v.forEach((rz, i) => rz.forEach((x, j) => { t.w[r - 1 + i] = t.w[r - 1 + i] || []; t.w[r - 1 + i][c - 1 + j] = x; })); },
-      setValue: x => { t.w[r - 1] = t.w[r - 1] || []; t.w[r - 1][c - 1] = x; },
-      setFontWeight() {},
-      setNumberFormat: f => { t.formaty[r + ',' + c] = f; },
+      setValue: x => { t.w[r - 1] = t.w[r - 1] || []; t.w[r - 1][c - 1] = x; return o; },      // jak w Arkuszu: zwraca zakres (łączenie wywołań)
+      setFontWeight() { return o; },
+      setNumberFormat: f => { t.formaty[r + ',' + c] = f; return o; },
     };
+    return o;
   }
 }
 const sha256hex = s => crypto.createHash('sha256').update(s, 'utf8').digest('hex');

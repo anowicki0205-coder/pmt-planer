@@ -615,7 +615,7 @@ Część backend / silnik / program / CI — zrobiona (każdy pakiet z recenzją
 - Zostaje: ktoś, kto nie otwierał programu od 11.11 (samoodświeżanie z PR #18), zobaczy nową wersję dopiero przy drugim uruchomieniu.
 - Testy: testy/aktualizacja_app.js (6 nowych kontroli: brak pytania zaraz po otwarciu, jedno pytanie po godzinie, brak powtórek w tej samej godzinie, focus, ukryta karta, powrót na widoczną).
 
-## Chmurka nad oknem logowania: „odśwież na twardo (Ctrl + F5)” (7.12) — NIE wdrożone
+## DelegAI przed logowaniem: „odśwież na twardo (Ctrl + F5)” + „jak mieć program na pulpicie” (7.12) — NIE wdrożone
 - Prośba właściciela: przed logowaniem każdy ma zrobić twarde odświeżenie (Ctrl + F5, na laptopie Fn + Ctrl + F5), żeby było pewne, że pracuje na najnowszej wersji.
 - js/odswiezanie.js (+ styl w css/chmurka.css, podpięcie w js/aplikacja.js PRZED oknem logowania): chmurka nad oknem logowania z ogonkiem do okna, w stylu chmurki przy gov.pl. Dwa stany:
   • strona otwarta zwykle (z kopii w pamięci przeglądarki — service worker; może to być starsza wersja): „ZANIM SIĘ ZALOGUJESZ — odśwież stronę na twardo: Ctrl + F5; na laptopie, gdy to nie działa: Fn + Ctrl + F5” (Mac: Cmd + Shift + R);
@@ -627,3 +627,5 @@ Część backend / silnik / program / CI — zrobiona (każdy pakiet z recenzją
 - Testy: testy/odswiezanie_app.js (13: pierwsze wejście, zwykłe otwarcie, twarde odświeżenie przez Page.reload ignoreCache, położenie, ✕, rośnięcie okna i powrót, reset hasła, po zalogowaniu, niskie okno, Mac, telefon).
   Regresja: logowanie_app (38), logowanie_uklad (18), menu_konta_uklad (3), aktualizacja_app (11) — OK. logowanie_auto.js pada w kroku „brak sieci po automacie” TAK SAMO na wersji wdrożonej (bez tej zmiany):
   test z 29.10 nie zna zasady z 3.11 „nieznane hasło — automat najwyżej raz na ekran logowania” (ochrona limitu prób). Do poprawy w teście, nie w programie.
+- ZMIANA po uwadze właściciela („czarna chmurka nie pasuje”): zamiast osobnej chmurki bąbel DelegAI — ten sam szklany wygląd co jego powitanie, z awatarem („Cześć! Jestem DelegAI. Zanim się zalogujesz: …”). Dodana rozwijana instrukcja „Jak mieć program na pulpicie?”
+  (Edge/Chrome: ikona „Zainstaluj” w pasku adresu albo menu → Zainstaluj jako aplikację, zaznaczyć skrót na pulpicie; inne przeglądarki: użyć Edge/Chrome). Gdy bąbel po rozwinięciu nie mieści się nad ani pod oknem, staje obok niego.

@@ -2661,7 +2661,7 @@ async function start() {
   try { indexedDB.deleteDatabase('/home/pyodide'); } catch (e) { /* bez IndexedDB nie ma czego kasować */ }      // dawna, JAWNA pamięć silnika (IDBFS) — teraz jest w zaszyfrowanym magazynie konta
   dostep.rozgrzej();
   /* chmurka nad oknem logowania: „odśwież na twardo (Ctrl + F5)” albo „✓ najnowsza wersja” (js/odswiezanie.js) — PRZED oknem logowania, które zaraz poniżej czeka na hasło */
-  zainstalujRadeOdswiezenia({ doc, arkTlo, arkTresc, arkusz: $('#arkusz') }).odswiez();
+  zainstalujRadeOdswiezenia({ doc, arkTlo, arkTresc, arkusz: $('#arkusz'), ik }).odswiez();
   let kom = ''; try { kom = sessionStorage.getItem('pmt-dostep-komunikat') || ''; sessionStorage.removeItem('pmt-dostep-komunikat'); } catch (e) { /* bez pamięci karty */ }
   let sesja = null, ocena = dostep.ocenaSesji();
   if (dostep.kodAktywny() && !ocena.wazna) { await dostep.puls(); ocena = dostep.ocenaSesji(); }   // po długiej przerwie najpierw próbujemy odnowić kontakt z serwerem

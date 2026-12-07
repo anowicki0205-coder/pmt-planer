@@ -241,10 +241,11 @@ export async function skrotPaczki(paczka) {
 function wKolejceZlozen(kod, miesiac, wpis) {
   const d = stan(); d.zlozone = d.zlozone || {}; d.zlozone[kod] = d.zlozone[kod] || {}; d.zlozone[kod][miesiac] = wpis; zapisz(d);
 }
+// pole „sposob_podpisu” (gov / reczny), a nie „podpis”: w każdym zapytaniu „podpis” to podpis aplikacji (HMAC)
 /** Zgłasza wysłanie dokumentów miesiąca. Nie rzuca błędów; zwraca true, gdy kolejka jest pusta. */
-export function zglosZlozenie(rok, mies, { liczba, skrot, sposob }) {
+export function zglosZlozenie(rok, mies, { liczba, skrot, sposob, podpis }) {
   const kod = stan().kod; if (!kod) return Promise.resolve(false);
-  wKolejceZlozen(kod, miesiacRejestru(rok, mies), { op: 'zloz', liczba: Math.max(1, Math.min(60, Math.floor(Number(liczba)) || 1)), skrot: String(skrot || ''), sposob: SPOSOBY_ZLOZENIA.includes(sposob) ? sposob : 'plik' });
+  wKolejceZlozen(kod, miesiacRejestru(rok, mies), { op: 'zloz', liczba: Math.max(1, Math.min(60, Math.floor(Number(liczba)) || 1)), skrot: String(skrot || ''), sposob: SPOSOBY_ZLOZENIA.includes(sposob) ? sposob : 'plik', podpis: podpis === 'gov' || podpis === 'reczny' ? podpis : '' });      // podpis: jak użytkownik podpisał (gov.pl / odręcznie) — do statystyk administratora, bez dokumentów
   return wyslijZlozone();
 }
 /** Zgłasza cofnięcie wysłania („Cofnij wysłanie”). */
@@ -260,7 +261,7 @@ async function zlozoneWlasciwe() {
   const kod = stan().kod; if (!gotowyDoRejestru(kod)) return false;
   for (const miesiac of Object.keys((stan().zlozone || {})[kod] || {})) {
     const w = stan().zlozone[kod][miesiac]; if (!w) continue;
-    let odp; try { odp = await wyslij({ akcja: 'zlozono', op: w.op, kod, miesiac, ...(w.op === 'zloz' ? { liczba: w.liczba, skrot: w.skrot, sposob: w.sposob } : {}) }, 20000); } catch (e) { return false; }
+    let odp; try { odp = await wyslij({ akcja: 'zlozono', op: w.op, kod, miesiac, ...(w.op === 'zloz' ? { liczba: w.liczba, skrot: w.skrot, sposob: w.sposob, ...(w.podpis ? { sposob_podpisu: w.podpis } : {}) } : {}) }, 20000); } catch (e) { return false; }
     const przejsciowy = !odp || (odp.status === 'blad' && /zajety|serwera/i.test(String(odp.opis || '')));
     if (odp && odp.status === 'odmowa') { skrotNieaktualny = kod; return false; }
     if (przejsciowy) return false;

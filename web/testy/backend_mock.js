@@ -57,7 +57,7 @@ class BackendMock {
   /** Jak obsluzZlozono w .gs: podpis hasłem, jeden wpis na osobę i miesiąc (zloz zastępuje i zwiększa „razy”, cofnij zmienia status); this.zlozone[„RRRRMM|kod”] = wpis; this.zapytaniaZlozono zbiera zgłoszenia. */
   zlozono(d) {
     const kod = String(d.kod || ''), u = this.uzytkownicy[kod]; this.zlozone = this.zlozone || {};
-    this.zapytaniaZlozono = (this.zapytaniaZlozono || []).concat([{ op: d.op, kod, miesiac: d.miesiac, liczba: d.liczba, skrot: d.skrot, sposob: d.sposob }]);
+    this.zapytaniaZlozono = (this.zapytaniaZlozono || []).concat([{ op: d.op, kod, miesiac: d.miesiac, liczba: d.liczba, skrot: d.skrot, sposob: d.sposob, sposob_podpisu: d.sposob_podpisu, pola: Object.keys(d).sort().join(',') }]);
     if (!u || !this.hasloOk(d, u)) { this.zapisz(kod || '?', 'zlozono_odmowa'); return { status: 'odmowa' }; }
     if (u.wazne_do < iso(new Date())) return { status: 'wygasla' };
     if (this.zlozonoBlad) return { status: 'blad', opis: 'Serwer zajety — sprobuj ponownie za chwile' };

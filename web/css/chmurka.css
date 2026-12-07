@@ -45,10 +45,11 @@
 .odsw-rada .odsw-fn{display:block;margin-top:.35rem;font-size:.82rem;color:var(--t3)}
 .odsw-rada kbd{display:inline-block;min-width:1.6em;padding:0 .45em;border-radius:6px;background:var(--k12);box-shadow:inset 0 0 0 1px var(--k12),0 1px 0 var(--k12);
   font:600 .82rem/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;text-align:center;color:var(--t1)}
-.odsw-rada .odsw-pulpit{display:block;margin:.7rem 0 0 2.6rem;padding:0;font:inherit;font-size:.88rem;font-weight:600;color:var(--mieta);background:none;border:0;cursor:pointer;text-align:left}
-.odsw-rada .odsw-pulpit:hover,.odsw-rada .odsw-pulpit:focus-visible{text-decoration:underline}
-.odsw-rada .odsw-instal{margin:.45rem 0 0 2.6rem}
+.odsw-rada .odsw-pulpit-ik{background:linear-gradient(135deg,var(--cyan),var(--mieta))}
+.odsw-rada[data-stan="pulpit"] .ai-wita-t{font-size:1rem}
 .odsw-rada .odsw-kroki{margin:0 0 .4rem;padding-left:1.15rem;font-size:.88rem;line-height:1.45;color:var(--t2)}
 .odsw-rada .odsw-kroki li{margin:.2rem 0}
-.odsw-rada[data-kierunek="bok"] .ai-ogon{display:none}
+/* ogonki okien z boku okna logowania (nad/pod mają je z rozmowa.css) */
+.odsw-rada[data-kierunek="prawo"] .ai-ogon{left:-7px;right:auto;bottom:auto;top:clamp(18px,calc(var(--ai-oy,50%) - 7px),calc(100% - 32px));clip-path:polygon(0 0,0 100%,100% 100%)}
+.odsw-rada[data-kierunek="lewo"] .ai-ogon{left:auto;right:-7px;bottom:auto;top:clamp(18px,calc(var(--ai-oy,50%) - 7px),calc(100% - 32px));clip-path:polygon(0 0,100% 0,100% 100%)}
 .odsw-rada .odsw-nb{white-space:nowrap}

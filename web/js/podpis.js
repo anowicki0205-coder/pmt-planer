@@ -1002,7 +1002,7 @@ export function zainstalujPodpis(k) {
   /** „Kto złożył”: zgłasza administratorowi samo zdarzenie (miesiąc, liczba plików, skrót paczki, sposób) — w tle, bez czekania i bez błędów dla użytkownika. Dokumenty nie opuszczają urządzenia tą drogą. */
   function zglosWyslanie() {
     const p = paczkaInfo, { rok, mies } = M(); if (!p || !p.blob || !k.zglosZlozenie) return;
-    k.skrotPaczki(p.blob).then(skrot => k.zglosZlozenie(rok, mies, { liczba: p.liczba, skrot, sposob: p.sposob })).catch(() => { /* zgłoszenie nie może zepsuć wysyłki */ });
+    k.skrotPaczki(p.blob).then(skrot => k.zglosZlozenie(rok, mies, { liczba: p.liczba, skrot, sposob: p.sposob, podpis: sposobPodpisuTeraz() })).catch(() => { /* zgłoszenie nie może zepsuć wysyłki */ });
   }
 
   /* ---------------------------------- zdarzenia ---------------------------------- */

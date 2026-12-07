@@ -1,4 +1,5 @@
-// DelegAI przed logowaniem: bąbel nad oknem logowania (ten sam szklany wygląd co powitanie DelegAI, z jego awatarem) z dwiema wskazówkami (prośba właściciela 7.12):
+// DelegAI przed logowaniem: DWA osobne okna nad ekranem logowania (od 7.12, na prośbę właściciela: instrukcja instalacji była mało widoczna pod linkiem) —
+// pierwsze o twardym odświeżeniu, drugie o instalacji jako programu; bąbel nad oknem logowania (ten sam szklany wygląd co powitanie DelegAI, z jego awatarem) z dwiema wskazówkami (prośba właściciela 7.12):
 //  1) „odśwież stronę na twardo (Ctrl + F5; na laptopie Fn + Ctrl + F5)”, żeby każdy pracował na najnowszej wersji. Strona wie, skąd się wzięła: zwykłe otwarcie idzie z kopii w pamięci przeglądarki
 //     (service worker — może być starsza), a twarde odświeżenie i pierwsze wejście ładują ją prosto z sieci (navigator.serviceWorker.controller pusty) — wtedy bąbel mówi „✓ masz najnowszą wersję”;
 //  2) „jak mieć program na pulpicie” — rozwijana, krótka instrukcja instalacji strony jako aplikacji (Edge / Chrome; w innych przeglądarkach podpowiedź, by użyć Edge albo Chrome).
@@ -25,42 +26,59 @@ export function instrukcjaInstalacji(pr = przegladarka()) {
   return '<p class="ai-wita-o">Tę przeglądarkę trudno zamienić w program na pulpicie. Otwórz stronę w <b>Microsoft Edge</b> (jest w Windows) albo <b>Google Chrome</b> — tam jest to jedno kliknięcie ikony „Zainstaluj” w pasku adresu, a program działa też w pełni (zapis w folderze „delegacje”).</p>';
 }
 
+/** Treść osobnego okna o instalacji (zawsze rozwinięte). */
+export function trescPulpitu(pr = przegladarka()) {
+  return `<p class="ai-wita-t">Chcesz mieć program na pulpicie?</p>${instrukcjaInstalacji(pr)}`;
+}
+
+/** Dwa OSOBNE okna DelegAI nad ekranem logowania (obydwa od razu widoczne, każde z własnym ✕): #odsw-rada — twarde odświeżenie, #odsw-pulpit — instalacja jako program. */
 export function zainstalujRadeOdswiezenia({ doc = document, arkTlo, arkTresc, arkusz, ik = () => '' }) {
   if (!arkTlo || !arkTresc || !arkusz) return { odswiez() {} };
   const dotyk = () => matchMedia('(pointer:coarse)').matches;
-  const swieza = zSieci(), tresc = trescRady({ swieza, mac: czyMac() });
-  let el = null, schowana = false, instalacja = false;
-  const widoczna = () => !schowana && !dotyk() && arkTlo.classList.contains('otwarty') && arkTlo.classList.contains('dostep') && !!arkTresc.querySelector('#dz-form');
-  const html = () => `<div class="pod" aria-hidden="true"></div><i class="ai-ogon" aria-hidden="true"></i><div class="w"><button type="button" class="ai-wita-x" aria-label="Zamknij">${ik('i-zamknij')}</button>
-    <div class="odsw-wiersz"><span class="ai-av" aria-hidden="true">${ik('i-rozmowa')}</span><div>${tresc.html}</div></div>
-    <button type="button" class="odsw-pulpit" aria-expanded="${instalacja}">${instalacja ? '▾' : '▸'} Jak mieć program na pulpicie?</button>${instalacja ? `<div class="odsw-instal">${instrukcjaInstalacji()}</div>` : ''}</div>`;
-  function ustaw() {
-    if (!el) return;
-    const r = arkusz.getBoundingClientRect(), M = 12, OD = 16, w = Math.min(430, innerWidth - 2 * M); el.style.width = w + 'px';
-    const h = el.offsetHeight, lewo = Math.max(M, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - M));
-    let gora, kier;
-    if (r.top - OD - h >= M) { gora = r.top - OD - h; kier = 'nad'; }
-    else if (r.bottom + OD + h <= innerHeight - M) { gora = r.bottom + OD; kier = 'pod'; }
-    else {      // ani nad, ani pod (np. po rozwinięciu instrukcji): obok okna, tam na komputerze jest miejsce; ogonek wtedy znika
-      const wolneL = r.left - OD - M, wolneP = innerWidth - r.right - OD - M, szer = Math.max(wolneL, wolneP);
-      if (szer < 280) { el.classList.add('schowana'); return; }      // bardzo wąskie i niskie okno: bąbel nie może zasłonić logowania
-      const sw = Math.min(w, szer); el.style.width = sw + 'px'; const hb = el.offsetHeight;
-      el.classList.remove('schowana'); el.dataset.kierunek = 'bok'; el.dataset.strona = 'bok';
-      Object.assign(el.style, { left: (wolneP >= wolneL ? r.right + OD : r.left - OD - sw) + 'px', top: Math.max(M, Math.min(r.top + r.height / 2 - hb / 2, innerHeight - hb - M)) + 'px' }); return;
+  const swieza = zSieci(), rada = trescRady({ swieza, mac: czyMac() });
+  const okna = {
+    rada: { id: 'odsw-rada', el: null, schowane: false, stan: rada.stan, awatar: true, tresc: () => rada.html, kolejnosc: ['nad', 'pod', 'prawo', 'lewo'] },
+    pulpit: { id: 'odsw-pulpit', el: null, schowane: false, stan: 'pulpit', awatar: false, tresc: () => trescPulpitu(), kolejnosc: ['prawo', 'lewo', 'pod', 'nad'] },
+  };
+  const widoczne = () => !dotyk() && arkTlo.classList.contains('otwarty') && arkTlo.classList.contains('dostep') && !!arkTresc.querySelector('#dz-form');
+  const nachodzi = (a, b) => !(a.bottom <= b.top || a.top >= b.bottom || a.right <= b.left || a.left >= b.right);
+  const html = o => `<div class="pod" aria-hidden="true"></div><i class="ai-ogon" aria-hidden="true"></i><div class="w"><button type="button" class="ai-wita-x" aria-label="Zamknij">${ik('i-zamknij')}</button>
+    ${o.awatar ? `<div class="odsw-wiersz"><span class="ai-av" aria-hidden="true">${ik('i-rozmowa')}</span><div>${o.tresc()}</div></div>` : `<div class="odsw-wiersz"><span class="ai-av odsw-pulpit-ik" aria-hidden="true">${ik('i-pobierz')}</span><div>${o.tresc()}</div></div>`}</div>`;
+  /** Ustawia okno w pierwszym miejscu z listy, które się mieści i nie nachodzi na okno logowania ani na inne okno; brak miejsca → schowane. */
+  function ustaw(o, zajete) {
+    const el = o.el, r = arkusz.getBoundingClientRect(), M = 12, OD = 16, W = Math.min(o === okna.rada ? 430 : 360, innerWidth - 2 * M);
+    for (const k of o.kolejnosc) {
+      let w = W, lewo, gora;
+      el.style.width = w + 'px';
+      if (k === 'prawo' || k === 'lewo') { const wolne = k === 'prawo' ? innerWidth - r.right - OD - M : r.left - OD - M; if (wolne < 250) continue; w = Math.min(W, wolne); el.style.width = w + 'px'; }
+      const h = el.offsetHeight;
+      if (k === 'nad') { if (r.top - OD - h < M) continue; gora = r.top - OD - h; lewo = r.left + r.width / 2 - w / 2; }
+      else if (k === 'pod') { if (r.bottom + OD + h > innerHeight - M) continue; gora = r.bottom + OD; lewo = r.left + r.width / 2 - w / 2; }
+      else { lewo = k === 'prawo' ? r.right + OD : r.left - OD - w; gora = r.top + r.height / 2 - h / 2; }
+      lewo = Math.max(M, Math.min(lewo, innerWidth - w - M)); gora = Math.max(M, Math.min(gora, innerHeight - h - M));
+      const pr = { left: lewo, right: lewo + w, top: gora, bottom: gora + h };
+      if (nachodzi(pr, r) || zajete.some(z => nachodzi(pr, z))) continue;
+      el.classList.remove('schowana'); Object.assign(el.style, { left: lewo + 'px', top: gora + 'px' });
+      el.dataset.kierunek = k; el.style.setProperty('--ai-ox', (r.left + r.width / 2 - lewo) + 'px'); el.style.setProperty('--ai-oy', (r.top + r.height / 2 - gora) + 'px');
+      zajete.push(pr); return;
     }
-    el.classList.remove('schowana'); Object.assign(el.style, { left: lewo + 'px', top: gora + 'px' });
-    el.dataset.kierunek = kier; el.dataset.strona = kier === 'nad' ? 'gora' : 'dol'; el.style.setProperty('--ai-ox', (r.left + r.width / 2 - lewo) + 'px');
+    el.classList.add('schowana');
   }
-  function rysuj() { el.innerHTML = html(); el.querySelector('.ai-wita-x').addEventListener('click', () => { schowana = true; odswiez(); }); el.querySelector('.odsw-pulpit').addEventListener('click', () => { instalacja = !instalacja; rysuj(); ustaw(); }); }
   function odswiez() {
-    if (!widoczna()) { if (el) { el.remove(); el = null; } return; }
-    if (!el) { el = doc.createElement('div'); el.id = 'odsw-rada'; el.className = 'ai-wita odsw-rada szklo dym'; el.dataset.stan = tresc.stan; el.setAttribute('role', 'note'); rysuj(); doc.body.appendChild(el); }
-    ustaw();
+    const zajete = [];
+    for (const o of Object.values(okna)) {
+      if (!widoczne() || o.schowane) { if (o.el) { o.el.remove(); o.el = null; } continue; }
+      if (!o.el) {
+        o.el = doc.createElement('div'); o.el.id = o.id; o.el.className = 'ai-wita odsw-rada szklo dym'; o.el.dataset.stan = o.stan; o.el.setAttribute('role', 'note'); o.el.innerHTML = html(o);
+        o.el.querySelector('.ai-wita-x').addEventListener('click', () => { o.schowane = true; odswiez(); }); doc.body.appendChild(o.el);
+      }
+      ustaw(o, zajete);
+    }
   }
+  const przelicz = () => { if (okna.rada.el || okna.pulpit.el) odswiez(); };
   new MutationObserver(odswiez).observe(arkTlo, { attributes: true, attributeFilter: ['class'] });
   new MutationObserver(odswiez).observe(arkTresc, { childList: true });
-  if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (el) ustaw(); }).observe(arkusz);
-  addEventListener('resize', () => { if (el) ustaw(); });
-  arkusz.addEventListener('transitionend', () => { if (el) ustaw(); }); arkusz.addEventListener('animationend', () => { if (el) ustaw(); });
-  return { odswiez, stan: () => tresc.stan };
+  if (typeof ResizeObserver === 'function') new ResizeObserver(przelicz).observe(arkusz);
+  addEventListener('resize', przelicz); arkusz.addEventListener('transitionend', przelicz); arkusz.addEventListener('animationend', przelicz);
+  return { odswiez, stan: () => rada.stan };
 }

@@ -466,4 +466,52 @@ const F = '=IMPORTXML("https://zly.example/?"&JOIN(",";Uzytkownicy!A:N);"//a")';
     S.post({ akcja: 'zlozono', kod: '12345', op: 'zloz', miesiac: M0, liczba: 1, skrot: SK, sposob: 'plik' }, H1);
     ok('arkusz „Zlozone” po przekroczeniu 4000 wierszy odrzuca wpisy starsze niż 24 miesiące', S.get('Zlozone').w.length < 100 && S.get('Zlozone').w.some(r => r[1] === '12345'), String(S.get('Zlozone').w.length)); }
 }
+/* ---- 18. pogoda dla DelegAI (akcja „pogoda”): prognoza MET Norway na trasach, przez skrypt (User-Agent, pamięć 3 h) ---- */
+{
+  const H1 = { haslo: 'haslo123' }, RADOM = [51.4027, 21.1471], KIELCE = [50.8661, 20.6286], LUBLIN = [51.2465, 22.5684];
+  const START = Date.UTC(2026, 11, 6, 21, 30);      // atrapa liczy czas polski jako UTC+2: 6.12 23:30
+  const B = swiezy({ start: START });
+  const pg = (punkty, o = H1, kodu = '12345', S = B) => S.post({ akcja: 'pogoda', kod: kodu, punkty }, o);
+  const r1 = pg([RADOM, KIELCE, LUBLIN]);
+  ok('trzy punkty: prognoza dla każdego (doby czasu polskiego), źródło MET Norway, bez „limit”', r1.status === 'ok' && r1.limit === false && r1.zrodlo === 'MET Norway' && r1.punkty.length === 3 && r1.punkty.every(p => p && p.dni.length >= 9 && p.dni.length <= 10), JSON.stringify(r1).slice(0, 200));
+  const d0 = r1.punkty[0].dni;
+  ok('każda doba: data RRRR-MM-DD po kolei, tmin ≤ tmax (całe stopnie), opad ≥ 0 (0,1 mm), wiatr w m/s, symbol bez „_day/_night”', d0.every((d, i) => /^\d{4}-\d\d-\d\d$/.test(d.data) && (i === 0 || d.data > d0[i - 1].data) && Number.isInteger(d.tmin) && d.tmin <= d.tmax && d.opad >= 0 && Number.isInteger(d.wiatr) && /^[a-z]+$/.test(d.symbol)), JSON.stringify(d0.slice(0, 2)));
+  const z0 = B.met.zapytania[0];
+  ok('zapytanie do MET przedstawia aplikację (User-Agent z nazwą i kontaktem) i ma współrzędne zaokrąglone do 0,01°', B.met.zapytania.length === 3 && /^PMT-Planer\/[\d.]+ \S+/.test(z0.headers['User-Agent']) && /compact\?lat=51\.40&lon=21\.15$/.test(z0.url) && z0.muteHttpExceptions === true, z0.url + ' | ' + z0.headers['User-Agent']);
+  const n1 = B.met.zapytania.length; const r2 = pg([[51.4031, 21.1469], KIELCE]);
+  ok('ten sam punkt (także przesunięty o kilkadziesiąt metrów) wraca z pamięci skryptu — MET nie jest pytany drugi raz', B.met.zapytania.length === n1 && JSON.stringify(r2.punkty[0]) === JSON.stringify(r1.punkty[0]));
+  { B.dodajUzytkownika('44444', 'Piotr Inny', 'mazowieckie', '2099-12-31', '', 'haslo444'); const r = pg([LUBLIN], { haslo: 'haslo444' }, '44444');
+    ok('prognoza jednej okolicy służy wszystkim: inny użytkownik dostaje ją z pamięci, bez zapytania do MET', r.status === 'ok' && !!r.punkty[0] && B.met.zapytania.length === n1); }
+  B.dalej(3 * 3600 * 1000 + 1000); pg([RADOM]);
+  ok('po 3 godzinach (warunek MET) prognoza pobiera się na nowo', B.met.zapytania.length === n1 + 1);
+  { const z = B.blokada.zwolnien; B.met.zwolnieniaPrzyWywolaniu.length = 0; pg([[52.23, 21.01]]);
+    ok('blokada skryptu zwolniona PRZED zapytaniem do MET (logowanie innych nie czeka) i tylko raz', B.met.zwolnieniaPrzyWywolaniu[0] === z + 1 && B.blokada.zwolnien === z + 1, `${B.met.zwolnieniaPrzyWywolaniu[0]} / ${z} / ${B.blokada.zwolnien}`); }
+  const nOdm = B.met.zapytania.length;
+  for (const [opis, o, kodu] of [['sam kod, bez podpisu hasłem', {}, '12345'], ['zły podpis hasłem', { haslo: 'zle-haslo' }, '12345'], ['nieznany kod', H1, '99999'], ['cudze hasło', H1, '22222']]) {
+    const r = pg([[50.1, 20.1]], o, kodu); ok(`odmowa bez prognozy: ${opis}`, r.status === 'odmowa' && !('punkty' in r), JSON.stringify(r)); }
+  ok('konto wygasłe dostaje „wygasla”, a MET nie jest pytany', pg([[50.1, 20.1]], H1, '33333').status === 'wygasla' && B.met.zapytania.length === nOdm);
+  for (const [opis, punkty] of [['poza Polską (Berlin)', [[52.52, 13.405]]], ['poza Polską (Wiedeń)', [[48.21, 16.37]]], ['pusta lista', []], ['za dużo punktów (13)', Array.from({ length: 13 }, (_, i) => [51 + i * 0.1, 21])],
+    ['punkt nie jest parą liczb', [[51.4]]], ['współrzędne jako napisy', [['51.4', '21.1']]], ['NaN', [[NaN, 21]]], ['nie tablica', 'Radom']]) {
+    const r = pg(punkty); ok(`błąd zamiast zapytania do MET: ${opis}`, r.status === 'blad' && B.met.zapytania.length === nOdm, JSON.stringify(r).slice(0, 90)); }
+  ok('współrzędne nie trafiają do arkusza ani do dziennika (tylko liczba punktów)', !JSON.stringify([...B.zak.values()].map(z => z.w)).match(/51\.40|21\.15|50\.87|20\.63|22\.57/) && B.get('Log').w.some(r => r[2] === 'pogoda' && /punktow/.test(r[3])));
+  { // doby czasu polskiego z dokładnej serii: 7.12 co godzinę, 8.12 co 6 h (jak w prawdziwym API)
+    const S = swiezy({ start: START }), ts = [], wpis = (lokalna, temp, wiatr, b1, b6) => { const t = { time: new Date(Date.UTC(2026, 11, 7, 0) + (lokalna - 2) * 3600000).toISOString().replace('.000', ''), data: { instant: { details: { air_temperature: temp, wind_speed: wiatr } } } }; if (b1) t.data.next_1_hours = b1; if (b6) t.data.next_6_hours = b6; ts.push(t); };
+    for (let h = 0; h < 24; h++) wpis(h, -3 + h * 7 / 23, h === 15 ? 9.4 : 2, { summary: { symbol_code: h === 10 ? 'lightsnow_day' : 'cloudy' }, details: { precipitation_amount: h >= 6 && h <= 9 ? 0.5 : 0 } }, { summary: { symbol_code: h === 10 ? 'lightsnow_day' : 'cloudy' }, details: { precipitation_amount: 3 } });
+    [[24, 1, 1.0, 'rain'], [30, 2, 2.0, 'rain'], [36, 5, 0, 'cloudy'], [42, 3, 0.5, 'fog']].forEach(([h, t, o, sym]) => wpis(h, t, 4, null, { summary: { symbol_code: sym }, details: { precipitation_amount: o } }));
+    S.met.odpowiedz = () => ({ kod: 200, tresc: JSON.stringify({ properties: { timeseries: ts } }) });
+    const r = pg([RADOM], H1, '12345', S), [a, b] = r.punkty[0].dni;
+    ok('doba co godzinę: tmin/tmax z całej doby, opad = suma bloków 1-godzinnych (bez podwójnego liczenia 6-godzinnych), najsilniejszy wiatr, symbol z 10:00', a.data === '2026-12-07' && a.tmin === -3 && a.tmax === 4 && a.opad === 2 && a.wiatr === 9 && a.symbol === 'lightsnow', JSON.stringify(a));
+    ok('doba co 6 h: opad = suma bloków 6-godzinnych (ostatni też), symbol z bloku najbliżej 10:00 (12:00 → „cloudy”)', b.data === '2026-12-08' && b.opad === 3.5 && b.tmin === 1 && b.tmax === 5 && b.symbol === 'cloudy', JSON.stringify(b)); }
+  { const S = swiezy({ start: START }); S.met.wyjatek = true; const r = pg([RADOM, KIELCE], H1, '12345', S);
+    ok('wyczerpany limit UrlFetchApp (albo brak uprawnienia) → status ok, limit:true, punkty null, bez błędu serwera', r.status === 'ok' && r.limit === true && r.punkty.every(x => x === null), JSON.stringify(r)); }
+  { const S = swiezy({ start: START }); S.met.odpowiedz = la => la > 51 ? { kod: 429, tresc: 'Too many' } : { kod: 500, tresc: 'oops' }; const r = pg([RADOM, KIELCE], H1, '12345', S);
+    ok('MET odmawia (429) → limit:true i null; błąd MET (500) → null bez „limit”; nic nie trafia do pamięci', r.status === 'ok' && r.limit === true && r.punkty[0] === null && r.punkty[1] === null && ![...S.pamiec.keys()].some(k => k.startsWith('pg:5')), JSON.stringify(r));
+    S.met.odpowiedz = () => ({ kod: 200, tresc: '<html>nie JSON</html>' }); const r2 = pg([LUBLIN], H1, '12345', S);
+    ok('odpowiedź MET, która nie jest prognozą (np. strona HTML) → null, bez błędu serwera', r2.status === 'ok' && r2.punkty[0] === null); }
+  { const S = swiezy({ start: START }); const por = od => pg(Array.from({ length: 12 }, (_, i) => [50 + (od + i) * 0.02, 20]), H1, '12345', S);
+    const wyn = [0, 12, 24, 36, 48, 60, 72].map(por);
+    ok('limit na konto (80 nowych punktów w oknie 6 h): sześć zapytań po 12 policzone, z siódmego tylko 8, reszta null i limit:true', wyn.slice(0, 6).every(r => r.limit === false && r.punkty.every(Boolean)) && wyn[6].limit === true && wyn[6].punkty.filter(Boolean).length === 8 && S.met.zapytania.length === 80, `${S.met.zapytania.length}`); }
+  { const S = swiezy({ start: START }); const dni = S.wywolaj('autoryzujPogode()');
+    ok('autoryzujPogode() w edytorze: jedno zapytanie (Radom) z User-Agent, zwraca doby prognozy', Array.isArray(dni) && dni.length >= 9 && S.met.zapytania.length === 1 && /PMT-Planer/.test(S.met.zapytania[0].headers['User-Agent'])); }
+}
 process.exit(kod);

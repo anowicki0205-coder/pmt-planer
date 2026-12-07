@@ -1561,7 +1561,11 @@ function kontekstRozmowy() {
     }
     plan = { przyklad: !!P.przyklad, okolica: P.okolica || '', dni: P.przyklad && dni.length ? [{ ...dni[0], data: dzis }] : dni };      // przykład: jego pierwszy dzień jest „dzisiaj” — tak jak na kaflu „Dziś”
   }
-  return { dzis, imie: PROFIL && PROFIL.imie ? PROFIL.imie : '', fmt, limit: { pol: LIMIT_POL, dzien: LIMIT_DZIEN, min: MIN_KWOTA }, m, plan };
+  /* Współrzędne NIE są częścią migawki (migawka nie ma adresu ani punktów trasy). Silnik pyta o nie na żądanie, tylko przy pytaniu o pogodę albo słońce:
+     punktyDnia — miejscowości z trasy dnia BEZ domu (pierwszy i ostatni punkt to adres użytkownika); okolicaDomu — okolica zaokrąglona do 0,1° (ok. 11 km: to nie adres, a słońcu różnica < 1 min). */
+  const punktyDnia = iso => { const d = Number(String(iso).slice(8, 10)), t = M && M.trasy[d]; return t && t.data === iso ? (t.punkty || []).slice(1, -1).filter(p => p && Number.isFinite(p.lat) && Number.isFinite(p.lng)).map(p => ({ m: p.m, lat: p.lat, lng: p.lng })) : []; };
+  const okolicaDomu = () => { const dom = M && M.dniT.map(d => (M.trasy[d].punkty || [])[0]).find(p => p && Number.isFinite(p.lat) && Number.isFinite(p.lng)); return dom ? { lat: Math.round(dom.lat * 10) / 10, lng: Math.round(dom.lng * 10) / 10 } : null; };
+  return { dzis, imie: PROFIL && PROFIL.imie ? PROFIL.imie : '', fmt, limit: { pol: LIMIT_POL, dzien: LIMIT_DZIEN, min: MIN_KWOTA }, m, plan, punktyDnia, okolicaDomu };
 }
 
 /* ====================== arkusze (okna z treścią) ====================== */
@@ -2699,15 +2703,15 @@ async function start() {
   dzwiek.init(doc); zdarzenia();
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { /* bez trwałego magazynu też działa */ }      // prosi przeglądarkę, by nie czyściła danych użytkownika (Safari/iOS i Chrome zwykle zgadzają się dla zainstalowanej aplikacji)
   const pomoc = zainstalujPomoc({ $, doc, otworzArkusz, naglowekArkusza, zamknijArkusz, arkTresc, bezZnacznikow, pokazToast, zamknijDymki });
-  /* DelegAI (js/rozmowa.js + js/delegacyjai.js): lokalny asystent rozmowy. Dostaje MIGAWKĘ danych z tego urządzenia i niczego nie wysyła. */
+  /* DelegAI (js/rozmowa.js + js/delegacyjai.js + js/wiedza.js): lokalny asystent rozmowy. Dostaje MIGAWKĘ danych z tego urządzenia i niczego nie wysyła — poza współrzędnymi miejscowości z trasy przy pytaniu o pogodę (dostep.prognozaPogody). */
   /* powiadomienie przy uruchomieniu: w przeglądarce bez folderów — „w pełni działa w Edge i Chrome” (js/przegladarka.js) */
   zainstalujRadePrzegladarki({ doc, obslugujeFoldery: przegladarkaMaFoldery, dotyk: () => matchMedia('(pointer:coarse)').matches, arkTlo });
   /* „Szybka instrukcja” w oknie podpisu, przy „Otwórz gov.pl”: podpisz na gov.pl → wróć i wgraj → Wyślij (js/chmurka.js) */
   const chmurka = zainstalujChmurke({ doc, arkTlo, arkTresc, stan: () => ({ podpisanych: M ? M.podpisane.slice(0, M.polecenia.length).filter(Boolean).length : 0, miesiac: M ? `${M.rok}-${dwa(M.mies)}` : '' }) });
   chmurka.odswiez();
   const rozmowa = zainstalujRozmowe({ $, doc, root, otworzArkusz, naglowekArkusza, zamknijArkusz, arkTresc, ik, kontekst: kontekstRozmowy, zamknijDymki, pomoc, lekko: () => grafikaProgramowa().programowa && !window.__deszczPelny,
-    arkuszPodpis, arkuszWyslij, otworzMojeDane, arkuszZmianyHasla, ustawZakladke, wybierzDzien, ustawMotyw, motywTeraz });
-  if (window.__testy) window.__pmtAI = { kontekst: kontekstRozmowy, rozmowa };      // tylko dla testów
+    arkuszPodpis, arkuszWyslij, otworzMojeDane, arkuszZmianyHasla, ustawZakladke, wybierzDzien, ustawMotyw, motywTeraz, prognoza: punkty => dostep.prognozaPogody(punkty) });
+  if (window.__testy) window.__pmtAI = { kontekst: kontekstRozmowy, rozmowa, zapomnijPogode: dostep.zapomnijPogode };      // tylko dla testów
   zainstalujZywe({
     $, $$, doc, root, app, bento, pomoc, rozmowa, ruchOkno: v => { RUCH.zewn = v; }, fmt, dwa, cap, DK, DN, MIES, MIES_D, minuty, hhmm, czas, spokoj, anim, iskry, falaDotyku, pamiec, E_SPR, E_WYJ,
     stan: () => ({ M, wybrany, PROFIL, PLAN, LIMIT_DZIEN, LIMIT_POL, MIN_KWOTA, skupiony, arkuszOtwarty: !!arkuszOtwarty || dostepBlokada }),
@@ -2744,7 +2748,17 @@ async function start() {
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { /* bez tej funkcji dane działają jak zwykle */ }
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     const mielSw = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    const rejestracja = navigator.serviceWorker.register('sw.js').catch(() => null);
+    /* Przeglądarka sama pyta o nową wersję tylko przy otwarciu strony (a przy karcie otwartej — okazjonalnie, mniej więcej raz na dobę). Karta zostawiona na dni (przypięta, „uśpiona” przez Edge)
+       pokazywała więc starą wersję, dopóki ktoś jej nie odświeżył. Dlatego po powrocie na kartę (albo na okno) pytamy o nową wersję sami, nie częściej niż raz na godzinę; reszta (instalacja w tle,
+       samoczynne odświeżenie albo pasek „Jest nowa wersja aplikacji”) dzieje się jak zwykle. Brak sieci nic nie psuje: pytanie po cichu się nie udaje. */
+    const OKNO_SPRAWDZANIA_MS = 60 * 60 * 1000; let ostatnieSprawdzenie = Date.now();      // przeglądarka sprawdziła przy otwarciu strony
+    const sprawdzNowaWersje = () => {
+      if (doc.hidden || Date.now() - ostatnieSprawdzenie < OKNO_SPRAWDZANIA_MS) return;
+      ostatnieSprawdzenie = Date.now();
+      rejestracja.then(r => r && r.update && r.update()).catch(() => { /* bez sieci: spróbujemy przy następnym powrocie */ });
+    };
+    doc.addEventListener('visibilitychange', sprawdzNowaWersje); addEventListener('focus', sprawdzNowaWersje); addEventListener('pageshow', e => { if (e.persisted) sprawdzNowaWersje(); });
     /* Nowa wersja instaluje się w tle i przejmuje stronę dopiero po odświeżeniu — do tej pory telefon pokazywał jeszcze starą wersję i było to łatwo przeoczyć (komunikat znikał po 3 s).
        Teraz: gdy aplikacja nic nie robi (żadne okno nie jest otwarte, nic się nie generuje, żadne pole nie jest edytowane), odświeża się sama po chwili; w przeciwnym razie na dole zostaje
        stały pasek „Jest nowa wersja aplikacji” z przyciskiem „Odśwież”. Dane są zapisywane na bieżąco, a jedno samoczynne odświeżenie na minutę chroni przed pętlą. */

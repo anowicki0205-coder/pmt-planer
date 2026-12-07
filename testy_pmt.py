@@ -8031,8 +8031,8 @@ try:
     # telefon był jedynym klientem bez podpisu i jedynym użytkownikiem analizy
     # zdjęć na klucz Anthropic oraz publicznych zdjęć na Dysku.
     _akcje21 = sorted(re.findall(r'case "(\w+)":', _dp21))
-    sprawdz("backend obsługuje tylko pięć akcji programu na komputerze oraz hasło do paczek, wspólny rejestr miejscowości, drogi z Google i „kto złożył” aplikacji web",
-            _akcje21 == ["droga", "haslo_paczki", "logowanie", "miejscowosci", "puls", "reset_hasla", "sesja", "zlozono", "zmien_haslo"], str(_akcje21))
+    sprawdz("backend obsługuje tylko pięć akcji programu na komputerze oraz hasło do paczek, wspólny rejestr miejscowości, drogi z Google, „kto złożył” i prognozę pogody dla DelegAI (aplikacja web)",
+            _akcje21 == ["droga", "haslo_paczki", "logowanie", "miejscowosci", "pogoda", "puls", "reset_hasla", "sesja", "zlozono", "zmien_haslo"], str(_akcje21))
     _podp21 = re.search(r"var AKCJE_PODPISANE = \[([^\]]*)\]", _gs21)
     sprawdz("backend: podpis obejmuje każdą obsługiwaną akcję",
             _podp21 is not None
@@ -8058,9 +8058,24 @@ try:
     _zle_mj21 = sorted(_n for _n in _nazwy_mj21 if not (_re_mj21 and _re_mj21.match(re.sub(r"\s+", " ", _n).strip())))
     sprawdz("rejestr miejscowości: KAŻDA nazwa z bazy silnika przechodzi regułę backendu (_nazwaMiejscowosci), więc zapis rejestru nie bywa odrzucany przez jedną nietypową nazwę",
             _re_mj21 is not None and len(_nazwy_mj21) > 1000 and not _zle_mj21, f"{len(_nazwy_mj21)} nazw, odrzucane: {_zle_mj21[:8]}")
+    # Kod backendu BEZ komentarzy (komentarze opisują także to, co usunięto): analizator czyta od lewej, więc „https://…” w cudzysłowie nie jest brany za komentarz „//”.
+    _lex21 = re.compile(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|/\*[\s\S]*?\*/|//[^\n]*')
+    _kod21 = _lex21.sub(lambda _m: _m.group(0) if _m.group(0)[0] in "\"\'" else " ", _gs21)
     sprawdz("backend bez akcji telefonu: nie woła API Anthropic i nie udostępnia plików z Dysku",
-            "UrlFetchApp" not in _gs21 and "ANYONE_WITH_LINK" not in _gs21
-            and "DriveApp" not in _gs21 and "function analizaPolki" not in _gs21)
+            "anthropic" not in _kod21.lower() and "ANYONE_WITH_LINK" not in _kod21
+            and "DriveApp" not in _kod21 and "function analizaPolki" not in _kod21)
+    # Jedyne połączenie wychodzące backendu to prognoza pogody dla DelegAI (MET Norway, bezpłatna, bez klucza): UrlFetchApp wolno wołać TYLKO z adresem POGODA_ADRES na api.met.no
+    # (każde wywołanie fetch/fetchAll bierze ten adres; adres jest jeden i stały; w kodzie nie ma żadnego innego adresu http/https). Dawniej backend nie łączył się z niczym na zewnątrz
+    # poza Mapami Google — nowe połączenie wymaga zgody w Apps Script (autoryzujPogode), więc ta kontrola pilnuje, żeby po cichu nie dołączyło drugie.
+    _adr_met21 = re.findall(r'var POGODA_ADRES = "([^"]+)";', _kod21)
+    _wywolania21 = re.findall(r"UrlFetchApp\.(\w+)\(([^)]*)\)", _kod21)
+    _adresy_w_kodzie21 = re.findall(r'["\'](https?://[^"\']+)["\']', _kod21)
+    sprawdz("backend: jedyne połączenie wychodzące to prognoza MET Norway (UrlFetchApp tylko z POGODA_ADRES na api.met.no); żadnych innych adresów w kodzie",
+            len(_adr_met21) == 1 and _adr_met21[0].startswith("https://api.met.no/weatherapi/locationforecast/") and len(_wywolania21) >= 1
+            and all(_n in ("fetch", "fetchAll") for _n, _a in _wywolania21)
+            and all(_a.strip().startswith(("POGODA_ADRES", "zapytania")) for _n, _a in _wywolania21)
+            and re.search(r"url:\s*POGODA_ADRES", _kod21) is not None
+            and _adresy_w_kodzie21 == _adr_met21, str((_adr_met21, _wywolania21, _adresy_w_kodzie21)))
     # Program nadal wysyła tylko te pięć akcji — gdyby doszła nowa, musi
     # trafić do rozdzielacza i do listy podpisu.
     _wysyla21 = sorted(set(re.findall(r'"akcja": "(\w+)"', open(os.path.join(KATALOG, "PMT_Delegacje.py"),

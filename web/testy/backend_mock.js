@@ -86,6 +86,26 @@ class BackendMock {
     if (this.drogaLimit) return { status: 'ok', wyniki: pary.map(() => null), limit: true };
     return { status: 'ok', wyniki: pary.map(p => { const km = prosta(p) * 1.2; return { km: Math.round(km * 10) / 10, min: Math.round(km) }; }), limit: false };
   }
+  /** Jak obsluzPogode w .gs: podpis hasłem, punkty w Polsce, do 12; prognoza = przewidywalna atrapa na 10 dni od dziś (doba czasu lokalnego).
+   *  this.pogodaNieznana = true udaje stary skrypt bez tej akcji („Nieznana akcja”), this.pogodaLimit — wyczerpany limit; this.zapytaniaPogody zbiera punkty. */
+  pogoda(d) {
+    if (this.pogodaNieznana) return { status: 'blad', opis: 'Nieznana akcja' };
+    const kod = String(d.kod || ''), u = this.uzytkownicy[kod];
+    if (!u || !this.hasloOk(d, u)) { this.zapisz(kod || '?', 'pogoda_odmowa'); return { status: 'odmowa' }; }
+    if (u.wazne_do < iso(new Date())) return { status: 'wygasla' };
+    const punkty = d.punkty; if (!Array.isArray(punkty) || punkty.length < 1 || punkty.length > 12) return { status: 'blad', opis: 'Nieprawidlowa liczba punktow' };
+    const wPl = (la, lo) => typeof la === 'number' && typeof lo === 'number' && la >= 48.8 && la <= 55.2 && lo >= 13.9 && lo <= 24.4;
+    if (punkty.some(p => !Array.isArray(p) || p.length !== 2 || !wPl(p[0], p[1]))) return { status: 'blad', opis: 'Nieprawidlowe wspolrzedne' };
+    this.zapytaniaPogody = (this.zapytaniaPogody || []).concat(punkty.map(p => ({ kod, punkt: p })));
+    this.polaPogody = (this.polaPogody || []).concat([Object.keys(d).sort().join(',')]);      // jakie pola przyszły w zapytaniu (test: żadnej treści pytania ani adresu)
+    if (this.pogodaLimit) return { status: 'ok', punkty: punkty.map(() => null), limit: true, zrodlo: 'MET Norway' };
+    const SYM = ['partlycloudy', 'lightsnow', 'cloudy', 'rain', 'fair', 'sleet', 'fog', 'clearsky', 'heavysnow', 'lightrain'];
+    const dzis = this.dzisTestu ? new Date(this.dzisTestu) : new Date(); dzis.setHours(12, 0, 0, 0);      // dzisTestu: ta sama data, co w przeglądarce testowej (PMT_DZIEN), gdy różni się od daty maszyny
+    return { status: 'ok', limit: false, zrodlo: 'MET Norway', punkty: punkty.map(p => ({ dni: Array.from({ length: 10 }, (_, i) => {
+      const x = new Date(dzis); x.setDate(x.getDate() + i); const t = Math.round(3 - (p[0] - 50) * 2 - i % 4), sym = SYM[i % SYM.length];
+      return { data: iso(x), tmin: t - 3, tmax: t + 2, opad: /snow|rain|sleet/.test(sym) ? 2.4 + i % 3 : 0, wiatr: i === 3 ? 14 : 4 + i % 3, symbol: sym };
+    }) })) };
+  }
   zapisz(kod, zdarzenie, szczegoly = '') { this.log.push({ kod, zdarzenie, szczegoly }); }
   /** Jak _json w .gs: każda odpowiedź niesie czas serwera. */
   obsluz(tekst) { const o = this.obsluzAkcje(tekst); if (o && typeof o === 'object') o.czas_serwera = Math.floor(Date.now() / 1000); return o; }
@@ -104,6 +124,7 @@ class BackendMock {
       case 'haslo_paczki': return this.hasloPaczki(d);
       case 'miejscowosci': return this.miejscowosci(d);
       case 'droga': return this.droga(d);
+      case 'pogoda': return this.pogoda(d);
       case 'zlozono': return this.zlozono(d);
       default: return { status: 'blad', opis: 'Nieznana akcja' };
     }

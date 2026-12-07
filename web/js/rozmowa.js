@@ -1,8 +1,9 @@
 // DelegAI — interfejs: pływający przycisk, panel rozmowy przyczepiony do przycisku, bąbel powitalny i powolne pulsowanie.
 // Silnik odpowiedzi to js/delegacyjai.js: czysta funkcja nad migawką danych z urządzenia (bez zewnętrznego modelu).
-// Rozmowa żyje tylko w pamięci strony: nie trafia na dysk i nigdzie nie jest wysyłana (znika po odświeżeniu albo po „Wyczyść”).
+// Rozmowa żyje tylko w pamięci strony: nie trafia na dysk, a jej treść nigdzie nie jest wysyłana (znika po odświeżeniu albo po „Wyczyść”).
+// Jedyny wyjątek to pytanie o pogodę: silnik zwraca wtedy „potrzebuje” (miejscowości z trasy), okno pobiera prognozę przez serwer aplikacji (k.prognoza) i dopiero z niej układa odpowiedź (opiszPogode).
 // Odpowiedź może mieć przyciski akcji (np. „Otwórz podpisywanie”) — wykonuje je aplikacja, nie silnik.
-import { odpowiedz, podpowiedzi, powitanie } from './delegacyjai.js';
+import { odpowiedz, podpowiedzi, powitanie, opiszPogode } from './delegacyjai.js';
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MAX_WIADOMOSCI = 80, MAX_DLUGOSC = 200;
@@ -34,7 +35,7 @@ export function zainstalujRozmowe(k) {
   okno.setAttribute('role', 'dialog'); okno.setAttribute('aria-modal', 'false'); okno.setAttribute('aria-labelledby', 'ai-tytul');
   okno.innerHTML = `<div class="pod" aria-hidden="true"></div><div class="w">
     <div class="ai-gora"><h2 id="ai-tytul">DelegAI</h2><button type="button" class="ai-zamknij" id="ai-zamknij" aria-label="Zamknij rozmowę">${ik('i-zamknij')}</button></div>
-    <p class="ai-pod">Odpowiadam na podstawie danych z tej aplikacji — działam na Twoim urządzeniu, a rozmowa nigdzie nie jest wysyłana.</p>
+    <p class="ai-pod">Odpowiadam na podstawie danych z tej aplikacji, kalendarza i prognozy — rozmowa zostaje na Twoim urządzeniu (po prognozę wysyłam tylko miejscowości z trasy).</p>
     <div class="ai-log" id="ai-log" role="log" aria-live="polite" aria-relevant="additions" aria-label="Rozmowa z DelegAI" tabindex="0"></div>
     <div class="ai-chipy" id="ai-chipy" role="group" aria-label="Podpowiedzi"></div>
     <form class="ai-form" id="ai-form" autocomplete="off"><input class="ai-in" id="ai-in" type="text" enterkeyhint="send" maxlength="${MAX_DLUGOSC}" placeholder="Zapytaj o limit, trasę, podpisy…" aria-label="Twoje pytanie"><button class="przycisk glowny" type="submit">Wyślij</button></form>
@@ -104,6 +105,17 @@ export function zainstalujRozmowe(k) {
     try { r = odpowiedz(tekst, kontekst()); }
     catch (e) { r = { html: '<p>Coś mi się pomyliło przy tym pytaniu — spróbuj inaczej albo napisz uwagę.</p>', chipy: [], akcje: [{ id: 'uwaga', t: 'Napisz uwagę' }] }; }
     const odpowiedzDoOkna = () => { const m = bot(r); m.chipy = r.chipy; wypisz(m); chipy = r.chipy && r.chipy.length ? r.chipy : chipy; if (otwarte) rysujChipy(); };
+    if (r.potrzebuje && r.potrzebuje.rodzaj === 'pogoda' && typeof k.prognoza === 'function') {      // pytanie o pogodę: prognoza przychodzi z serwera, więc odpowiedź powstaje chwilę później
+      const zad = r.potrzebuje; zajeta = true;
+      const p = doc.createElement('div'); p.className = 'ai-w bot ai-pisze'; p.setAttribute('aria-hidden', 'true');
+      p.innerHTML = `<span class="ai-av">${ik('i-rozmowa')}</span><div class="ai-b"><span class="ai-kropki"><i></i><i></i><i></i></span></div>`;
+      if (otwarte) { log.appendChild(p); przewin(); }
+      const limitCzasu = new Promise(res => setTimeout(() => res({ ok: false, powod: 'siec' }), 30000));
+      Promise.race([Promise.resolve().then(() => k.prognoza(zad.punkty)), limitCzasu]).catch(() => ({ ok: false, powod: 'siec' }))
+        .then(odp => { try { r = opiszPogode(kontekst(), zad, odp); } catch (e) { r = { html: '<p>Coś mi się pomyliło przy prognozie — spróbuj jeszcze raz za chwilę.</p>', chipy: [], akcje: [] }; } })
+        .finally(() => { p.remove(); zajeta = false; odpowiedzDoOkna(); });
+      return;
+    }
     if (!zyje()) { odpowiedzDoOkna(); return; }
     zajeta = true;      // krótkie „pisze…”: tylko w trybie z życiem; w spokojnym odpowiedź jest od razu
     const p = doc.createElement('div'); p.className = 'ai-w bot ai-pisze'; p.setAttribute('aria-hidden', 'true');

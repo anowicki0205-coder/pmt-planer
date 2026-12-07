@@ -587,3 +587,30 @@ Część backend / silnik / program / CI — zrobiona (każdy pakiet z recenzją
 - Poprawka: bez świadomego wyboru domyślny jest pierwszy sposób inny niż Microsoft (folder „delegacje”, bez folderu plik .eml) — jak przed PR #33; Microsoft zostaje w „Zmień sposób”
   (js/poczta.js: wybierzSposobWysylki; js/podpis.js: metodaWysylki). Wybór zapisuje się tylko po „Zmień sposób”, więc kto tylko klikał „Wyślij”, od razu dostaje nowy domyślny.
 - Testy: testy/paczka_test.js (wybierzSposobWysylki), testy/podpis_offline_app.js (cała wysyłka, przełączanie sposobów).
+
+## DelegAI: szersza wiedza — pogoda na trasie, słońce, kalendarz (6.12) — strona wdrożona 7.12; pogoda czeka na nowy skrypt serwera (autoryzujPogode)
+- Prośba właściciela: asystent nie umiał odpowiedzieć „jaka jest prognozowana pogoda” („pogoda to tylko przykład” — chodzi o szerszą wiedzę). Wybór właściciela: rozbudowa LOKALNA (bez modelu AI, bez klucza i kosztów); pozostałe drogi
+  (hybryda z modelem przez skrypt, wszystko przez model) odłożone — wrócić do nich można, gdy lista tematów okaże się za wąska.
+- Nowe tematy (js/wiedza.js — czyste funkcje; js/delegacyjai.js — rozumienie pytania i odpowiedzi):
+  • POGODA NA TRASIE: prognoza MET Norway (CC BY 4.0) na ok. 10 dni dla miejscowości z trasy wybranego dnia („jaka będzie pogoda jutro”, „czy będzie ślisko w poniedziałek”, „czy będzie padał śnieg”). Zakres, opad, wiatr, wiersz na miejscowość
+    i ostrożne ostrzeżenia (gołoledź, przymrozek, wiatr ≥ 50 km/h, burza, mgła, obfity opad). Odpowiedź powstaje w dwóch krokach: silnik zwraca „potrzebuje” (miejscowości), okno pobiera prognozę (js/rozmowa.js → dostep.prognozaPogody)
+    i dopiero opiszPogode() układa tekst. Uczciwe komunikaty: brak logowania, STARY SKRYPT na serwerze („nie jest jeszcze włączona po stronie serwera”), wygasły dostęp, brak sieci, limit, dzień spoza horyzontu.
+  • SŁOŃCE (liczone na urządzeniu, algorytm NOAA, ±2 min): wschód, zachód, długość dnia; „czy wrócę przed zmrokiem” porównuje godziny wyjazdu i powrotu z dokumentów ze wschodem i zachodem (także dopisek w odpowiedzi o pogodzie).
+  • KALENDARZ (na urządzeniu): najbliższe święto, „czy 24 grudnia jest wolny od pracy”, ile dni roboczych w miesiącu, ile dni do świąt, jaki dzień tygodnia. Lista świąt identyczna z silnikiem w Pythonie (test porównuje 7 lat; Wigilia wolna od 2025).
+- PRYWATNOŚĆ: treść pytań nadal nie opuszcza urządzenia. Do serwera (a przez niego do MET) idą WYŁĄCZNIE współrzędne miejscowości z trasy, zaokrąglone do 0,01° (ok. 1 km) — bez adresu domowego (pierwszy i ostatni punkt trasy są pomijane),
+  imienia i pytania. MIGAWKA DANYCH dla DelegAI nadal NIE ma współrzędnych (test: bez „punkty”, „lat”, „lng”): silnik dostaje je osobno, NA ŻĄDANIE, przez funkcje punktyDnia(iso) — same miejscowości z trasy, bez domu — i okolicaDomu()
+  zaokrągloną do 0,1° (ok. 11 km, to nie adres; słońcu różnica < 1 min), wywoływane tylko przy pytaniu o pogodę albo słońce. (Pierwsza wersja wstawiała punkty do migawki — wykrył to istniejący test prywatności; poprawione.) Odpowiedź o prywatności i podpis nad rozmową mówią o tym wprost. Serwer nie zapisuje współrzędnych (Log: tylko liczba punktów).
+- SERWER (apps_script_POPRAWIONY_v2.gs, akcja „pogoda”, wymaga WSPÓLNEGO WDROŻENIA z właścicielem, zadanie #38): podpis aplikacji i hasłem użytkownika, punkty tylko z obszaru Polski, do 12 na zapytanie, pamięć prognozy 3 h (warunek MET dla Polski;
+  jedna kopia służy wszystkim), limit 80 nowych punktów na konto i 1500 wspólnie w oknie 6 h, nagłówek User-Agent z nazwą aplikacji (wymóg MET). NOWE UPRAWNIENIE (łączenie z usługami zewnętrznymi): po wklejeniu pliku uruchomić w edytorze funkcję
+  autoryzujPogode() i zatwierdzić zgodę, potem Wdróż → Nowa wersja. Bez tego (albo ze starym skryptem) DelegAI odpowiada o pogodzie komunikatem o niedostępności; słońce i kalendarz działają zawsze.
+- Testy: testy/wiedza_test.js (święta vs Python, dni robocze, słońce, opisy), testy/delegacyjai_test.js (76 kontroli: pogoda dwuetapowa, słońce, kalendarz, brak kolizji ze starymi pytaniami), testy/backend_gs_test.js (akcja „pogoda”: 248 kontroli),
+  testy/pogoda_app.js (okno w przeglądarce z atrapą backendu, miesiąc bieżący z trasami w ciągu 10 dni: pobranie, pamięć strony, stary skrypt, limit, ponowna próba; test PADA, gdy nie ma trasy w horyzoncie, zamiast przejść gałęzią zastępczą), backend_mock.js i backend_gs_atrapa.js (UrlFetchApp).
+
+## Aktualizacja otwartej karty: sprawdzanie nowej wersji po powrocie na kartę (7.12) — wdrożone 7.12
+- Pytanie właściciela: czy po ponownym uruchomieniu przeglądarki i z przypiętej zakładki użytkownik zobaczy najnowszą wersję. Tak (service worker pobiera nową wersję w tle, aplikacja odświeża się sama albo pokazuje pasek
+  „Jest nowa wersja aplikacji”) — z jedną luką: karta zostawiona otwarta na dni (przypięta, „uśpiona” przez Edge) pytała o nową wersję tylko okazjonalnie (przeglądarka robi to mniej więcej raz na dobę).
+- Poprawka (js/aplikacja.js, blok service workera): po powrocie na kartę (visibilitychange), wejściu w okno (focus) albo przywróceniu strony z pamięci (pageshow) aplikacja sama wywołuje registration.update(),
+  nie częściej niż raz na godzinę; ukryta karta nie pyta; brak sieci po cichu odpuszcza. Reszta jak dotąd (instalacja w tle → samoczynne odświeżenie, gdy nic nie jest otwarte, albo pasek).
+- Dane użytkownika (Moje dane, dokumenty) leżą w przeglądarce osobno — aktualizacja ich nie dotyka (kasuje tylko pamięci „pmt-web-*”).
+- Zostaje: ktoś, kto nie otwierał programu od 11.11 (samoodświeżanie z PR #18), zobaczy nową wersję dopiero przy drugim uruchomieniu.
+- Testy: testy/aktualizacja_app.js (6 nowych kontroli: brak pytania zaraz po otwarciu, jedno pytanie po godzinie, brak powtórek w tej samej godzinie, focus, ukryta karta, powrót na widoczną).

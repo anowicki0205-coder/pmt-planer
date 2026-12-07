@@ -1,6 +1,6 @@
 // PMT Planer (web) — service worker: aplikacja działa bez internetu po pierwszym uruchomieniu.
 // Plik sw.js jest GENEROWANY (narzedzia/zbuduj_sw.py): lista plików i wersja wynikają z zawartości katalogu.
-const WERSJA = '8f50f790450c';
+const WERSJA = 'd0926a8b781b';
 const CACHE = 'pmt-web-' + WERSJA;
 const PLIKI = [
  "./",
@@ -43,6 +43,7 @@ const PLIKI = [
  "./js/upuszczanie.js",
  "./js/weryfikacja.js",
  "./js/widowisko.js",
+ "./js/wiedza.js",
  "./js/zipaes.js",
  "./js/zipklasyczny.js",
  "./js/zywe.js",
@@ -84,11 +85,11 @@ const SKROTY = {
  "./ikony/logo-512.png": "d14d554fd2207fee",
  "./index.html": "1cbee92fefbada98",
  "./js/adres.js": "810fcdd2ef8c6172",
- "./js/aplikacja.js": "aaf3d16c043f5da8",
+ "./js/aplikacja.js": "8567ed6d6b251c6b",
  "./js/chmurka.js": "7dc5678bdff936bf",
- "./js/delegacyjai.js": "93ea0116fb896df2",
+ "./js/delegacyjai.js": "71bd21824f5137bf",
  "./js/dokument_atrapa.js": "dd6c781d71e04fc8",
- "./js/dostep.js": "633c2381e8178916",
+ "./js/dostep.js": "2db82dec1a5e2aed",
  "./js/dzwiek.js": "0438d8855ca0e7db",
  "./js/folder.js": "b706cb1ab7b81f8c",
  "./js/holo.js": "4b00c731f8edbf89",
@@ -104,13 +105,14 @@ const SKROTY = {
  "./js/pomoc.js": "14a7187c8781a211",
  "./js/przegladarka.js": "971e41505fe6bad4",
  "./js/przeniesienie.js": "6a373490ec3038b5",
- "./js/rozmowa.js": "53b0202aa49ce2a0",
+ "./js/rozmowa.js": "425d6364658c514a",
  "./js/sejf.js": "c9969d31c10a7ed6",
  "./js/silnik.js": "24dffcabc4f5282c",
  "./js/silnik.worker.js": "f3fc038ad985c53d",
  "./js/upuszczanie.js": "315130764a52dfd4",
  "./js/weryfikacja.js": "3f3d2ed71b5ded1e",
  "./js/widowisko.js": "28c3e51de91b206b",
+ "./js/wiedza.js": "bc6a18a99c3e0aab",
  "./js/zipaes.js": "c1dee26cba7fd40e",
  "./js/zipklasyczny.js": "7e7f284e5079f43d",
  "./js/zywe.js": "2727e9024ba8c4ab",

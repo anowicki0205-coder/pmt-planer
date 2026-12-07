@@ -2748,7 +2748,17 @@ async function start() {
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { /* bez tej funkcji dane działają jak zwykle */ }
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     const mielSw = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    const rejestracja = navigator.serviceWorker.register('sw.js').catch(() => null);
+    /* Przeglądarka sama pyta o nową wersję tylko przy otwarciu strony (a przy karcie otwartej — okazjonalnie, mniej więcej raz na dobę). Karta zostawiona na dni (przypięta, „uśpiona” przez Edge)
+       pokazywała więc starą wersję, dopóki ktoś jej nie odświeżył. Dlatego po powrocie na kartę (albo na okno) pytamy o nową wersję sami, nie częściej niż raz na godzinę; reszta (instalacja w tle,
+       samoczynne odświeżenie albo pasek „Jest nowa wersja aplikacji”) dzieje się jak zwykle. Brak sieci nic nie psuje: pytanie po cichu się nie udaje. */
+    const OKNO_SPRAWDZANIA_MS = 60 * 60 * 1000; let ostatnieSprawdzenie = Date.now();      // przeglądarka sprawdziła przy otwarciu strony
+    const sprawdzNowaWersje = () => {
+      if (doc.hidden || Date.now() - ostatnieSprawdzenie < OKNO_SPRAWDZANIA_MS) return;
+      ostatnieSprawdzenie = Date.now();
+      rejestracja.then(r => r && r.update && r.update()).catch(() => { /* bez sieci: spróbujemy przy następnym powrocie */ });
+    };
+    doc.addEventListener('visibilitychange', sprawdzNowaWersje); addEventListener('focus', sprawdzNowaWersje); addEventListener('pageshow', e => { if (e.persisted) sprawdzNowaWersje(); });
     /* Nowa wersja instaluje się w tle i przejmuje stronę dopiero po odświeżeniu — do tej pory telefon pokazywał jeszcze starą wersję i było to łatwo przeoczyć (komunikat znikał po 3 s).
        Teraz: gdy aplikacja nic nie robi (żadne okno nie jest otwarte, nic się nie generuje, żadne pole nie jest edytowane), odświeża się sama po chwili; w przeciwnym razie na dole zostaje
        stały pasek „Jest nowa wersja aplikacji” z przyciskiem „Odśwież”. Dane są zapisywane na bieżąco, a jedno samoczynne odświeżenie na minutę chroni przed pętlą. */

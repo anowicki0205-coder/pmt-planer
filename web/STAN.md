@@ -605,3 +605,12 @@ Część backend / silnik / program / CI — zrobiona (każdy pakiet z recenzją
   autoryzujPogode() i zatwierdzić zgodę, potem Wdróż → Nowa wersja. Bez tego (albo ze starym skryptem) DelegAI odpowiada o pogodzie komunikatem o niedostępności; słońce i kalendarz działają zawsze.
 - Testy: testy/wiedza_test.js (święta vs Python, dni robocze, słońce, opisy), testy/delegacyjai_test.js (76 kontroli: pogoda dwuetapowa, słońce, kalendarz, brak kolizji ze starymi pytaniami), testy/backend_gs_test.js (akcja „pogoda”: 248 kontroli),
   testy/pogoda_app.js (okno w przeglądarce z atrapą backendu, miesiąc bieżący z trasami w ciągu 10 dni: pobranie, pamięć strony, stary skrypt, limit, ponowna próba; test PADA, gdy nie ma trasy w horyzoncie, zamiast przejść gałęzią zastępczą), backend_mock.js i backend_gs_atrapa.js (UrlFetchApp).
+
+## Aktualizacja otwartej karty: sprawdzanie nowej wersji po powrocie na kartę (7.12) — NIE wdrożone
+- Pytanie właściciela: czy po ponownym uruchomieniu przeglądarki i z przypiętej zakładki użytkownik zobaczy najnowszą wersję. Tak (service worker pobiera nową wersję w tle, aplikacja odświeża się sama albo pokazuje pasek
+  „Jest nowa wersja aplikacji”) — z jedną luką: karta zostawiona otwarta na dni (przypięta, „uśpiona” przez Edge) pytała o nową wersję tylko okazjonalnie (przeglądarka robi to mniej więcej raz na dobę).
+- Poprawka (js/aplikacja.js, blok service workera): po powrocie na kartę (visibilitychange), wejściu w okno (focus) albo przywróceniu strony z pamięci (pageshow) aplikacja sama wywołuje registration.update(),
+  nie częściej niż raz na godzinę; ukryta karta nie pyta; brak sieci po cichu odpuszcza. Reszta jak dotąd (instalacja w tle → samoczynne odświeżenie, gdy nic nie jest otwarte, albo pasek).
+- Dane użytkownika (Moje dane, dokumenty) leżą w przeglądarce osobno — aktualizacja ich nie dotyka (kasuje tylko pamięci „pmt-web-*”).
+- Zostaje: ktoś, kto nie otwierał programu od 11.11 (samoodświeżanie z PR #18), zobaczy nową wersję dopiero przy drugim uruchomieniu.
+- Testy: testy/aktualizacja_app.js (6 nowych kontroli: brak pytania zaraz po otwarciu, jedno pytanie po godzinie, brak powtórek w tej samej godzinie, focus, ukryta karta, powrót na widoczną).

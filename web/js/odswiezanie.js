@@ -15,7 +15,8 @@ export function czyMac(nav = globalThis.navigator) { try { const p = (nav.userAg
 /** Główna wskazówka (twarde odświeżenie) albo potwierdzenie. */
 export function trescRady({ swieza, mac }) {
   if (swieza) return { stan: 'ok', html: '<p class="ai-wita-t">Cześć! Jestem <b>DelegAI</b>.</p><p class="ai-wita-o"><b>✓ Masz najnowszą wersję programu</b> — strona jest świeżo pobrana. Możesz się logować.</p>' };
-  const skrot = mac ? `naciśnij ${SKROT.mac}` : `naciśnij ${SKROT.win}<span class="odsw-fn">Na laptopie, gdy to nie działa: ${SKROT.winFn}</span>`;
+  // wszyscy użytkownicy pracują na laptopach, gdzie klawisze F często wymagają Fn — dlatego najpierw Fn + Ctrl + F5, a Ctrl + F5 jako wariant
+  const skrot = mac ? `naciśnij ${SKROT.mac}` : `naciśnij ${SKROT.winFn}<span class="odsw-fn">Jeśli klawisze F działają u Ciebie bez Fn: ${SKROT.win}</span>`;
   return { stan: 'prosba', html: `<p class="ai-wita-t">Cześć! Jestem <b>DelegAI</b>.</p><p class="ai-wita-o"><b>Zanim się zalogujesz:</b> odśwież stronę na twardo, żeby mieć najnowszą wersję programu — ${skrot}</p>` };
 }
 /** Krótka instrukcja instalacji strony jako programu na pulpicie, dla danej przeglądarki. */

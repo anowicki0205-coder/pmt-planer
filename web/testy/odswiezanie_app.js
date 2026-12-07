@@ -29,7 +29,7 @@ const { otworz } = require('./wspolne'); const { BackendMock } = require('./back
   const p1 = p; const p2 = await zalogujINowaKarta(t, p1); await p1.close();
   await (async p => {
   const r1 = await rada(p);
-  ok('zwykłe otwarcie (strona z pamięci przeglądarki — mogła być stara): prośba „Zanim się zalogujesz … odśwież na twardo: Ctrl + F5”, a dla laptopów „Fn + Ctrl + F5”', r1 && r1.ster && r1.stan === 'prosba' && /Zanim się zalogujesz/i.test(r1.tekst) && /DelegAI/.test(r1.tekst) && /Ctrl \+ F5/.test(r1.tekst) && /Fn \+ Ctrl \+ F5/.test(r1.tekst), JSON.stringify(r1 && r1.tekst));
+  ok('zwykłe otwarcie (strona z pamięci przeglądarki — mogła być stara): prośba „Zanim się zalogujesz … odśwież na twardo: Fn + Ctrl + F5” (laptop na pierwszym miejscu), a „Ctrl + F5” jako wariant bez Fn', r1 && r1.ster && r1.stan === 'prosba' && /Zanim się zalogujesz/i.test(r1.tekst) && /DelegAI/.test(r1.tekst) && /naciśnij Fn \+ Ctrl \+ F5/.test(r1.tekst) && /bez Fn: Ctrl \+ F5/.test(r1.tekst), JSON.stringify(r1 && r1.tekst));
   ok('chmurka stoi NAD oknem logowania (ogonek w dół), wyśrodkowana nad nim, w całości na ekranie i nie zasłania pól', r1.kier === 'nad' && r1.r.b <= r1.a.t - 6 && Math.abs((r1.r.l + r1.r.p) / 2 - (r1.a.l + r1.a.p) / 2) < 4 && r1.r.t >= 0 && r1.r.l >= 0 && r1.r.p <= r1.vw && !r1.nachodzi, JSON.stringify({ r: r1.r, a: r1.a }));
   await p.screenshot({ path: wyj + '/1_prosba_ctrl_f5.png' });
   /* twarde odświeżenie: przeglądarka pomija kopię w pamięci (service worker) — tak działa Ctrl + F5 */

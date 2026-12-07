@@ -36,3 +36,19 @@
 .chm-podpis.poziom .chm-kroki li.teraz small{display:block}
 .chm-podpis.poziom .chm-kroki li{position:relative}
 .chm-podpis.poziom .chm-kroki li + li::before{content:"›";position:absolute;left:-10px;top:0;color:var(--chm-sz);font-size:16px;line-height:22px}
+
+/* DelegAI przed logowaniem (js/odswiezanie.js): szklany bąbel jak powitanie DelegAI (.ai-wita w rozmowa.css), z awatarem; dwie wskazówki: twarde odświeżenie i instalacja jako program. */
+.odsw-rada{width:430px;z-index:95}
+.odsw-rada.schowana{visibility:hidden;pointer-events:none}
+.odsw-rada .odsw-wiersz{display:flex;gap:.7rem;align-items:flex-start;margin-right:1.6rem}
+.odsw-rada .ai-wita-t{margin-right:0}
+.odsw-rada .odsw-fn{display:block;margin-top:.35rem;font-size:.82rem;color:var(--t3)}
+.odsw-rada kbd{display:inline-block;min-width:1.6em;padding:0 .45em;border-radius:6px;background:var(--k12);box-shadow:inset 0 0 0 1px var(--k12),0 1px 0 var(--k12);
+  font:600 .82rem/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;text-align:center;color:var(--t1)}
+.odsw-rada .odsw-pulpit{display:block;margin:.7rem 0 0 2.6rem;padding:0;font:inherit;font-size:.88rem;font-weight:600;color:var(--mieta);background:none;border:0;cursor:pointer;text-align:left}
+.odsw-rada .odsw-pulpit:hover,.odsw-rada .odsw-pulpit:focus-visible{text-decoration:underline}
+.odsw-rada .odsw-instal{margin:.45rem 0 0 2.6rem}
+.odsw-rada .odsw-kroki{margin:0 0 .4rem;padding-left:1.15rem;font-size:.88rem;line-height:1.45;color:var(--t2)}
+.odsw-rada .odsw-kroki li{margin:.2rem 0}
+.odsw-rada[data-kierunek="bok"] .ai-ogon{display:none}
+.odsw-rada .odsw-nb{white-space:nowrap}

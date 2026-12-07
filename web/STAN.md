@@ -588,7 +588,7 @@ Część backend / silnik / program / CI — zrobiona (każdy pakiet z recenzją
   (js/poczta.js: wybierzSposobWysylki; js/podpis.js: metodaWysylki). Wybór zapisuje się tylko po „Zmień sposób”, więc kto tylko klikał „Wyślij”, od razu dostaje nowy domyślny.
 - Testy: testy/paczka_test.js (wybierzSposobWysylki), testy/podpis_offline_app.js (cała wysyłka, przełączanie sposobów).
 
-## DelegAI: szersza wiedza — pogoda na trasie, słońce, kalendarz (6.12) — NIE wdrożone
+## DelegAI: szersza wiedza — pogoda na trasie, słońce, kalendarz (6.12) — strona wdrożona 7.12; pogoda czeka na nowy skrypt serwera (autoryzujPogode)
 - Prośba właściciela: asystent nie umiał odpowiedzieć „jaka jest prognozowana pogoda” („pogoda to tylko przykład” — chodzi o szerszą wiedzę). Wybór właściciela: rozbudowa LOKALNA (bez modelu AI, bez klucza i kosztów); pozostałe drogi
   (hybryda z modelem przez skrypt, wszystko przez model) odłożone — wrócić do nich można, gdy lista tematów okaże się za wąska.
 - Nowe tematy (js/wiedza.js — czyste funkcje; js/delegacyjai.js — rozumienie pytania i odpowiedzi):
@@ -606,7 +606,7 @@ Część backend / silnik / program / CI — zrobiona (każdy pakiet z recenzją
 - Testy: testy/wiedza_test.js (święta vs Python, dni robocze, słońce, opisy), testy/delegacyjai_test.js (76 kontroli: pogoda dwuetapowa, słońce, kalendarz, brak kolizji ze starymi pytaniami), testy/backend_gs_test.js (akcja „pogoda”: 248 kontroli),
   testy/pogoda_app.js (okno w przeglądarce z atrapą backendu, miesiąc bieżący z trasami w ciągu 10 dni: pobranie, pamięć strony, stary skrypt, limit, ponowna próba; test PADA, gdy nie ma trasy w horyzoncie, zamiast przejść gałęzią zastępczą), backend_mock.js i backend_gs_atrapa.js (UrlFetchApp).
 
-## Aktualizacja otwartej karty: sprawdzanie nowej wersji po powrocie na kartę (7.12) — NIE wdrożone
+## Aktualizacja otwartej karty: sprawdzanie nowej wersji po powrocie na kartę (7.12) — wdrożone 7.12
 - Pytanie właściciela: czy po ponownym uruchomieniu przeglądarki i z przypiętej zakładki użytkownik zobaczy najnowszą wersję. Tak (service worker pobiera nową wersję w tle, aplikacja odświeża się sama albo pokazuje pasek
   „Jest nowa wersja aplikacji”) — z jedną luką: karta zostawiona otwarta na dni (przypięta, „uśpiona” przez Edge) pytała o nową wersję tylko okazjonalnie (przeglądarka robi to mniej więcej raz na dobę).
 - Poprawka (js/aplikacja.js, blok service workera): po powrocie na kartę (visibilitychange), wejściu w okno (focus) albo przywróceniu strony z pamięci (pageshow) aplikacja sama wywołuje registration.update(),

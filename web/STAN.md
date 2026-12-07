@@ -614,3 +614,16 @@ Część backend / silnik / program / CI — zrobiona (każdy pakiet z recenzją
 - Dane użytkownika (Moje dane, dokumenty) leżą w przeglądarce osobno — aktualizacja ich nie dotyka (kasuje tylko pamięci „pmt-web-*”).
 - Zostaje: ktoś, kto nie otwierał programu od 11.11 (samoodświeżanie z PR #18), zobaczy nową wersję dopiero przy drugim uruchomieniu.
 - Testy: testy/aktualizacja_app.js (6 nowych kontroli: brak pytania zaraz po otwarciu, jedno pytanie po godzinie, brak powtórek w tej samej godzinie, focus, ukryta karta, powrót na widoczną).
+
+## Chmurka nad oknem logowania: „odśwież na twardo (Ctrl + F5)” (7.12) — NIE wdrożone
+- Prośba właściciela: przed logowaniem każdy ma zrobić twarde odświeżenie (Ctrl + F5, na laptopie Fn + Ctrl + F5), żeby było pewne, że pracuje na najnowszej wersji.
+- js/odswiezanie.js (+ styl w css/chmurka.css, podpięcie w js/aplikacja.js PRZED oknem logowania): chmurka nad oknem logowania z ogonkiem do okna, w stylu chmurki przy gov.pl. Dwa stany:
+  • strona otwarta zwykle (z kopii w pamięci przeglądarki — service worker; może to być starsza wersja): „ZANIM SIĘ ZALOGUJESZ — odśwież stronę na twardo: Ctrl + F5; na laptopie, gdy to nie działa: Fn + Ctrl + F5” (Mac: Cmd + Shift + R);
+  • strona prosto z sieci (po Ctrl + F5 — przeglądarka pomija wtedy service workera — albo pierwsze wejście): zielone „✓ Najnowsza wersja … Możesz się logować” — użytkownik widzi, że zrobił to dobrze.
+  Rozpoznanie: navigator.serviceWorker.controller (pusty = strona z sieci). Service worker rejestruje się po zalogowaniu, więc prośbę widzi każdy powracający użytkownik, a przy pierwszym wejściu jest zielone.
+- Tylko na komputerze (na telefonie nie ma Ctrl + F5; tam aktualizacja przychodzi sama), tylko przy formularzu logowania (nie przy resecie hasła), znika po zalogowaniu; ✕ chowa ją na tę wizytę (przy następnym otwarciu wraca).
+  Idzie za oknem, gdy ono rośnie; gdy nad oknem brak miejsca — pod nim; gdy i tam brak (bardzo niskie okno) — chowa się, nigdy nie zasłania pól.
+- Uwaga: ktoś z kopią sprzed tej zmiany zobaczy chmurkę dopiero po aktualizacji, która przychodzi sama (samoodświeżanie od 11.11) — zwykle przy pierwszym otwarciu po wdrożeniu.
+- Testy: testy/odswiezanie_app.js (13: pierwsze wejście, zwykłe otwarcie, twarde odświeżenie przez Page.reload ignoreCache, położenie, ✕, rośnięcie okna i powrót, reset hasła, po zalogowaniu, niskie okno, Mac, telefon).
+  Regresja: logowanie_app (38), logowanie_uklad (18), menu_konta_uklad (3), aktualizacja_app (11) — OK. logowanie_auto.js pada w kroku „brak sieci po automacie” TAK SAMO na wersji wdrożonej (bez tej zmiany):
+  test z 29.10 nie zna zasady z 3.11 „nieznane hasło — automat najwyżej raz na ekran logowania” (ochrona limitu prób). Do poprawy w teście, nie w programie.

@@ -9,6 +9,7 @@ import { zainstalujPomoc } from './pomoc.js';
 import { zainstalujRozmowe } from './rozmowa.js';
 import { zainstalujChmurke } from './chmurka.js';
 import { zainstalujRadePrzegladarki } from './przegladarka.js';
+import { zainstalujRadeOdswiezenia } from './odswiezanie.js';
 import { obslugiwany as przegladarkaMaFoldery } from './folder.js';
 import { zainstalujPodpis } from './podpis.js';
 import { widowisko } from './widowisko.js';
@@ -2659,6 +2660,8 @@ async function start() {
   silnikGotowy.catch(() => {});                                   // błąd silnika obsługujemy po zalogowaniu
   try { indexedDB.deleteDatabase('/home/pyodide'); } catch (e) { /* bez IndexedDB nie ma czego kasować */ }      // dawna, JAWNA pamięć silnika (IDBFS) — teraz jest w zaszyfrowanym magazynie konta
   dostep.rozgrzej();
+  /* chmurka nad oknem logowania: „odśwież na twardo (Ctrl + F5)” albo „✓ najnowsza wersja” (js/odswiezanie.js) — PRZED oknem logowania, które zaraz poniżej czeka na hasło */
+  zainstalujRadeOdswiezenia({ doc, arkTlo, arkTresc, arkusz: $('#arkusz') }).odswiez();
   let kom = ''; try { kom = sessionStorage.getItem('pmt-dostep-komunikat') || ''; sessionStorage.removeItem('pmt-dostep-komunikat'); } catch (e) { /* bez pamięci karty */ }
   let sesja = null, ocena = dostep.ocenaSesji();
   if (dostep.kodAktywny() && !ocena.wazna) { await dostep.puls(); ocena = dostep.ocenaSesji(); }   // po długiej przerwie najpierw próbujemy odnowić kontakt z serwerem

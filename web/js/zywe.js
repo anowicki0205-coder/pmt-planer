@@ -465,17 +465,14 @@ export function zainstalujZywe(k) {
       const { M } = S(), plan = M && M.stan === 'plan';
       return [
         ...(M && M.demo ? [{ cel: '#kA', tab: 'dzis', tytul: 'To jest przykład', tekst: 'Zobacz, jak wygląda miesiąc po wygenerowaniu: kalendarz z trasami, trasa dnia z ▶, dokumenty i lista „Dziś”. Gdy będziesz gotowy, naciśnij „Zacznij od swoich danych” — przykład zniknie.' }] : []),
-        { cel: '#kA .b-lewa', tab: 'dzis', tytul: 'Zacznij od kwoty', tekst: plan ? 'Wpisz kwotę do rozliczenia. W kalendarzu rośnie poziom cieczy — im więcej do rozliczenia, tym pełniejsze dni, a przy maksimum robią się bursztynowe. Przed generowaniem jeszcze to sprawdzisz.' : 'Tu jest kwota do zwrotu za ten miesiąc.' },
-        { cel: '#kC', tab: 'miesiac', tytul: 'Dni wolne jednym ruchem', tekst: 'Kliknij dzień albo przeciągnij po kilku, żeby zamalować urlop. Najedź kursorem: dni zbliżają się do Ciebie.' },
-        { cel: '#kE', tab: 'miesiac', tytul: 'Trasa każdego dnia', tekst: 'Po wygenerowaniu naciśnij ▶ albo przesuwaj kursor po osi: pojazd przejedzie ten dzień na mapie, a kwota będzie rosła.' },
-        { cel: '#podpisz', tab: 'dzis', tytul: 'Generuj, podpisz, wyślij', tekst: 'Jeden przycisk prowadzi przez cały miesiąc. Dokumenty powstają na tym urządzeniu.' },
-        { cel: '#kF', tab: 'dokumenty', tytul: 'Dokumenty wobec limitu', tekst: 'Każda probówka to jedno polecenie. Im bliżej kreski, tym bliżej limitu.' },
-        { cel: '#kD', tab: 'dzis', tytul: 'Dziś w terenie', tekst: 'Wczytaj listę sklepów z Excela (przycisk „Plan”), a ułożę trasy na kolejne dni. Odhaczaj odwiedzone sklepy — po ostatnim aplikacja uczci cały dzień.' },
-        { cel: telefon() ? '#konto' : '#szukaj', tab: null, tytul: 'Wszystko pod ręką', tekst: telefon() ? 'W menu konta jest „Szukaj poleceń”: wpisz, co chcesz zrobić — „luty”, „14”, „motyw”.' : 'Naciśnij Ctrl+K albo ten przycisk i wpisz, co chcesz zrobić: „luty”, „14”, „motyw”.' },
-        ...(telefon() ? [] : [{ cel: '#motyw', tab: null, tytul: 'Noc czy Dzień', tekst: 'Ten przycisk przełącza wygląd między ciemnym (Noc) a jasnym (Dzień). Aplikacja pamięta wybór; bez wyboru idzie za ustawieniem systemu.' }]),
-        ...(telefon() ? [] : [{ cel: '#dzwiek', tab: null, tytul: 'Dźwięk', tekst: 'Głośnik włącza i wycisza krótkie dźwięki (podpisy, wysyłka, generowanie — każdy punkt trasy ma swoją nutę, odhaczanie). Aplikacja pamięta wybór; na telefonie ten przycisk jest w menu konta.' }]),
-        { cel: '#dzwonek', tab: null, tytul: 'Ważne informacje', tekst: 'Dzwonek zbiera to, o czym warto pamiętać: termin wysyłki dokumentów, wygasanie dostępu i inne komunikaty.' },
-        { cel: '#konto', tab: null, tytul: 'Uwagi, telefon i wygląd', tekst: telefon() ? 'W menu konta: „Napisz uwagę” (zgłoś problem lub pomysł — dołączę dane techniczne), „Na telefon” (instalacja jak zwykła aplikacja), Moje dane oraz przełącznik Noc / Dzień.' : 'W menu konta: „Napisz uwagę” (zgłoś problem lub pomysł — dołączę dane techniczne), „Na telefon” (instalacja i kod QR), Moje dane i zmiana hasła.' }
+        { cel: plan ? '#kwota-in' : '#kA .b-lewa', tab: 'dzis', tytul: plan ? 'Tutaj wpisz kwotę' : 'Tutaj jest kwota', tekst: plan ? 'Wpisz kwotę, którą chcesz rozliczyć za ten miesiąc (np. 2500). Od razu zobaczysz, czy mieści się w limicie — kalendarz poniżej wypełnia się tym bardziej, im więcej do rozliczenia.' : 'To kwota do zwrotu za ten miesiąc, podzielona na dni z trasą.' },
+        { cel: '#kC', tab: 'miesiac', tytul: 'Tutaj zaznacz dni wolne', tekst: 'Kliknij dzień, w którym nie jeździsz: urlop, zwolnienie lekarskie (L4) albo inna nieobecność. Kilka dni zaznaczysz jednym przeciągnięciem po kalendarzu (na telefonie palcem). Zrób to przed generowaniem — tych dni program nie użyje.' },
+        { cel: '#podpisz', tab: 'dzis', tytul: 'Tym przyciskiem robisz resztę', tekst: 'Naciskaj go po kolei: najpierw wygeneruje dokumenty, potem poprowadzi Cię przez podpis (gov.pl albo odręcznie), na końcu wyśle paczkę. Zawsze pokazuje następny krok. Dokumenty powstają na tym urządzeniu.' },
+        { cel: '#kE', tab: 'miesiac', tytul: 'Tutaj sprawdzisz trasę dnia', tekst: 'Po wygenerowaniu naciśnij ▶ albo przesuwaj kursor po osi: zobaczysz trasę tego dnia na mapie i kwotę, która rośnie z każdym przystankiem.' },
+        { cel: '#kF', tab: 'dokumenty', tytul: 'Tutaj sprawdzisz dokumenty', tekst: 'Każda probówka to jedno polecenie wyjazdu. Im bliżej kreski, tym bliżej limitu — jeśli któraś jest przy kresce, kwota jest na granicy.' },
+        { cel: '#kD', tab: 'dzis', tytul: 'Tutaj wczytasz plan sklepów', tekst: 'Masz listę sklepów w Excelu? Naciśnij „Plan” i wskaż plik — ułożę trasy na kolejne dni. Odhaczaj odwiedzone sklepy; po ostatnim aplikacja zamknie dzień.' },
+        { cel: '#konto', tab: null, tytul: 'Tutaj są Twoje dane i uwagi', tekst: telefon() ? 'W menu konta: Moje dane (imię, adres), „Napisz uwagę” (zgłoś problem lub pomysł), „Na telefon” (instalacja jak zwykła aplikacja), przełącznik Noc / Dzień i dźwięk.' : 'W menu konta: Moje dane (imię, adres), „Napisz uwagę” (zgłoś problem lub pomysł), „Na telefon” (kod QR), a obok przełączniki Noc / Dzień i dźwięku. Ctrl+K otwiera wyszukiwarkę poleceń.' },
+        { cel: '#ai', tab: null, tytul: 'Nie wiesz, co dalej? Zapytaj tutaj', tekst: 'Zielony przycisk DelegAI odpowie na pytania: ile zostało do limitu, gdzie jedziesz, jaka będzie pogoda na trasie, jak coś zrobić. Możesz go przesunąć w dowolne miejsce.' },
       ];
     };
     const zbuduj = () => {
@@ -502,7 +499,7 @@ export function zainstalujZywe(k) {
       requestAnimationFrame(() => requestAnimationFrame(() => {
         if (!trwa || i !== krok) return;          // w międzyczasie przeskoczono dalej albo zakończono
         const c = $(s.cel); if (!c || !widoczny(c)) { if (i < kroki.length - 1) idz2(i + 1); else koniec(); return; }
-        $('.wyc-licz', wyc).textContent = `${i + 1} z ${kroki.length}`; $('#wyc-tyt', wyc).textContent = s.tytul; $('.wyc-tekst', wyc).textContent = s.tekst;
+        $('.wyc-licz', wyc).textContent = `Krok ${i + 1} z ${kroki.length}`; $('#wyc-tyt', wyc).textContent = s.tytul; $('.wyc-tekst', wyc).textContent = s.tekst;
         $('.wyc-kropki', wyc).innerHTML = kroki.map((_, j) => `<i class="${j === i ? 'a' : ''}"></i>`).join('');
         $('[data-w="wstecz"]', wyc).hidden = i === 0; $('[data-w="dalej"]', wyc).textContent = i === kroki.length - 1 ? 'Zaczynamy' : 'Dalej';
         $('[data-w="pomin"]', wyc).hidden = i === kroki.length - 1;

@@ -176,27 +176,29 @@ const chce = e => !ETAP || ETAP === e;
     await q.goto(t2.adres + '/index.html'); await profil(q);
     await q.waitForSelector('.wyc.otwarta', { timeout: 60000 });
     const licz = () => q.evaluate(() => document.querySelector('.wyc-licz').textContent);
-    await czekaj(q, () => /^1 z \d+$/.test(document.querySelector('.wyc-licz').textContent), null, 60000); await q.waitForTimeout(1200);
+    await czekaj(q, () => /^Krok 1 z \d+$/.test(document.querySelector('.wyc-licz').textContent), null, 60000); await q.waitForTimeout(1200);
     const N = Number((await licz()).split(' z ')[1]);
-    ok('po zapisaniu danych rusza wycieczka po aplikacji (kroki, w tym o motywie, uwagach i telefonie)', /^1 z \d+$/.test(await licz()) && N >= 9, await licz());
+    ok('po zapisaniu danych rusza wycieczka po aplikacji (osiem kroków w stylu „tutaj zrób to”, licznik „Krok X z N”)', /^Krok 1 z \d+$/.test(await licz()) && N >= 7, await licz());
     ok('wycieczka zapisuje się jako pokazana już przy pierwszym wyświetleniu (nie wraca przy każdym logowaniu, nawet gdy jej nie dokończono — np. zamknięta karta, wylogowanie)', await q.evaluate(() => localStorage.getItem('pmt-ui-wycieczka') === '1'));
-    const sw = await q.evaluate(() => { const s = document.querySelector('.wyc-swiatlo').style; return { x: parseFloat(s.left), y: parseFloat(s.top), w: parseFloat(s.width), h: parseFloat(s.height) }; }), kafel = await q.locator('#kA .b-lewa').boundingBox();
+    const sw = await q.evaluate(() => { const s = document.querySelector('.wyc-swiatlo').style; return { x: parseFloat(s.left), y: parseFloat(s.top), w: parseFloat(s.width), h: parseFloat(s.height) }; }), kafel = await q.locator('#kwota-in').boundingBox();      // pierwszy krok: „Tutaj wpisz kwotę” — reflektor na samym polu kwoty
     ok('reflektor otacza opisywany element', sw.x < kafel.x && sw.y < kafel.y && sw.x + sw.w > kafel.x + kafel.width && sw.y + sw.h > kafel.y + kafel.height, JSON.stringify(sw));
     await q.screenshot({ path: wyj + '/6_wycieczka1.png' });
-    await q.keyboard.press('ArrowRight'); await czekaj(q, n => document.querySelector('.wyc-licz').textContent === '2 z ' + n, N, 30000); await q.waitForTimeout(1200);
+    await q.keyboard.press('ArrowRight'); await czekaj(q, n => document.querySelector('.wyc-licz').textContent === 'Krok 2 z ' + n, N, 30000); await q.waitForTimeout(1200);
     ok('strzałka w prawo przechodzi do kroku 2', true);
     await q.screenshot({ path: wyj + '/7_wycieczka2.png' });
-    await q.click('[data-w="wstecz"]'); await czekaj(q, () => document.querySelector('.wyc-licz').textContent.startsWith('1 z '), null, 30000);
+    await q.click('[data-w="wstecz"]'); await czekaj(q, () => document.querySelector('.wyc-licz').textContent.startsWith('Krok 1 z '), null, 30000);
     ok('przycisk Wstecz wraca do kroku 1', true);
     await q.keyboard.press('Escape'); await czekaj(q, () => document.querySelector('.wyc').hidden, null, 15000);
     ok('Esc kończy wycieczkę i zapamiętuje to na urządzeniu', await q.evaluate(() => localStorage.getItem('pmt-ui-wycieczka') === '1'));
     ok('po wycieczce aplikacja jest znów aktywna', await q.evaluate(() => document.querySelector('#aplikacja').inert === false));
     await q.keyboard.press('Control+k'); await q.waitForSelector('.paleta-tlo.otwarta'); await q.keyboard.type('wycieczk'); await q.waitForTimeout(400); await q.keyboard.press('Enter');
     await q.waitForSelector('.wyc.otwarta', { timeout: 20000 }); ok('z palety można wywołać wycieczkę ponownie', true);
-    await czekaj(q, () => document.querySelector('.wyc-licz').textContent.startsWith('1 z '), null, 30000);
-    const tytuly = [await q.locator('#wyc-tyt').innerText()];
-    for (let i = 2; i <= N; i++) { await q.keyboard.press('ArrowRight'); await czekaj(q, a => document.querySelector('.wyc-licz').textContent === a[0] + ' z ' + a[1], [i, N], 30000); tytuly.push(await q.locator('#wyc-tyt').innerText()); }
-    ok('samouczek mówi o zmianie wyglądu, powiadomieniach, uwagach i telefonie', ['Noc czy Dzień', 'Ważne informacje', 'Uwagi, telefon i wygląd'].every(x => tytuly.includes(x)), tytuly.join(' / '));
+    await czekaj(q, () => document.querySelector('.wyc-licz').textContent.startsWith('Krok 1 z '), null, 30000);
+    const tytuly = [await q.locator('#wyc-tyt').innerText()], teksty = [await q.locator('.wyc-tekst').innerText()];
+    for (let i = 2; i <= N; i++) { await q.keyboard.press('ArrowRight'); await czekaj(q, a => document.querySelector('.wyc-licz').textContent === 'Krok ' + a[0] + ' z ' + a[1], [i, N], 30000); tytuly.push(await q.locator('#wyc-tyt').innerText()); teksty.push(await q.locator('.wyc-tekst').innerText()); }
+    ok('samouczek to instrukcje „tutaj zrób to”: wpisz kwotę, zaznacz dni wolne (urlop, L4), przycisk prowadzący przez generowanie–podpis–wysyłkę, trasa, dokumenty, plan, pomoc DelegAI, dane i uwagi', ['Tutaj wpisz kwotę', 'Tutaj zaznacz dni wolne', 'Tym przyciskiem robisz resztę', 'Tutaj sprawdzisz trasę dnia', 'Tutaj sprawdzisz dokumenty', 'Tutaj wczytasz plan sklepów', 'Nie wiesz, co dalej? Zapytaj tutaj', 'Tutaj są Twoje dane i uwagi'].every(x => tytuly.includes(x)), tytuly.join(' / '));
+    ok('krok o dniach wolnych wymienia urlop i zwolnienie lekarskie (L4) oraz mówi, że zaznacza się je przed generowaniem', (t => /urlop/i.test(t) && /L4/.test(t) && /przed generowaniem/.test(t))(teksty[tytuly.indexOf('Tutaj zaznacz dni wolne')] || ''));
+    ok('żaden krok nie jest już opisem „funkcji” (Noc czy Dzień, Dźwięk, Ważne informacje usunięte z toru — dostępne w menu konta i palecie Ctrl+K)', !tytuly.some(x => /Noc czy Dzień|^Dźwięk$|Ważne informacje/.test(x)));
     await q.keyboard.press('ArrowRight'); await czekaj(q, () => document.querySelector('.wyc').hidden, null, 15000); ok('ostatni krok kończy wycieczkę', true);
     ok('wycieczka bez błędów w konsoli', t2.bledy.length === 0, JSON.stringify(t2.bledy.slice(0, 4)));
     await t2.zamknij();

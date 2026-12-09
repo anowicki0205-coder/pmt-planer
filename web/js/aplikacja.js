@@ -2222,7 +2222,7 @@ async function otworzPdf(nazwa) { const b = await magPliki.daj(klucz(nazwa)); if
 const podpis = zainstalujPodpis({ $, $$, ik, arkTresc, bezZnacznikow, bezOgonkow, pokazToast, potrzasnij, isoDzis, zycie, hasloPaczki: () => dostep.pobierzHasloPaczki(), magPliki, magMiesiace, magUst, MIES, URL_PODPIS, blobPdf, pobierzBlob, otworzPdf,
   zglosZlozenie: (r, m, o) => dostep.zglosZlozenie(r, m, o), skrotPaczki: b => dostep.skrotPaczki(b),
   M: () => M, PROFIL: () => PROFIL, nazwyDok, klucz, kluczPodp, zapiszRekord, odswiezPodpisy, odswiezHero, ilePodpisanych, razemDok, zorza: () => zorza, kurtyna: () => kurtyna,
-  otworzArkusz, zmienArkusz, zamknijArkusz });
+  otworzArkusz, zmienArkusz, zamknijArkusz, ustawHaslo: po => arkuszZmianyHasla(true, dostep.telefonDoZmianyHasla(), po) });
 const arkuszPodpis = i => M && M.demo ? demoToast() : podpis.otworz(i), arkuszWyslij = () => M && M.demo ? demoToast() : podpis.otworzWyslij();
 /** Pamięć silnika żyje tylko w workerze (jej trwała kopia jest w zaszyfrowanym magazynie konta). Przy zmianie konta czyścimy ją w workerze (najwyżej 4 s — brak silnika nie blokuje startu),
  *  a przed przeładowaniem (wylogowanie, „Usuń dane”) worker i tak ginie: zamykamy go i kasujemy jeszcze dawną, jawną bazę IDBFS wersji sprzed szyfrowania pamięci silnika,

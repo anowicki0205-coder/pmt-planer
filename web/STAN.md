@@ -658,3 +658,15 @@ Część backend / silnik / program / CI — zrobiona (każdy pakiet z recenzją
   uszkodzony PDF → jasny powód; kolorowe skany (40 + 40 + kartka na stole) bez zmian. folder_reczny_app.js — w PRAWDZIWEJ aplikacji (CSP strony) czarno-biały PDF CCITT zapisany w folderze „delegacje”
   wczytany sam i podpis rozpoznany. Regresja: podpis_offline_app (147), asystent_pobieranie_app (28), folder_app (42).
 - NIE sprawdzone na pliku: JBIG2 (popularny w skanerach HP/Canon/Ricoh, „kompaktowy PDF”) — pdf.js go obsługuje, ale w kontenerze nie było kodera JBIG2 do zrobienia pliku testowego.
+- Właściciel 9.12: skan był robiony aplikacją OneDrive (tryb „Dokument”, PDF). pdf.js rysuje stronę bez względu na sposób zapisu obrazu, więc i ten przypadek obejmuje — formatu pliku z OneDrive nie sprawdzono na prawdziwym pliku (na nim jest PESEL).
+
+## Wysyłka po zalogowaniu NUMEREM TELEFONU: jasny komunikat i przycisk „Ustaw hasło” (9.12) — NIE wdrożone
+- Zgłoszenie użytkownika: w kroku „Wysyłka” komunikat „Wyloguj się i zaloguj ponownie hasłem…”; po ponownym logowaniu dalej brak pliku .eml. Przyczyna: logowanie telefonem działa tylko na koncie BEZ własnego hasła
+  (pusta kolumna N „Haslo hash”), a bez niej serwer nie przyjmie żadnej czynności podpisanej hasłem (hasło do paczki, rejestr, drogi, pogoda, „kto złożył”). Po logowaniu telefonem aplikacja proponuje „Ustaw
+  własne hasło”, ale z przyciskiem „Później” — kto go wybrał, utykał przy wysyłce, a ponowne logowanie telefonem powtarzało to samo.
+- Poprawka: js/dostep.js pamięta w tej karcie (nie na dysku), że logowano telefonem; pobierzHasloPaczki zwraca wtedy powod „bez-hasla” z komunikatem „Logujesz się numerem telefonu… ustaw własne hasło” — bez
+  zapytania do serwera (nie zużywa limitu prób). js/podpis.js pokazuje przycisk „Ustaw hasło” (okno „Ustaw własne hasło”), po którym wysyłka wraca i hasło do paczki pobiera się od nowa — bez przelogowania.
+  Dawny komunikat (gdy serwer nie uznał hasła z innego powodu) mówi teraz „zaloguj ponownie swoim hasłem (nie numerem telefonu)”.
+- Do sprawdzenia u administratora (arkusz „Uzytkownicy”): u tego użytkownika kolumna N pusta = logował się telefonem; w zakładce „Log” wpisy „logowanie … OK (telefon)”.
+- Testy: wysylka_bez_hasla_app.js (logowanie telefonem → „Później” → jasny komunikat, serwer nie pytany; ustawienie hasła → hasło do paczki od razu), dostep_test, asystent_pobieranie_app, podpis_offline_app, logowanie_app.
+  Przycisk „Ustaw hasło” w samym oknie wysyłki NIE przeszedł testu w przeglądarce (brak zestawu z podpisanymi dokumentami na koncie logowanym telefonem) — sprawdzony przeglądem kodu.

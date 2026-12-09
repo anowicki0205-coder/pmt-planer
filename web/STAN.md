@@ -639,3 +639,10 @@ Część backend / silnik / program / CI — zrobiona (każdy pakiet z recenzją
 - DelegAI przed logowaniem: zamiast jednego bąbla z rozwijaną instrukcją — DWA osobne okna (js/odswiezanie.js): nad panelem „twarde odświeżenie” (Ctrl + F5 / Fn + Ctrl + F5 / Mac Cmd + Shift + R albo ✓ najnowsza wersja), z boku „Chcesz mieć program na pulpicie?” (instrukcja zawsze widoczna, Edge/Chrome).
   Każde ma własne ✕; położenie: pierwsze wolne miejsce z listy (nad / pod / z boku), bez nakładania na panel i na siebie; brak miejsca → schowane.
 - Testy: backend_gs_test.js 259 (m.in. sposób podpisu, stara zakładka z 9 kolumnami, Podsumowanie), podpis_offline_app.js 147 (zgłoszenie niesie sposob_podpisu), odswiezanie_app.js 16, logowanie_app/uklad, menu_konta_uklad OK.
+
+## Samouczek jako instrukcje „tutaj zrób to” (8.12) — NIE wdrożone
+- Uwaga właściciela: samouczek za mało intuicyjny; ma mówić „tutaj wpisz kwotę, tutaj zaznacz dni na L4…”. js/zywe.js (wycieczka): z 13 kroków-opisów funkcji zrobiło się 8 kroków-instrukcji z reflektorem na właściwym miejscu i licznikiem „Krok X z 8”:
+  1) Tutaj wpisz kwotę (reflektor na samym polu kwoty), 2) Tutaj zaznacz dni wolne (urlop, zwolnienie lekarskie L4, inna nieobecność; przeciąganie; przed generowaniem), 3) Tym przyciskiem robisz resztę (generuj → podpis → wysyłka),
+  4) Tutaj sprawdzisz trasę dnia, 5) Tutaj sprawdzisz dokumenty, 6) Tutaj wczytasz plan sklepów, 7) Tutaj są Twoje dane i uwagi, 8) Nie wiesz, co dalej? Zapytaj tutaj (DelegAI). Kroki o Nocy/Dniu, dźwięku i dzwonku usunięte z toru (dalej w menu konta i palecie Ctrl+K).
+  Kolejność kroków 7 i 8 dobrana tak, by karta nie jechała z dołu ekranu na górę (przy takim skoku przez ok. 0,4 s wystawała o 8 px — wykrył to test układu).
+- Testy: zywe_app.js (ETAP=wycieczka, 13 kontroli: tytuły kroków, L4 w opisie, brak „funkcjonalnych” kroków), wycieczka_uklad_app.js (karta i przyciski w całości na ekranie na 8 krokach, 4 układy: komputer, niskie okno, 2 telefony).

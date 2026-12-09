@@ -11,10 +11,10 @@ const { wpiszAdres, otworz } = require('./wspolne');
     await (u.mobile ? p.tap('#zapisz-dane') : p.click('#zapisz-dane')); await p.waitForSelector('#arkusz-tlo:not(.otwarty)', { state: 'attached', timeout: 30000 });
     await p.waitForSelector('.wyc.otwarta', { timeout: 60000 });
     const licz = () => p.evaluate(() => document.querySelector('.wyc-licz').textContent);
-    await p.waitForFunction(() => /^1 z \d+$/.test(document.querySelector('.wyc-licz').textContent), null, { timeout: 60000 }); await p.waitForTimeout(900);
+    await p.waitForFunction(() => /^Krok 1 z \d+$/.test(document.querySelector('.wyc-licz').textContent), null, { timeout: 60000 }); await p.waitForTimeout(900);
     const N = Number((await licz()).split(' z ')[1]); const zle = [];
     for (let i = 1; i <= N; i++) {
-      await p.waitForFunction(a => document.querySelector('.wyc-licz').textContent === a[0] + ' z ' + a[1], [i, N], { timeout: 30000 }); await p.waitForFunction(() => { const r = document.querySelector('.wyc-karta').getBoundingClientRect(), k = [r.left, r.top].join(); const poprz = window.__wycPoprz; window.__wycPoprz = k; return poprz === k; }, null, { timeout: 15000, polling: 300 });      // karta jedzie na miejsce 0,65 s: mierzymy, gdy stoi
+      await p.waitForFunction(a => document.querySelector('.wyc-licz').textContent === 'Krok ' + a[0] + ' z ' + a[1], [i, N], { timeout: 30000 }); await p.waitForFunction(() => { const r = document.querySelector('.wyc-karta').getBoundingClientRect(), k = [r.left, r.top].join(); const poprz = window.__wycPoprz; window.__wycPoprz = k; return poprz === k; }, null, { timeout: 15000, polling: 300 });      // karta jedzie na miejsce 0,65 s: mierzymy, gdy stoi
       const m = await p.evaluate(() => {
         const W = innerWidth, H = innerHeight, poza = e => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.left < -0.5 || r.top < -0.5 || r.right > W + 0.5 || r.bottom > H + 0.5); };
         const karta = document.querySelector('.wyc-karta'), przyciski = [...document.querySelectorAll('.wyc-dol button')].filter(b => !b.hidden && b.getBoundingClientRect().width > 0);

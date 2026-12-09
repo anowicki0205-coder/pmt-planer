@@ -61,6 +61,7 @@ class BackendMock {
     if (!u || !this.hasloOk(d, u)) { this.zapisz(kod || '?', 'zlozono_odmowa'); return { status: 'odmowa' }; }
     if (u.wazne_do < iso(new Date())) return { status: 'wygasla' };
     if (this.zlozonoBlad) return { status: 'blad', opis: 'Serwer zajety — sprobuj ponownie za chwile' };
+    if (this.zlozonoNieznana) return { status: 'blad', opis: 'Nieznana akcja' };      // starszy skrypt bez akcji „zlozono” (albo nowy wklejony bez „Wdróż → Nowa wersja”)
     const m = String(d.miesiac || ''); if (!/^20\d\d(0[1-9]|1[0-2])$/.test(m)) return { status: 'blad', opis: 'Nieprawidlowy miesiac' };
     const klucz = `${m}|${kod}`, w = this.zlozone[klucz];
     if (d.op === 'cofnij') { if (w) w.status = 'cofnieto'; return { status: 'ok' }; }

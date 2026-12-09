@@ -646,3 +646,15 @@ Część backend / silnik / program / CI — zrobiona (każdy pakiet z recenzją
   4) Tutaj sprawdzisz trasę dnia, 5) Tutaj sprawdzisz dokumenty, 6) Tutaj wczytasz plan sklepów, 7) Tutaj są Twoje dane i uwagi, 8) Nie wiesz, co dalej? Zapytaj tutaj (DelegAI). Kroki o Nocy/Dniu, dźwięku i dzwonku usunięte z toru (dalej w menu konta i palecie Ctrl+K).
   Kolejność kroków 7 i 8 dobrana tak, by karta nie jechała z dołu ekranu na górę (przy takim skoku przez ok. 0,4 s wystawała o 8 px — wykrył to test układu).
 - Testy: zywe_app.js (ETAP=wycieczka, 13 kontroli: tytuły kroków, L4 w opisie, brak „funkcjonalnych” kroków), wycieczka_uklad_app.js (karta i przyciski w całości na ekranie na 8 krokach, 4 układy: komputer, niskie okno, 2 telefony).
+
+## Podpis odręczny: odczyt CZARNO-BIAŁYCH skanów PDF przez pdf.js (9.12) — NIE wdrożone
+- Zgłoszenie właściciela: przy podpisie ręcznym (skan PDF) aplikacja pisała, że nie rozpozna podpisu, bo skan jest czarno-biały. Przyczyna NIE leżała w kolorze długopisu ani w rozpoznawaniu (ono i tak pracuje
+  w odcieniach szarości), tylko w ODCZYCIE PDF-a: program wyjmował ze skanu wyłącznie obraz JPEG, a skaner w trybie czarno-białym zapisuje stronę jako CCITT G4, JBIG2, Flate 1-bit albo JPEG 2000.
+- Rozwiązanie: pdf.js 6.5.438 (Mozilla, Apache-2.0; web/vendor/pdfjs, z JPEG 2000 i JBIG2 w wasm) rysuje stronę skanu dokładnie tak, jak wygląda — w każdym formacie, z obrotem i przycięciem strony.
+  js/pdf_strony.js (ładowany dopiero przy pierwszym skanie), js/podpis_reczny.js (stronyZeSkanu: pdf.js, a dawny sposób „sam JPEG” zostaje jako zapas), js/podpis.js (rozbijanie wielostronicowego skanu
+  na dokumenty i rozpoznawanie skanu w folderze — każdy PDF z obrazem strony; wygenerowane dokumenty nie mają obrazów, więc nie są brane za skan).
+  Wdrożenie kopiuje web/vendor/pdfjs (web-pages.yml), service worker trzyma pliki do pracy bez sieci (+2,2 MB, ładowane tylko przy skanie).
+- Testy: podpis_reczny_test.js — czarno-białe skany ze skanera: CCITT G4 (próg), Flate 1-bit (dithering), JPEG 2000, dwustronicowy CCITT; z podpisem → rozpoznany, bez → bez fałszywego alarmu;
+  uszkodzony PDF → jasny powód; kolorowe skany (40 + 40 + kartka na stole) bez zmian. folder_reczny_app.js — w PRAWDZIWEJ aplikacji (CSP strony) czarno-biały PDF CCITT zapisany w folderze „delegacje”
+  wczytany sam i podpis rozpoznany. Regresja: podpis_offline_app (147), asystent_pobieranie_app (28), folder_app (42).
+- NIE sprawdzone na pliku: JBIG2 (popularny w skanerach HP/Canon/Ricoh, „kompaktowy PDF”) — pdf.js go obsługuje, ale w kontenerze nie było kodera JBIG2 do zrobienia pliku testowego.

@@ -1,6 +1,6 @@
 // PMT Planer (web) — service worker: aplikacja działa bez internetu po pierwszym uruchomieniu.
 // Plik sw.js jest GENEROWANY (narzedzia/zbuduj_sw.py): lista plików i wersja wynikają z zawartości katalogu.
-const WERSJA = '1c13151e63b6';
+const WERSJA = '9ff4244fed27';
 const CACHE = 'pmt-web-' + WERSJA;
 const PLIKI = [
  "./",
@@ -30,6 +30,7 @@ const PLIKI = [
  "./js/ms_powrot.js",
  "./js/odswiezanie.js",
  "./js/outlook.js",
+ "./js/pdf_strony.js",
  "./js/pliki.js",
  "./js/poczta.js",
  "./js/podpis.js",
@@ -66,6 +67,11 @@ const PLIKI = [
  "./vendor/paczki/fpdf2-2.8.9-py3-none-any.whl",
  "./vendor/paczki/openpyxl-3.1.5-py2.py3-none-any.whl",
  "./vendor/paczki/pillow-11.3.0-cp313-cp313-pyodide_2025_0_wasm32.whl",
+ "./vendor/pdfjs/pdf.min.mjs",
+ "./vendor/pdfjs/pdf.worker.min.mjs",
+ "./vendor/pdfjs/wasm/jbig2.wasm",
+ "./vendor/pdfjs/wasm/openjpeg.wasm",
+ "./vendor/pdfjs/wasm/qcms_bg.wasm",
  "./vendor/pyodide/pyodide-lock.json",
  "./vendor/pyodide/pyodide.asm.js",
  "./vendor/pyodide/pyodide.asm.wasm",
@@ -100,10 +106,11 @@ const SKROTY = {
  "./js/ms_powrot.js": "e82d612397a0cdf0",
  "./js/odswiezanie.js": "a03bfa908b7706e4",
  "./js/outlook.js": "10a7490e2141fdaf",
+ "./js/pdf_strony.js": "93ffa9a56fa2663e",
  "./js/pliki.js": "631ce377322eca94",
  "./js/poczta.js": "08cd8a11e66f3dd7",
- "./js/podpis.js": "d45eaff26873ba62",
- "./js/podpis_reczny.js": "0edb49491ca0bb87",
+ "./js/podpis.js": "07a2b5429eee7bd9",
+ "./js/podpis_reczny.js": "75b5c8212f2f2896",
  "./js/pomoc.js": "14a7187c8781a211",
  "./js/przegladarka.js": "971e41505fe6bad4",
  "./js/przeniesienie.js": "6a373490ec3038b5",
@@ -136,6 +143,11 @@ const SKROTY = {
  "./vendor/paczki/fpdf2-2.8.9-py3-none-any.whl": "6e1d94af6d631195",
  "./vendor/paczki/openpyxl-3.1.5-py2.py3-none-any.whl": "5282c12b107bffee",
  "./vendor/paczki/pillow-11.3.0-cp313-cp313-pyodide_2025_0_wasm32.whl": "7e1168616481f685",
+ "./vendor/pdfjs/pdf.min.mjs": "3a88402882cfa3e7",
+ "./vendor/pdfjs/pdf.worker.min.mjs": "1e64c8240e54735e",
+ "./vendor/pdfjs/wasm/jbig2.wasm": "466f45c2a61a6981",
+ "./vendor/pdfjs/wasm/openjpeg.wasm": "7ea4b2b04613370a",
+ "./vendor/pdfjs/wasm/qcms_bg.wasm": "663d86126d5f5fcb",
  "./vendor/pyodide/pyodide-lock.json": "3256ffc76388de0e",
  "./vendor/pyodide/pyodide.asm.js": "1263f02b5b26099b",
  "./vendor/pyodide/pyodide.asm.wasm": "e2f4ee75b325e35e",

@@ -3,6 +3,8 @@
 // pomija proste kreski (linia podpisu, ramki tabeli) i drobny szum, a liczy zakrzywione ślady długopisu. To POMOC, nie dowód: ocenia obecność podpisu, nie jego autentyczność,
 // a imienia i nazwiska odręcznie nie da się odczytać — dlatego okno zawsze pokazuje wycinek do obejrzenia i pozwala potwierdzić ręcznie. Działa w przeglądarce (canvas).
 
+import { stronyPdf, maObrazy } from './pdf_strony.js';
+
 const A4 = { w: 210, h: 297 };
 /* ---------------------------------- obrazy ze skanów ---------------------------------- */
 /** Obrazy JPEG osadzone w PDF-ie ze skanu (typowy PDF z aplikacji skanującej: jeden obraz na stronę), w kolejności w pliku. */
@@ -30,8 +32,12 @@ export const typObrazu = nazwa => TYPY_OBRAZOW[(String(nazwa).toLowerCase().matc
 export async function stronyZeSkanu(bajty, nazwa) {
   try {
     if (/\.pdf$/i.test(nazwa)) {
-      const o = obrazyZPdf(bajty); if (!o.length) return { strony: [], powod: skanBezJpeg(bajty) ? 'to skan zapisany w formacie, którego nie umiem odczytać (np. czarno-biały)' : 'ten PDF nie zawiera skanu, który umiem odczytać (obrazu JPEG)' };
-      return { strony: await Promise.all(o.map(d => createImageBitmap(new Blob([d], { type: 'image/jpeg' })))), powod: '' };
+      if (!maObrazy(bajty)) return { strony: [], powod: 'ten PDF nie zawiera skanu (obrazu strony)' };
+      // pdf.js rysuje stronę w KAŻDYM formacie skanu (JPEG, czarno-biały CCITT/JBIG2, Flate, JPEG 2000), z obrotem i przycięciem strony
+      try { const st = await stronyPdf(bajty); if (st.length) return { strony: st, powod: '' }; } catch (e) { console.warn('pdf.js: ', e && e.message); }
+      const o = obrazyZPdf(bajty);      // zapas, gdyby pdf.js się nie załadował: dawny sposób (sam obraz JPEG)
+      if (o.length) return { strony: await Promise.all(o.map(d => createImageBitmap(new Blob([d], { type: 'image/jpeg' })))), powod: '' };
+      return { strony: [], powod: 'nie udało się odczytać obrazu skanu z tego PDF-a' };
     }
     const typ = typObrazu(nazwa); if (!typ) return { strony: [], powod: 'ten format zdjęcia nie jest odczytywany w tej przeglądarce (np. HEIC)' };
     return { strony: [await createImageBitmap(new Blob([bajty], { type: typ }))], powod: '' };

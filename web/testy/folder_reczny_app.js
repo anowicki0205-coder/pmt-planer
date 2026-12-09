@@ -56,7 +56,11 @@ const { wpiszAdres, otworz, generuj } = require('./wspolne'); const fs = require
   fs.writeFileSync(path.join(tmp, 'plan.json'), JSON.stringify(plan));
   const r = cp.spawnSync(PY, [path.join(DANE, 'skanuj_pliki.py'), roz, path.join(tmp, 'miejsca.json'), path.join(tmp, 'skany'), path.join(tmp, 'plan.json')], { encoding: 'utf8' }); if (r.status) { console.log(r.stdout, r.stderr); throw new Error('skanuj_pliki.py nie powiódł się'); }
   const skany = fs.readdirSync(path.join(tmp, 'skany')).filter(f => /\.jpg$/.test(f)).sort();
-  for (const f of skany) await zapiszDoFolderu(pod, f, fs.readFileSync(path.join(tmp, 'skany', f)));
+  // pierwszy skan jak ze skanera biurowego w trybie CZARNO-BIAŁYM: PDF z obrazem CCITT G4 (nie JPEG) — aplikacja rysuje go przez pdf.js (js/pdf_strony.js), w prawdziwym oknie z CSP strony
+  const cbNazwa = skany[0].replace(/\.jpg$/, '.pdf'), cbSciezka = path.join(tmp, 'skany', cbNazwa);
+  const kon = cp.spawnSync('convert', [path.join(tmp, 'skany', skany[0]), '-colorspace', 'Gray', '-threshold', '62%', '-compress', 'Group4', cbSciezka], { encoding: 'utf8' }); if (kon.status) throw new Error('convert: ' + kon.stderr);
+  ok('pierwszy skan jest czarno-białym PDF-em z obrazem CCITT G4 (format skanera biurowego, którego dawniej aplikacja nie umiała odczytać)', /\/CCITTFaxDecode/.test(fs.readFileSync(cbSciezka, 'latin1')) && !/\/DCTDecode/.test(fs.readFileSync(cbSciezka, 'latin1')));
+  for (const f of [cbNazwa, ...skany.slice(1)]) await zapiszDoFolderu(pod, f, fs.readFileSync(path.join(tmp, 'skany', f)));
   const s1 = await czekajStany(['ok', 'ok', 'czeka', 'czeka', 'czeka', 'czeka', 'ok'], 120000);
   ok('dwa skany z podpisem odręcznym zapisane w folderze zostały SAME wczytane i sprawdzone („Widzę podpis w miejscu podpis pracownika”) — bez „Wybierz pliki”', JSON.stringify(s1) === '["ok","ok","czeka","czeka","czeka","czeka","ok"]' && /Widzę podpis w miejscu/.test(await p.locator('.dok-k[data-i="0"]').innerText()), JSON.stringify(s1));
   ok('pasek postępu pokazuje „Wczytano 2 z 6 podpisanych poleceń”, a asystent zostaje na ścieżce odręcznej', /Wczytano 2 z 6 podpisanych poleceń/.test(await tekst('#asystent .as-status')) && /Podpisz odręcznie/.test(await tekst('#asystent .as-tytul')), (await tekst('#asystent .as-status')).replace(/\n/g, ' | '));

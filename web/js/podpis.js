@@ -19,7 +19,8 @@ import { karuzela } from './karuzela.js';
 import { obslugiwany as folderMozliwy, wczytajFolder, zapamietajFolder, zapomnijFolder, wskazFolder, zgoda as zgodaFolderu, podfolder, korzenDelegacji, NAZWA_FOLDERU, zapiszPlik, wypisz as wypiszFolder } from './folder.js';
 import { atrapaHtml, daneDelegacji, daneRozliczenia } from './dokument_atrapa.js';
 import { ocenPodpisElektroniczny, podpisyWPdf, czasPl, xadesDotyczy } from './weryfikacja.js';
-import { stronyZeSkanu, szukajPodpisu, strefaPodpisu, obrazyZPdf, skanBezJpeg } from './podpis_reczny.js';
+import { stronyZeSkanu, szukajPodpisu, strefaPodpisu, obrazyZPdf } from './podpis_reczny.js';
+import { maObrazy, liczbaStronPdf, stronyPdfJakoJpeg } from './pdf_strony.js';
 import { wpisyZUpuszczenia, przejdzWpisy, obslugiwanyPlik } from './upuszczanie.js';
 
 const TYPY = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', heic: 'image/heic', heif: 'image/heif', webp: 'image/webp', tif: 'image/tiff', tiff: 'image/tiff',
@@ -717,9 +718,12 @@ export function zainstalujPodpis(k) {
   /** Czy `bajty` to dokładnie ten PDF rozliczenia wydatków, który wygenerował program (bez podpisu): taki plik przyjmuję, bo rozliczenie podpisu nie wymaga. */
   const rozliczenieBezZmian = (dok, orgBajty, bajty) => { const d = dok.find(x => x.rozliczenie), o = d && orgBajty.get(d.i); return !!o && o.length === bajty.length && o.every((b, n) => b === bajty[n]); };
   /** Skan zapisany jako jeden PDF z wieloma stronami (aplikacje skanujące) rozbijam na osobne obrazy — jedna strona to jeden dokument. */
-  function rozbijSkan(plik, bajty) {
-    const o = obrazyZPdf(bajty), baza = plik.name.replace(/\.pdf$/i, '');
-    return o.map((dane, n) => ({ plik: new File([dane], `${baza}_str${String(n + 1).padStart(2, '0')}.jpg`, { type: 'image/jpeg' }), bajty: new Uint8Array(dane) }));
+  /** Każdy format skanu (także czarno-biały: CCITT, JBIG2) — przez pdf.js; strony rysowane tylko, gdy jest ich więcej niż jedna. Zwraca liczbę stron (0 = to nie skan) i ewentualne pliki stron. */
+  async function rozbijSkan(plik, bajty) {
+    if (!maObrazy(bajty)) return { n: 0, pliki: [] };
+    const baza = plik.name.replace(/\.pdf$/i, ''), naPliki = o => o.map((dane, n) => ({ plik: new File([dane], `${baza}_str${String(n + 1).padStart(2, '0')}.jpg`, { type: 'image/jpeg' }), bajty: new Uint8Array(dane) }));
+    try { const n = await liczbaStronPdf(bajty); return { n, pliki: n > 1 ? naPliki(await stronyPdfJakoJpeg(bajty)) : [] }; }
+    catch (e) { const o = obrazyZPdf(bajty); return { n: Math.max(1, o.length), pliki: o.length > 1 ? naPliki(o) : [] }; }      // pdf.js niedostępny: dawny sposób (sam JPEG); skan i tak przyjmuję do ręcznego potwierdzenia
   }
   /** Wgrywanie bez obsługi błędu przepadałoby po cichu (np. upuszczony folder, brak miejsca na urządzeniu) — dlatego błąd zawsze kończy się komunikatem. */
   async function przyjmij(lista) {
@@ -756,10 +760,10 @@ export function zainstalujPodpis(k) {
         if (podpisyWPdf(bajty).length) rodzaj = 'e';
         else if (rozliczenieBezZmian(dok, orgBajty, bajty)) rodzaj = 'jawny';      // rozliczenie wydatków nie wymaga podpisu: plik pobrany bez zmian jest w porządku
         else {
-          const sk = rozbijSkan(plik, bajty);
-          if (sk.length > 1) { for (const s of sk) nowe.push({ plik: s.plik, bajty: s.bajty, i: null, jak: null, powod: '', rodzaj: 'skan' }); continue; }
-          if (sk.length === 1 || skanBezJpeg(bajty)) rodzaj = 'skan';      // skan czarno-biały (CCITT, JBIG2…): obrazu nie odczytam, ale przyjmuję go do obejrzenia i ręcznego potwierdzenia
-          else powod = 'ten PDF nie ma podpisu elektronicznego ani nie jest skanem, który umiem odczytać — podpisz go na gov.pl albo wydrukuj, podpisz i zeskanuj w kolorze lub odcieniach szarości (albo zapisz skan jako JPG)';
+          const sk = await rozbijSkan(plik, bajty);
+          if (sk.pliki.length > 1) { for (const s of sk.pliki) nowe.push({ plik: s.plik, bajty: s.bajty, i: null, jak: null, powod: '', rodzaj: 'skan' }); continue; }
+          if (sk.n >= 1) rodzaj = 'skan';      // skan w dowolnym formacie (kolor, odcienie szarości, czarno-biały)
+          else powod = 'ten PDF nie ma podpisu elektronicznego ani nie jest skanem — podpisz go na gov.pl albo wydrukuj, podpisz i zeskanuj (albo zrób zdjęcie)';
         }
       }
       nowe.push({ plik, bajty, i: null, jak: null, powod, rodzaj });
@@ -814,7 +818,7 @@ export function zainstalujPodpis(k) {
       if (OBRAZ.test(f.name)) { if (sp !== 'gov') dobre.push(f); continue; }
       if (podpisyWPdf(bajty).length) { if (naszDokument(bajty) || znanaNazwa(f.name)) dobre.push(f); continue; }
       if (rozliczenieBezZmian(dok, org, bajty) || naszDokument(bajty)) continue;      // niepodpisany oryginał z naszego pobrania
-      if (sp !== 'gov' && (skanBezJpeg(bajty) || obrazyZPdf(bajty).length)) dobre.push(f);
+      if (sp !== 'gov' && maObrazy(bajty)) dobre.push(f);      // skan w dowolnym formacie (także czarno-biały)
     }
     return dobre;
   }

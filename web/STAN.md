@@ -670,3 +670,9 @@ Część backend / silnik / program / CI — zrobiona (każdy pakiet z recenzją
 - Do sprawdzenia u administratora (arkusz „Uzytkownicy”): u tego użytkownika kolumna N pusta = logował się telefonem; w zakładce „Log” wpisy „logowanie … OK (telefon)”.
 - Testy: wysylka_bez_hasla_app.js (logowanie telefonem → „Później” → jasny komunikat, serwer nie pytany; ustawienie hasła → hasło do paczki od razu), dostep_test, asystent_pobieranie_app, podpis_offline_app, logowanie_app.
   Przycisk „Ustaw hasło” w samym oknie wysyłki NIE przeszedł testu w przeglądarce (brak zestawu z podpisanymi dokumentami na koncie logowanym telefonem) — sprawdzony przeglądem kodu.
+- Decyzja właściciela 9.12: hasło własne OBOWIĄZKOWO już przy logowaniu telefonem. js/aplikacja.js arkuszZmianyHasla(pierwsze): okno w stylu logowania („Ustaw własne hasło — Jeszcze jeden krok…”),
+  bez „Później”, nie zamyka się Esc, tłem ani krzyżykiem; jedyne wyjście „Wyloguj się”. Tekst neutralny („Logujesz się numerem telefonu”, dawniej „Zalogowałeś”).
+  Zabezpieczenie „bez-hasla” w wysyłce zostaje (na wszelki wypadek). Reset hasła BEZ administratora już jest: „Nie pamiętam hasła” na ekranie logowania (login + telefon z kartoteki → nowe hasło);
+  czyszczenie „Haslo hash” w arkuszu zostaje wyjściem awaryjnym (np. zmieniony numer telefonu).
+- Testy: wysylka_bez_hasla_app.js (7: obowiązkowe okno, brak „Później”, Esc/tło nie zamykają, „Wyloguj się”, po ustawieniu hasła wysyłka bez przelogowania), logowanie_auto.js (poprawiony przestarzały krok 4
+  „brak sieci po automacie” — test sprzed zasady z 3.11 „automat najwyżej raz na ekran”; teraz Enter), logowanie_app (38), szyfrowanie_app (33).

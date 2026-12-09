@@ -241,7 +241,13 @@ print(json.dumps({'x': m['X-Unsent'], 'to': m['To'], 'temat': str(m['Subject']),
   ok('przed wysłaniem karty dokumentów mają przyciski „Otwórz”, a nie informację „Wysłano”', (await p.locator('.dok-k .dok-akcje [data-akcja="otworz"]').count()) >= 7 && (await p.locator('.dok-k .dok-wyslano').count()) === 0);
   await p.screenshot({ path: tmp + '/5_wyslij.png' });
   const pob0 = t.backend.pobraniaHasla;
+  t.backend.zlozonoNieznana = true;      // serwer ze starym skryptem (albo nowy wklejony bez „Nowa wersja”) odpowiada „Nieznana akcja”
   const emlP = await pobierz(wyslijSel);
+  { const t0 = Date.now(); while (!(t.backend.zapytaniaZlozono || []).length && Date.now() - t0 < 10000) await p.waitForTimeout(100); await p.waitForTimeout(500);
+    const wKolejce = await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('pmt-web-dostep-v1') || '{}'); return Object.values(d.zlozone || {}).reduce((n, m) => n + Object.keys(m).length, 0); });
+    ok('„kto złożył”: gdy serwer ma starszy skrypt („Nieznana akcja”), zgłoszenie NIE przepada — zostaje w kolejce na urządzeniu', (t.backend.zapytaniaZlozono || []).length >= 1 && !Object.keys(t.backend.zlozone || {}).length && wKolejce === 1, `zapytań: ${(t.backend.zapytaniaZlozono || []).length}, w kolejce: ${wKolejce}`); }
+  t.backend.zlozonoNieznana = false;      // administrator wdrożył nową wersję skryptu: kolejka dochodzi przy najbliższej okazji
+  await p.evaluate(() => import('./js/dostep.js').then(m => m.wyslijZlozone()).catch(e => String(e)));
   const emlWynik0Ok = () => emlOtwarty(emlP.sciezka).to === ADRES;
   /* „kto złożył”: kliknięcie „Wyślij” zgłasza administratorowi samo zdarzenie — miesiąc, liczbę plików, skrót SHA-256 paczki i sposób; nigdy dokumenty ani hasło */
   const zgloszenie = () => Object.values(t.backend.zlozone || {})[0] || null;

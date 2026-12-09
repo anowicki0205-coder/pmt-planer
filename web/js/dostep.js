@@ -221,7 +221,7 @@ async function rejestrWlasciwy() {
   for (const miesiac of Object.keys((stan().rejestr || {})[kod] || {})) {
     const w = stan().rejestr[kod][miesiac]; if (!w) continue;
     let odp; try { odp = await wyslij({ akcja: 'miejscowosci', op: w.op, kod, miesiac, ...(w.op === 'zapisz' ? { miejscowosci: w.lista } : {}) }, 20000); } catch (e) { return false; }
-    const przejsciowy = !odp || (odp.status === 'blad' && /zajety|serwera/i.test(String(odp.opis || '')));      // serwer zajęty / błąd serwera: spróbujemy przy następnym pulsie
+    const przejsciowy = !odp || (odp.status === 'blad' && /zajety|serwera|nieznana akcja/i.test(String(odp.opis || '')));      // serwer zajęty / błąd serwera / starszy skrypt bez tej akcji („Nieznana akcja”): zostaje w kolejce i dojdzie po aktualizacji skryptu
     if (odp && odp.status === 'odmowa') { skrotNieaktualny = kod; return false; }
     if (przejsciowy) return false;
     const d = stan(); if (d.rejestr && d.rejestr[kod]) { delete d.rejestr[kod][miesiac]; if (!Object.keys(d.rejestr[kod]).length) delete d.rejestr[kod]; zapisz(d); }      // przyjęte albo trwale odrzucone (np. konto wygasło): nie ponawiamy
@@ -263,7 +263,7 @@ async function zlozoneWlasciwe() {
   for (const miesiac of Object.keys((stan().zlozone || {})[kod] || {})) {
     const w = stan().zlozone[kod][miesiac]; if (!w) continue;
     let odp; try { odp = await wyslij({ akcja: 'zlozono', op: w.op, kod, miesiac, ...(w.op === 'zloz' ? { liczba: w.liczba, skrot: w.skrot, sposob: w.sposob, ...(w.podpis ? { sposob_podpisu: w.podpis } : {}) } : {}) }, 20000); } catch (e) { return false; }
-    const przejsciowy = !odp || (odp.status === 'blad' && /zajety|serwera/i.test(String(odp.opis || '')));
+    const przejsciowy = !odp || (odp.status === 'blad' && /zajety|serwera|nieznana akcja/i.test(String(odp.opis || '')));
     if (odp && odp.status === 'odmowa') { skrotNieaktualny = kod; return false; }
     if (przejsciowy) return false;
     const d = stan(); if (d.zlozone && d.zlozone[kod]) { delete d.zlozone[kod][miesiac]; if (!Object.keys(d.zlozone[kod]).length) delete d.zlozone[kod]; zapisz(d); }      // przyjęte albo trwale odrzucone (np. konto wygasło): nie ponawiamy

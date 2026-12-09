@@ -19,7 +19,8 @@ import { karuzela } from './karuzela.js';
 import { obslugiwany as folderMozliwy, wczytajFolder, zapamietajFolder, zapomnijFolder, wskazFolder, zgoda as zgodaFolderu, podfolder, korzenDelegacji, NAZWA_FOLDERU, zapiszPlik, wypisz as wypiszFolder } from './folder.js';
 import { atrapaHtml, daneDelegacji, daneRozliczenia } from './dokument_atrapa.js';
 import { ocenPodpisElektroniczny, podpisyWPdf, czasPl, xadesDotyczy } from './weryfikacja.js';
-import { stronyZeSkanu, szukajPodpisu, strefaPodpisu, obrazyZPdf, skanBezJpeg } from './podpis_reczny.js';
+import { stronyZeSkanu, szukajPodpisu, strefaPodpisu, obrazyZPdf } from './podpis_reczny.js';
+import { maObrazy, liczbaStronPdf, stronyPdfJakoJpeg } from './pdf_strony.js';
 import { wpisyZUpuszczenia, przejdzWpisy, obslugiwanyPlik } from './upuszczanie.js';
 
 const TYPY = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', heic: 'image/heic', heif: 'image/heif', webp: 'image/webp', tif: 'image/tiff', tiff: 'image/tiff',
@@ -178,7 +179,8 @@ export function zainstalujPodpis(k) {
   let daneWysylki;                // undefined = jeszcze nie pobrano; { ok:true, haslo, wazneDo, adres, format } albo { ok:false, powod, komunikat }
   let pobieranieDanych = false;
   let stanWysylki = '';           // komunikat pod krokiem 5 po kliknięciu „Wyślij” (html)
-  const KONCOWE = ['brak', 'wygaslo', 'dostep'];      // przy tych powodach ponowna próba nic nie da, dopóki administrator czegoś nie zmieni
+  const KONCOWE = ['brak', 'wygaslo', 'dostep', 'bez-hasla'];      // „bez-hasla”: zalogowano telefonem — pomoże dopiero własne hasło (przycisk „Ustaw hasło”)
+  const przyciskHasla = o => o && o.powod === 'bez-hasla' && k.ustawHaslo ? ' <button type="button" class="przycisk maly glowny" data-akcja="ustaw-haslo">Ustaw hasło</button>' : '';      // przy tych powodach ponowna próba nic nie da, dopóki administrator czegoś nie zmieni
   const zablokowana = () => !!(daneWysylki && !daneWysylki.ok && KONCOWE.includes(daneWysylki.powod));
   const wyslane = () => !!M().wyslane;
   const mozeWyslac = () => wszystkoPodpisane() && !wyslane() && !zablokowana();
@@ -218,7 +220,7 @@ export function zainstalujPodpis(k) {
     : `<button type="button" class="przycisk glowny" disabled aria-disabled="true">${ik(wyslane() ? 'i-ok' : 'i-wyslij')}${wyslane() ? 'Wysłano' : 'Wyślij'}</button>`;
   const opisWyslij = () => !wszystkoPodpisane() ? 'Odblokuje się, gdy wgrasz i sprawdzę wszystkie podpisane dokumenty.'
     : wyslane() ? `Dokumenty wysłane${M().wyslaneKiedy ? ' ' + dataPl(M().wyslaneKiedy) : ''}. Gdyby wiadomość nie wyszła z poczty, „Cofnij wysłanie” na pulpicie przywraca stan sprzed wysyłki.`
-    : zablokowana() ? esc(daneWysylki.komunikat)
+    : zablokowana() ? esc(daneWysylki.komunikat) + przyciskHasla(daneWysylki)
     : `Wszystkie dokumenty sprawdzone. „Wyślij” zrobi z nich zahasłowaną paczkę i ${({ outlook: 'wyśle ją z Twojej poczty firmowej (Microsoft) do odbiorcy — zalogujesz się w małym oknie, a wiadomość zostanie w Twoich „Wysłanych”', folder: 'zapisze w folderze „delegacje” gotową wiadomość (adres, temat, treść i paczka w jednym pliku .eml) — klikniesz ją dwukrotnie, a otworzy się poczta i zostanie tylko kliknąć „Wyślij”', plik: matchMedia('(pointer:coarse)').matches ? 'otworzy pocztę z gotową wiadomością (paczkę dołączysz z folderu Pobrane)' : 'przygotuje gotową wiadomość (adres, temat, treść i paczka w jednym pliku .eml) — otworzy się w Twojej poczcie i zostanie tylko kliknąć „Wyślij”', pulpit: 'zapisze na pulpicie ikonę gotowej wiadomości (adres, temat, treść i paczka w jednym pliku) — klikniesz ją dwukrotnie, a otworzy się poczta ze wszystkim', poczta: 'otworzy Twój program pocztowy z adresem, tematem i treścią (paczkę zapisze w folderze Pobrane, do dołączenia)' })[metodaWysylki()] || 'przygotuje wiadomość'}.`;      // adres odbiorcy zna tylko administrator — użytkownikowi się go nie pokazuje (trafia tylko do pola „Do” gotowej wiadomości)
   function wczytajDane() { if (daneWysylki !== undefined || pobieranieDanych) return; pobieranieDanych = true; hasloDoPaczki().then(o => { daneWysylki = o; daneWysylkiTs = Date.now(); }).finally(() => { pobieranieDanych = false; odswiezWidok(); }); }
   /* ---------------------------------- folder roboczy na pulpicie (Chrome, Edge) ---------------------------------- */
@@ -404,7 +406,7 @@ export function zainstalujPodpis(k) {
     let tytul, opis = '', akcja = '', status = '';
     if (wys) { tytul = 'Wysyłka przygotowana ✔'; opis = `<div id="podp-wyslij-stan" class="as-stan" aria-live="polite">${stanWysylki || opisWyslij()}</div>`; }
     else if (wyk) {
-      if (zablokowana()) { tytul = 'Wysyłka jest teraz niedostępna'; opis = `<p>${esc(daneWysylki.komunikat)}</p>`; }
+      if (zablokowana()) { tytul = daneWysylki.powod === 'bez-hasla' ? 'Ustaw własne hasło, żeby wysłać' : 'Wysyłka jest teraz niedostępna'; opis = `<p>${esc(daneWysylki.komunikat)}${przyciskHasla(daneWysylki)}</p>`; }
       else {
         tytul = 'Wszystko podpisane i sprawdzone ✔'; opis = `<p>Kliknij „Wyślij” — przygotuję wiadomość z zahasłowaną paczką.</p><div id="podp-wyslij-stan" class="as-stan" aria-live="polite">${stanWysylki}</div>`;
         akcja = `<span id="podp-wyslij-akcje"><button type="button" class="przycisk glowny as-duzy" data-akcja="wyslij" data-metoda="${metodaWysylki()}"${wysylanie ? ' disabled' : ''}>${ik('i-wyslij')}Wyślij</button></span>`;
@@ -717,9 +719,12 @@ export function zainstalujPodpis(k) {
   /** Czy `bajty` to dokładnie ten PDF rozliczenia wydatków, który wygenerował program (bez podpisu): taki plik przyjmuję, bo rozliczenie podpisu nie wymaga. */
   const rozliczenieBezZmian = (dok, orgBajty, bajty) => { const d = dok.find(x => x.rozliczenie), o = d && orgBajty.get(d.i); return !!o && o.length === bajty.length && o.every((b, n) => b === bajty[n]); };
   /** Skan zapisany jako jeden PDF z wieloma stronami (aplikacje skanujące) rozbijam na osobne obrazy — jedna strona to jeden dokument. */
-  function rozbijSkan(plik, bajty) {
-    const o = obrazyZPdf(bajty), baza = plik.name.replace(/\.pdf$/i, '');
-    return o.map((dane, n) => ({ plik: new File([dane], `${baza}_str${String(n + 1).padStart(2, '0')}.jpg`, { type: 'image/jpeg' }), bajty: new Uint8Array(dane) }));
+  /** Każdy format skanu (także czarno-biały: CCITT, JBIG2) — przez pdf.js; strony rysowane tylko, gdy jest ich więcej niż jedna. Zwraca liczbę stron (0 = to nie skan) i ewentualne pliki stron. */
+  async function rozbijSkan(plik, bajty) {
+    if (!maObrazy(bajty)) return { n: 0, pliki: [] };
+    const baza = plik.name.replace(/\.pdf$/i, ''), naPliki = o => o.map((dane, n) => ({ plik: new File([dane], `${baza}_str${String(n + 1).padStart(2, '0')}.jpg`, { type: 'image/jpeg' }), bajty: new Uint8Array(dane) }));
+    try { const n = await liczbaStronPdf(bajty); return { n, pliki: n > 1 ? naPliki(await stronyPdfJakoJpeg(bajty)) : [] }; }
+    catch (e) { const o = obrazyZPdf(bajty); return { n: Math.max(1, o.length), pliki: o.length > 1 ? naPliki(o) : [] }; }      // pdf.js niedostępny: dawny sposób (sam JPEG); skan i tak przyjmuję do ręcznego potwierdzenia
   }
   /** Wgrywanie bez obsługi błędu przepadałoby po cichu (np. upuszczony folder, brak miejsca na urządzeniu) — dlatego błąd zawsze kończy się komunikatem. */
   async function przyjmij(lista) {
@@ -756,10 +761,10 @@ export function zainstalujPodpis(k) {
         if (podpisyWPdf(bajty).length) rodzaj = 'e';
         else if (rozliczenieBezZmian(dok, orgBajty, bajty)) rodzaj = 'jawny';      // rozliczenie wydatków nie wymaga podpisu: plik pobrany bez zmian jest w porządku
         else {
-          const sk = rozbijSkan(plik, bajty);
-          if (sk.length > 1) { for (const s of sk) nowe.push({ plik: s.plik, bajty: s.bajty, i: null, jak: null, powod: '', rodzaj: 'skan' }); continue; }
-          if (sk.length === 1 || skanBezJpeg(bajty)) rodzaj = 'skan';      // skan czarno-biały (CCITT, JBIG2…): obrazu nie odczytam, ale przyjmuję go do obejrzenia i ręcznego potwierdzenia
-          else powod = 'ten PDF nie ma podpisu elektronicznego ani nie jest skanem, który umiem odczytać — podpisz go na gov.pl albo wydrukuj, podpisz i zeskanuj w kolorze lub odcieniach szarości (albo zapisz skan jako JPG)';
+          const sk = await rozbijSkan(plik, bajty);
+          if (sk.pliki.length > 1) { for (const s of sk.pliki) nowe.push({ plik: s.plik, bajty: s.bajty, i: null, jak: null, powod: '', rodzaj: 'skan' }); continue; }
+          if (sk.n >= 1) rodzaj = 'skan';      // skan w dowolnym formacie (kolor, odcienie szarości, czarno-biały)
+          else powod = 'ten PDF nie ma podpisu elektronicznego ani nie jest skanem — podpisz go na gov.pl albo wydrukuj, podpisz i zeskanuj (albo zrób zdjęcie)';
         }
       }
       nowe.push({ plik, bajty, i: null, jak: null, powod, rodzaj });
@@ -814,7 +819,7 @@ export function zainstalujPodpis(k) {
       if (OBRAZ.test(f.name)) { if (sp !== 'gov') dobre.push(f); continue; }
       if (podpisyWPdf(bajty).length) { if (naszDokument(bajty) || znanaNazwa(f.name)) dobre.push(f); continue; }
       if (rozliczenieBezZmian(dok, org, bajty) || naszDokument(bajty)) continue;      // niepodpisany oryginał z naszego pobrania
-      if (sp !== 'gov' && (skanBezJpeg(bajty) || obrazyZPdf(bajty).length)) dobre.push(f);
+      if (sp !== 'gov' && maObrazy(bajty)) dobre.push(f);      // skan w dowolnym formacie (także czarno-biały)
     }
     return dobre;
   }
@@ -931,7 +936,7 @@ export function zainstalujPodpis(k) {
          następuje w ciągu ok. 5 sekund od kliknięcia użytkownika; podobnie otwarcie programu pocztowego (mailto:). Dlatego w trakcie kliknięcia nie czekamy na serwer: hasło, adres i termin
          pobrane przy otwieraniu kroku 5 (jeśli mają mniej niż 10 minut i nie wygasły) wystarczą, a po wysłaniu sprawdzamy w tle, czy administrator ich nie zmienił. */
       const swieze = !!(daneWysylki && daneWysylki.ok && Date.now() - daneWysylkiTs < 10 * 60 * 1000 && daneWysylki.wazneDo >= k.isoDzis());
-      const h = swieze ? daneWysylki : await hasloDoPaczki(); daneWysylki = h; if (!swieze) daneWysylkiTs = Date.now(); if (!h.ok) { stanW(esc(h.komunikat), true); odswiezWidok(); return; }
+      const h = swieze ? daneWysylki : await hasloDoPaczki(); daneWysylki = h; if (!swieze) daneWysylkiTs = Date.now(); if (!h.ok) { stanW(esc(h.komunikat) + przyciskHasla(h), true); odswiezWidok(); return; }
       if (swieze) sprawdzPoWyslaniu = h;
       const adres = h.adres;
       stanW('Przygotowuję zahasłowaną paczkę…'); await czekaj(40);      // pozwala narysować komunikat, zanim szyfrowanie zajmie procesor
@@ -1026,6 +1031,7 @@ export function zainstalujPodpis(k) {
     else if (a === 'glowny') pokaz('glowny');
     else if (a === 'wyslij') { const m = dostepneMetody().includes(b.dataset.metoda) ? b.dataset.metoda : 'plik'; wyslij(m, m === 'outlook' ? otworzOknoLogowania() : null, m === 'pulpit' ? zapytajOMiejsceZapisu() : null); }      // okno logowania otwieramy tu, w obsłudze kliknięcia (inaczej zablokuje je przeglądarka)
     else if (a === 'wyslij-plik') wyslij('plik', null);
+    else if (a === 'ustaw-haslo') k.ustawHaslo(() => { daneWysylki = undefined; wejscia.otworzWyslij(); });      // po ustawieniu (albo „Później”) wracamy do wysyłki; dane do paczki pobierają się od nowa
     else if (a === 'zapisz-eml') { if (!gotowyEml) return; const g = gotowyEml; gotowyEml = null; k.pobierzBlob(g.blob, EML); oznaczWyslane(); stanW(stanPoEml(g.duza)); pokazToast('Wiadomość zapisana — kliknij pobrany plik .eml, żeby ją wysłać'); }
     else if (a === 'otworz-mailto') { if (ostatniMailto) otworzMailto(ostatniMailto); }
     else if (a === 'zmien-poczte') zmienPoczte();
@@ -1079,10 +1085,11 @@ export function zainstalujPodpis(k) {
   arkTresc.addEventListener('drop', e => { zgasUpuszczanie(); if (!oknoPodpisuAktywne() || !przenoszonePliki(e)) return; e.preventDefault(); przyjmijUpuszczone(wpisyZUpuszczenia(e.dataTransfer)); });      // wpisy trzeba pobrać synchronicznie
 
   /* ---------------------------------- wejścia ---------------------------------- */
-  return {
+  const wejscia = {
     /** fokus (opcjonalnie): numer dokumentu, od którego okno ma zacząć — z probówki na pulpicie: karuzela ustawia go z przodu, na liście karta mignie i przewinie się na środek. */
     otworz(fokus) { wczytajKlientaMs(); const cel = Number.isInteger(fokus) && fokus >= 0 && fokus < k.razemDok() ? fokus : null; widok = 'glowny'; wgrane = []; otwarte = new Set(); stanWysylki = ''; daneWysylki = undefined; gotowyEml = null; widziane = {}; podgladI = null; fokusI = cel; if (cel !== null) { przodI = cel; setTimeout(() => { if (fokusI === cel) fokusI = null; }, 1600); } zapamietajStany(); k.otworzArkusz(widokGlowny(), null, { szeroki: true }); uruchomKaruzele(); inicjujFolder();
       if (cel !== null && widokKart === 'lista') { const c = $(`.dok-k[data-i="${cel}"]`, arkTresc); if (c) c.scrollIntoView({ block: 'center' }); } if (wszystkoPodpisane() && !wyslane()) wczytajDane(); ujednolicStare().then(() => !folderMozliwy() && uzywaAsystenta() ? przyjmijRozliczenie() : null).then(dokonczSprawdzanie).then(odswiezWidok).catch(e => console.error('nazwy plików', e)); },
     otworzWyslij() { this.otworz(); },      // „Wyślij” jest krokiem 5 w tym samym oknie co pobieranie, podpis i wgrywanie
   };
+  return wejscia;
 }

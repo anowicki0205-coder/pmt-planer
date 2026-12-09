@@ -2222,7 +2222,7 @@ async function otworzPdf(nazwa) { const b = await magPliki.daj(klucz(nazwa)); if
 const podpis = zainstalujPodpis({ $, $$, ik, arkTresc, bezZnacznikow, bezOgonkow, pokazToast, potrzasnij, isoDzis, zycie, hasloPaczki: () => dostep.pobierzHasloPaczki(), magPliki, magMiesiace, magUst, MIES, URL_PODPIS, blobPdf, pobierzBlob, otworzPdf,
   zglosZlozenie: (r, m, o) => dostep.zglosZlozenie(r, m, o), skrotPaczki: b => dostep.skrotPaczki(b),
   M: () => M, PROFIL: () => PROFIL, nazwyDok, klucz, kluczPodp, zapiszRekord, odswiezPodpisy, odswiezHero, ilePodpisanych, razemDok, zorza: () => zorza, kurtyna: () => kurtyna,
-  otworzArkusz, zmienArkusz, zamknijArkusz });
+  otworzArkusz, zmienArkusz, zamknijArkusz, ustawHaslo: po => arkuszZmianyHasla(true, dostep.telefonDoZmianyHasla(), po) });
 const arkuszPodpis = i => M && M.demo ? demoToast() : podpis.otworz(i), arkuszWyslij = () => M && M.demo ? demoToast() : podpis.otworzWyslij();
 /** Pamięć silnika żyje tylko w workerze (jej trwała kopia jest w zaszyfrowanym magazynie konta). Przy zmianie konta czyścimy ją w workerze (najwyżej 4 s — brak silnika nie blokuje startu),
  *  a przed przeładowaniem (wylogowanie, „Usuń dane”) worker i tak ginie: zamykamy go i kasujemy jeszcze dawną, jawną bazę IDBFS wersji sprzed szyfrowania pamięci silnika,
@@ -2607,15 +2607,18 @@ function arkuszUszkodzonychDanych() {
 /** Wylogowanie: koniec sesji, czyszczenie pamięci silnika i klucza danych (zniknie z pamięci strony), przeładowanie. */
 async function wylogujICzysc() { dostep.wyloguj(); await czyscSilnik(true); location.reload(); }
 /* zmiana hasła z menu konta albo „ustaw własne” po pierwszym logowaniu telefonem (wtedy stare = telefon, wpisany przed chwilą) */
+/** pierwsze: logowanie numerem telefonu (konto bez własnego hasła). Od 9.12 hasło trzeba ustawić OD RAZU (prośba właściciela): bez niego serwer nie wyda hasła do paczki ani nie przyjmie
+ *  innych czynności podpisanych hasłem, a dawne „Później” kończyło się utknięciem przy wysyłce. Okno nie zamyka się Esc, tłem ani krzyżykiem; jedyne wyjście to „Wyloguj się”. */
 function arkuszZmianyHasla(pierwsze, telefon, poZamknieciu) {
-  otworzArkusz(`${naglowekArkusza(pierwsze ? 'Ustaw własne hasło' : 'Zmiana hasła')}
-    <p class="ark-opis">${pierwsze ? 'Zalogowałeś się numerem telefonu. Ustaw własne hasło — telefon zostanie już tylko kluczem do jego resetu.' : 'Podaj dotychczasowe hasło i dwa razy nowe. Hasła są zapisywane na serwerze, więc zmiana wymaga internetu.'}</p>
+  if (pierwsze) { dostepBlokada = true; arkTlo.classList.add('dostep'); }
+  otworzArkusz(`${pierwsze ? znakDostepu('Ustaw własne hasło', 'Jeszcze jeden krok, zanim zaczniesz') : naglowekArkusza('Zmiana hasła')}
+    <p class="ark-opis">${pierwsze ? 'Logujesz się numerem telefonu. Ustaw teraz własne hasło — bez niego program nie wyśle dokumentów. Telefon zostanie już tylko kluczem do resetu hasła („Nie pamiętam hasła”).' : 'Podaj dotychczasowe hasło i dwa razy nowe. Hasła są zapisywane na serwerze, więc zmiana wymaga internetu.'}</p>
     <form id="zh-form" class="dz-pola" novalidate>
       ${pierwsze ? '' : poleHasla('zh-stare', 'Dotychczasowe hasło', 'current-password').replace('<input ', '<input data-pierwsze ')}
       ${poleHasla('zh-nowe', 'Nowe hasło (min. 6 znaków)', 'new-password').replace('<input ', pierwsze ? '<input data-pierwsze ' : '<input ')}
       ${poleHasla('zh-pow', 'Powtórz nowe hasło', 'new-password')}
       <p class="dz-info" id="dz-info" role="status" aria-live="polite"></p>
-      <div class="ark-dol"><button type="button" class="przycisk" data-zamknij>${pierwsze ? 'Później' : 'Anuluj'}</button><button type="submit" class="przycisk glowny" id="zh-ok">Zapisz hasło</button></div>
+      <div class="ark-dol">${pierwsze ? '<button type="button" class="przycisk" id="zh-wyloguj">Wyloguj się</button>' : '<button type="button" class="przycisk" data-zamknij>Anuluj</button>'}<button type="submit" class="przycisk glowny" id="zh-ok">Zapisz hasło</button></div>
     </form>`, poZamknieciu);
   $('#zh-form', arkTresc).addEventListener('submit', async e => {
     e.preventDefault();
@@ -2625,8 +2628,10 @@ function arkuszZmianyHasla(pierwsze, telefon, poZamknieciu) {
     let w; try { w = await dostep.zmienHaslo(stare, nowe); } catch (err) { w = { ok: false, komunikat: 'Nie udało się: ' + err.message }; }
     koniec();
     if (!w.ok) { dzInfo(w.komunikat, 'zle'); return; }
+    if (pierwsze) { dostepBlokada = false; arkTlo.classList.remove('dostep'); }
     zamknijArkusz(); pokazToast('Hasło zmienione i sprawdzone na serwerze');
   });
+  if (pierwsze) $('#zh-wyloguj', arkTresc).addEventListener('click', () => { dostepBlokada = false; wylogujICzysc(); });
 }
 const komunikatBlokady = s => s.powod === 'offline' ? `Minęło ponad ${dostep.OFFLINE_DNI} dni od ostatniego kontaktu z serwerem. Połącz się z internetem i zaloguj się ponownie.` : 'Dostęp do konta wygasł. Skontaktuj się z administratorem — po przedłużeniu zaloguj się ponownie.';
 async function zablokujDostep(komunikat) {

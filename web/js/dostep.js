@@ -100,7 +100,8 @@ async function podpisz(dane, skrotZ = null) {
     albo „aes” (AES-256, mocniejszy; odbiorca potrzebuje 7-Zip/WinRAR, hasło może mieć dowolne znaki). → { ok:true, haslo, wazneDo, adres, format } albo { ok:false, powod, komunikat }. */
 export async function pobierzHasloPaczki() {
   const kod = stan().kod;
-  if (!kod || !skrotSesji(kod) || skrotNieaktualny === kod) return { ok: false, powod: 'logowanie', komunikat: 'Wyloguj się i zaloguj ponownie hasłem — wtedy będę mógł pobrać hasło do paczki i wysłać dokumenty.' };
+  if (kod && telefonKarty) return { ok: false, powod: 'bez-hasla', komunikat: 'Logujesz się numerem telefonu, a do wysyłki dokumentów potrzebne jest Twoje własne hasło. Ustaw je teraz — zajmie to chwilę, a potem od razu wyślesz dokumenty.' };
+  if (!kod || !skrotSesji(kod) || skrotNieaktualny === kod) return { ok: false, powod: 'logowanie', komunikat: 'Wyloguj się i zaloguj ponownie swoim hasłem (nie numerem telefonu) — wtedy będę mógł pobrać hasło do paczki i wysłać dokumenty.' };
   let odp; try { odp = await wyslij({ akcja: 'haslo_paczki', kod }, 20000); } catch (e) { return { ok: false, powod: 'siec', komunikat: 'Brak połączenia z serwerem — nie mogę pobrać hasła do paczki. Spróbuj, gdy będzie internet.' }; }
   const s = odp && odp.status, data = String(odp && odp.wazne_do || '');
   if (s === 'ok') {
@@ -335,6 +336,11 @@ if (typeof addEventListener === 'function') addEventListener('pagehide', e => {
 /* Skrót hasła, którego serwer nie przyjął (pelne:false w pulsie, odmowa hasła paczki — np. hasło zmienione na innym urządzeniu): do następnego logowania
    karta nie podpisuje nim zapytań. Bez tego otwarta karta ze starym hasłem zużywałaby przy każdym pulsie limit złych podpisów konta. */
 let skrotNieaktualny = '';
+/* Logowanie NUMEREM TELEFONU = konto bez własnego hasła (w arkuszu pusta kolumna „Haslo hash”). Serwer nie przyjmie wtedy żadnej czynności podpisanej hasłem (hasło do paczki, rejestr, drogi, pogoda),
+   a ponowne logowanie telefonem nic nie zmienia. Pamiętamy to tylko w tej karcie (nie na dysku), żeby zamiast „wyloguj się” powiedzieć wprost: ustaw własne hasło. */
+let telefonKarty = '';
+export const bezWlasnegoHasla = () => !!telefonKarty;
+export const telefonDoZmianyHasla = () => telefonKarty;
 const ustawSkrot = (kod, skrot) => { skrotPamiec = { kod, skrot }; skrotNieaktualny = ''; };
 const skrotSesji = kod => skrotPamiec && skrotPamiec.kod === kod ? skrotPamiec.skrot : '';
 const zapomnijSkrot = () => { skrotPamiec = null; imieSesji = ''; };
@@ -439,10 +445,12 @@ export async function zaloguj(kod, haslo) {
   zdarzenieSesji('logowanie');
   const cyfry = haslo.replace(/[\s+-]/g, '');
   const telefon = odp.przez ? odp.przez === 'telefon' : /^\d{9,}$/.test(cyfry) && !(stan().konta[kod] || {}).maHaslo;   // logowanie telefonem = konto bez hasła (starszy backend nie mówi „przez”: zgadujemy po treści)
+  telefonKarty = telefon ? postacTelefonu(haslo) : '';
   return { ok: true, imie: String(odp.imie || ''), telefon, haslo: telefon ? postacTelefonu(haslo) : haslo, wpisane };      // haslo = postać do sejfu (telefon zawsze jako 9 cyfr), wpisane = tekst z pola
 }
 
 export function wyloguj() {
+  telefonKarty = '';
   const d = stan(), kod = d.kod; if (!kod) return;
   zdarzenieSesji('wylogowanie', true);
   d.ostatni = kod; delete d.kod; for (const p of OSOBISTE) delete d.status[p]; zapisz(d); odznaczKarte(); zapomnijSkrot(); sejf.zapomnijKlucz();
@@ -538,7 +546,7 @@ export async function zmienHaslo(stare, nowe) {
   catch (b) { odp = { status: 'blad', opis: b.message, siec: true }; }
   const nowe_ok = await sprobujLogowania(kod, nowe, 'weryfikacja');
   if (nowe_ok === true) {
-    ustawSkrot(kod, await skrotHasla(kod, nowe)); zapiszKonto(kod, { maHaslo: true, kontakt: teraz() });
+    ustawSkrot(kod, await skrotHasla(kod, nowe)); zapiszKonto(kod, { maHaslo: true, kontakt: teraz() }); telefonKarty = '';
     const dek = sejf.odczytajKlucz(); if (dek) { try { await sejf.przepiszSejf(kod, dek, nowe); } catch (e) { /* dane zostają czytelne tym samym kluczem; sejf przepisze się przy następnym logowaniu */ } }      // zmiana hasła = ten sam klucz danych pod nowym hasłem; dane na dysku zostają
     return { ok: true };
   }

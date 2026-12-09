@@ -68,3 +68,40 @@ os.remove(os.path.join(KAT, '_strona.png'))
 # dwustronicowy PDF ze skanem (jak z aplikacji skanującej): strona 1 z podpisem, strona 2 bez
 subprocess.run(['convert', os.path.join(KAT, 'z_00.jpg'), os.path.join(KAT, 'bez_01.jpg'), os.path.join(KAT, 'skan2.pdf')], check=False)
 print(len(wyniki), 'obrazów')
+
+# CZARNO-BIAŁE skany PDF, jak ze skanera biurowego w trybie „czarno-biały”: obraz strony NIE jest JPEG-iem (CCITT G4, Flate 1-bit, JPEG 2000). Program rysuje je przez pdf.js (js/pdf_strony.js).
+# Progowanie (czysty czarno-biały) i dithering (rastrowe „ziarno” zamiast szarości). Wynik: cb.json — plik, format, czy jest podpis (dla każdej strony).
+cb = []
+def cb_pdf(wej, nazwa, opcje, format_, jest):
+    r = subprocess.run(['convert', *[os.path.join(KAT, w) for w in wej], '-colorspace', 'Gray', *opcje, os.path.join(KAT, nazwa)], capture_output=True, text=True)
+    if r.returncode == 0: cb.append({'plik': nazwa, 'format': format_, 'jest': jest})
+    else: print('pominięto', nazwa, r.stderr[:200])
+cb_pdf(['z_00.jpg'], 'cb_g4_z.pdf', ['-threshold', '62%', '-compress', 'Group4'], 'CCITT G4 (próg)', [True])
+cb_pdf(['bez_01.jpg'], 'cb_g4_bez.pdf', ['-threshold', '62%', '-compress', 'Group4'], 'CCITT G4 (próg)', [False])
+def pdf_1bit(wej, nazwa, jest):
+    """PDF z obrazem 1-bitowym (Flate, BitsPerComponent 1, dithering Floyda–Steinberga) — ImageMagick 6 zapisuje Zip zawsze jako 8 bitów, a skanery robią też takie pliki."""
+    import zlib
+    obiekty, strony = [], []
+    def dodaj(b): obiekty.append(b); return len(obiekty)
+    for w in wej:
+        im = Image.open(os.path.join(KAT, w)).convert('L').convert('1')      # 1 bit, dithering; w trybie „1” bit 1 = biały, jak w PDF DeviceGray
+        obr = dodaj(b'<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceGray /BitsPerComponent 1 /Filter /FlateDecode /Length %d >>\nstream\n' % (im.width, im.height, len(zlib.compress(im.tobytes())))
+                    + zlib.compress(im.tobytes()) + b'\nendstream')
+        tresc = b'q 595.28 0 0 841.89 0 0 cm /Im0 Do Q'
+        tr = dodaj(b'<< /Length %d >>\nstream\n' % len(tresc) + tresc + b'\nendstream')
+        strony.append((obr, tr))
+    nr_stron = len(obiekty) + 1 + len(strony)
+    for obr, tr in strony: dodaj(b'<< /Type /Page /Parent %d 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 %d 0 R >> >> /Contents %d 0 R >>' % (nr_stron, obr, tr))
+    kids = ' '.join(f'{len(obiekty) - len(strony) + 1 + i} 0 R' for i in range(len(strony))).encode()
+    dodaj(b'<< /Type /Pages /Kids [' + kids + b'] /Count %d >>' % len(strony)); katalog = dodaj(b'<< /Type /Catalog /Pages %d 0 R >>' % nr_stron)
+    wyj, pozycje = bytearray(b'%PDF-1.4\n'), []
+    for i, o in enumerate(obiekty, 1): pozycje.append(len(wyj)); wyj += b'%d 0 obj\n' % i + o + b'\nendobj\n'
+    xref = len(wyj); wyj += b'xref\n0 %d\n0000000000 65535 f \n' % (len(obiekty) + 1) + b''.join(b'%010d 00000 n \n' % p for p in pozycje)
+    wyj += b'trailer\n<< /Size %d /Root %d 0 R >>\nstartxref\n%d\n%%%%EOF\n' % (len(obiekty) + 1, katalog, xref)
+    open(os.path.join(KAT, nazwa), 'wb').write(bytes(wyj)); cb.append({'plik': nazwa, 'format': 'Flate 1-bit (dithering)', 'jest': jest})
+pdf_1bit(['z_02.jpg'], 'cb_zip_z.pdf', [True])
+pdf_1bit(['bez_03.jpg'], 'cb_zip_bez.pdf', [False])
+cb_pdf(['z_04.jpg'], 'cb_jp2_z.pdf', ['-compress', 'JPEG2000'], 'JPEG 2000', [True])
+cb_pdf(['bez_05.jpg'], 'cb_jp2_bez.pdf', ['-compress', 'JPEG2000'], 'JPEG 2000', [False])
+cb_pdf(['z_06.jpg', 'bez_07.jpg'], 'cb_g4_dwie.pdf', ['-threshold', '62%', '-compress', 'Group4'], 'CCITT G4, 2 strony', [True, False])
+json.dump(cb, open(os.path.join(KAT, 'cb.json'), 'w'), ensure_ascii=False)

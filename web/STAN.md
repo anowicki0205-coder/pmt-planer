@@ -646,3 +646,33 @@ Część backend / silnik / program / CI — zrobiona (każdy pakiet z recenzją
   4) Tutaj sprawdzisz trasę dnia, 5) Tutaj sprawdzisz dokumenty, 6) Tutaj wczytasz plan sklepów, 7) Tutaj są Twoje dane i uwagi, 8) Nie wiesz, co dalej? Zapytaj tutaj (DelegAI). Kroki o Nocy/Dniu, dźwięku i dzwonku usunięte z toru (dalej w menu konta i palecie Ctrl+K).
   Kolejność kroków 7 i 8 dobrana tak, by karta nie jechała z dołu ekranu na górę (przy takim skoku przez ok. 0,4 s wystawała o 8 px — wykrył to test układu).
 - Testy: zywe_app.js (ETAP=wycieczka, 13 kontroli: tytuły kroków, L4 w opisie, brak „funkcjonalnych” kroków), wycieczka_uklad_app.js (karta i przyciski w całości na ekranie na 8 krokach, 4 układy: komputer, niskie okno, 2 telefony).
+
+## Podpis odręczny: odczyt CZARNO-BIAŁYCH skanów PDF przez pdf.js (9.12) — NIE wdrożone
+- Zgłoszenie właściciela: przy podpisie ręcznym (skan PDF) aplikacja pisała, że nie rozpozna podpisu, bo skan jest czarno-biały. Przyczyna NIE leżała w kolorze długopisu ani w rozpoznawaniu (ono i tak pracuje
+  w odcieniach szarości), tylko w ODCZYCIE PDF-a: program wyjmował ze skanu wyłącznie obraz JPEG, a skaner w trybie czarno-białym zapisuje stronę jako CCITT G4, JBIG2, Flate 1-bit albo JPEG 2000.
+- Rozwiązanie: pdf.js 6.5.438 (Mozilla, Apache-2.0; web/vendor/pdfjs, z JPEG 2000 i JBIG2 w wasm) rysuje stronę skanu dokładnie tak, jak wygląda — w każdym formacie, z obrotem i przycięciem strony.
+  js/pdf_strony.js (ładowany dopiero przy pierwszym skanie), js/podpis_reczny.js (stronyZeSkanu: pdf.js, a dawny sposób „sam JPEG” zostaje jako zapas), js/podpis.js (rozbijanie wielostronicowego skanu
+  na dokumenty i rozpoznawanie skanu w folderze — każdy PDF z obrazem strony; wygenerowane dokumenty nie mają obrazów, więc nie są brane za skan).
+  Wdrożenie kopiuje web/vendor/pdfjs (web-pages.yml), service worker trzyma pliki do pracy bez sieci (+2,2 MB, ładowane tylko przy skanie).
+- Testy: podpis_reczny_test.js — czarno-białe skany ze skanera: CCITT G4 (próg), Flate 1-bit (dithering), JPEG 2000, dwustronicowy CCITT; z podpisem → rozpoznany, bez → bez fałszywego alarmu;
+  uszkodzony PDF → jasny powód; kolorowe skany (40 + 40 + kartka na stole) bez zmian. folder_reczny_app.js — w PRAWDZIWEJ aplikacji (CSP strony) czarno-biały PDF CCITT zapisany w folderze „delegacje”
+  wczytany sam i podpis rozpoznany. Regresja: podpis_offline_app (147), asystent_pobieranie_app (28), folder_app (42).
+- NIE sprawdzone na pliku: JBIG2 (popularny w skanerach HP/Canon/Ricoh, „kompaktowy PDF”) — pdf.js go obsługuje, ale w kontenerze nie było kodera JBIG2 do zrobienia pliku testowego.
+- Właściciel 9.12: skan był robiony aplikacją OneDrive (tryb „Dokument”, PDF). pdf.js rysuje stronę bez względu na sposób zapisu obrazu, więc i ten przypadek obejmuje — formatu pliku z OneDrive nie sprawdzono na prawdziwym pliku (na nim jest PESEL).
+
+## Wysyłka po zalogowaniu NUMEREM TELEFONU: jasny komunikat i przycisk „Ustaw hasło” (9.12) — NIE wdrożone
+- Zgłoszenie użytkownika: w kroku „Wysyłka” komunikat „Wyloguj się i zaloguj ponownie hasłem…”; po ponownym logowaniu dalej brak pliku .eml. Przyczyna: logowanie telefonem działa tylko na koncie BEZ własnego hasła
+  (pusta kolumna N „Haslo hash”), a bez niej serwer nie przyjmie żadnej czynności podpisanej hasłem (hasło do paczki, rejestr, drogi, pogoda, „kto złożył”). Po logowaniu telefonem aplikacja proponuje „Ustaw
+  własne hasło”, ale z przyciskiem „Później” — kto go wybrał, utykał przy wysyłce, a ponowne logowanie telefonem powtarzało to samo.
+- Poprawka: js/dostep.js pamięta w tej karcie (nie na dysku), że logowano telefonem; pobierzHasloPaczki zwraca wtedy powod „bez-hasla” z komunikatem „Logujesz się numerem telefonu… ustaw własne hasło” — bez
+  zapytania do serwera (nie zużywa limitu prób). js/podpis.js pokazuje przycisk „Ustaw hasło” (okno „Ustaw własne hasło”), po którym wysyłka wraca i hasło do paczki pobiera się od nowa — bez przelogowania.
+  Dawny komunikat (gdy serwer nie uznał hasła z innego powodu) mówi teraz „zaloguj ponownie swoim hasłem (nie numerem telefonu)”.
+- Do sprawdzenia u administratora (arkusz „Uzytkownicy”): u tego użytkownika kolumna N pusta = logował się telefonem; w zakładce „Log” wpisy „logowanie … OK (telefon)”.
+- Testy: wysylka_bez_hasla_app.js (logowanie telefonem → „Później” → jasny komunikat, serwer nie pytany; ustawienie hasła → hasło do paczki od razu), dostep_test, asystent_pobieranie_app, podpis_offline_app, logowanie_app.
+  Przycisk „Ustaw hasło” w samym oknie wysyłki NIE przeszedł testu w przeglądarce (brak zestawu z podpisanymi dokumentami na koncie logowanym telefonem) — sprawdzony przeglądem kodu.
+- Decyzja właściciela 9.12: hasło własne OBOWIĄZKOWO już przy logowaniu telefonem. js/aplikacja.js arkuszZmianyHasla(pierwsze): okno w stylu logowania („Ustaw własne hasło — Jeszcze jeden krok…”),
+  bez „Później”, nie zamyka się Esc, tłem ani krzyżykiem; jedyne wyjście „Wyloguj się”. Tekst neutralny („Logujesz się numerem telefonu”, dawniej „Zalogowałeś”).
+  Zabezpieczenie „bez-hasla” w wysyłce zostaje (na wszelki wypadek). Reset hasła BEZ administratora już jest: „Nie pamiętam hasła” na ekranie logowania (login + telefon z kartoteki → nowe hasło);
+  czyszczenie „Haslo hash” w arkuszu zostaje wyjściem awaryjnym (np. zmieniony numer telefonu).
+- Testy: wysylka_bez_hasla_app.js (7: obowiązkowe okno, brak „Później”, Esc/tło nie zamykają, „Wyloguj się”, po ustawieniu hasła wysyłka bez przelogowania), logowanie_auto.js (poprawiony przestarzały krok 4
+  „brak sieci po automacie” — test sprzed zasady z 3.11 „automat najwyżej raz na ekran”; teraz Enter), logowanie_app (38), szyfrowanie_app (33).

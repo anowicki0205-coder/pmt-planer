@@ -1,0 +1,2 @@
+pdf.js (pdfjs-dist) 6.5.438 — Mozilla, licencja Apache-2.0 (LICENSE). Źródło: npm pdfjs-dist@6.5.438, pliki build/pdf.min.mjs, build/pdf.worker.min.mjs i wasm/ (JPEG 2000, JBIG2, kolory ICC).
+Użycie: js/pdf_strony.js — rysowanie stron zeskanowanych PDF-ów (każdy format obrazu, także czarno-biały CCITT/JBIG2) do rozpoznawania podpisu odręcznego.

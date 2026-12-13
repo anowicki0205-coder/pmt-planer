@@ -676,3 +676,17 @@ Część backend / silnik / program / CI — zrobiona (każdy pakiet z recenzją
   czyszczenie „Haslo hash” w arkuszu zostaje wyjściem awaryjnym (np. zmieniony numer telefonu).
 - Testy: wysylka_bez_hasla_app.js (7: obowiązkowe okno, brak „Później”, Esc/tło nie zamykają, „Wyloguj się”, po ustawieniu hasła wysyłka bez przelogowania), logowanie_auto.js (poprawiony przestarzały krok 4
   „brak sieci po automacie” — test sprzed zasady z 3.11 „automat najwyżej raz na ekran”; teraz Enter), logowanie_app (38), szyfrowanie_app (33).
+
+## 13.12.2026 — adres zamieszkania w miejscowości o powtarzającej się nazwie (Janów)
+- Zgłoszenie: adres „…, 05-082 Janów” (gm. Stare Babice, mazowieckie) dał trasy wokół Janowa Lubelskiego. Serwer map (Nominatim) na „Janów” oddawał
+  inną miejscowość, a silnik nie porównywał wyniku z kodem pocztowym; baza offline przyjmowała „Janów” z indeksu (podlaski) do 250 km od stolicy województwa.
+- Poprawka (web/silnik/pmt_silnik.py `pobierz_coords(..., kod=)`, `szukaj_domu`, `_wynik_w_woj`, `_miasto_w_woj`; most.py generowanie i `api_adres_mapa`):
+  zapytania o DOM tylko w Polsce, z danymi adresowymi, 5 kandydatów; wynik musi leżeć w województwie z kodu pocztowego. Kolejność: pełny adres → bez lokalu →
+  sam kod pocztowy (zapytanie strukturalne) → miejscowość. Pamięć domu pod kluczem „dom|…” — stare (mogły być błędne) wpisy nie są czytane, każdy adres
+  sprawdza się raz od nowa. Baza offline: najpierw gmina w województwie adresu; wpis z indeksu odrzucony, gdy > 250 km od stolicy województwa albo > 150 km
+  i bliżej cudzej stolicy. Bez sieci i bez gminy w bazie generowanie mówi wprost, że nie zna położenia adresu (zamiast liczyć od innego Janowa).
+  Formularz „Moje dane”: ta sama kontrola — cudzy Janów daje „brak” (podpowiedź, żeby sprawdzić adres).
+- Plan wizyt (sklepy z pliku) bez zmian — tam kod pocztowy nie wyznacza województwa bazy.
+- Testy: testy_pmt.py sekcja 35 (9), adres_app (48), dane_na_urzadzeniu_app (19), silnik_przegladarka (11); całość testy_pmt.py 1390/1390.
+- Dla użytkownika: po wdrożeniu wystarczy wygenerować dokumenty jeszcze raz (adres domu zostanie sprawdzony od nowa).
+

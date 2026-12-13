@@ -2580,10 +2580,75 @@ def _warianty_geo(adres_caly: str, miasto: str):
             warianty.append(w)
     return warianty
 
-def pobierz_coords(adres_caly: str, miasto: str, woj: str, zapisz_cache=True) -> Tuple[float, float]:
+def _wynik_w_woj(wyniki, woj):
+    """Pierwszy wynik serwera map leżący w województwie adresu (z kodu pocztowego) albo None.
+    Nazwy miejscowości się powtarzają (Janów jest w mazowieckiem, lubelskiem, podlaskiem, śląskiem…), a serwer
+    na „Janów” oddaje ten, który uzna za najważniejszy — adres „…, 05-082 Janów” (gm. Stare Babice)
+    trafiał na Janów Lubelski i trasy rysowały się wokół Zamościa. Kod 05-… to mazowieckie, więc wynik z innego
+    województwa odrzucamy. Wynik bez danych adresowych (serwer ich nie podał) nie ma czego porównać — zostaje."""
+    for r in wyniki or []:
+        try:
+            stan = str(((r.get("address") or {}).get("state")) or "").lower()
+            if stan and woj and woj.lower() not in stan:
+                continue
+            return (float(r["lat"]), float(r["lon"]))
+        except Exception:
+            continue
+    return None
+
+def _zapytania_domu(adres_caly: str, miasto: str, kod: str):
+    """Zapytania o ADRES ZAMIESZKANIA, od najdokładniejszego: pełny adres, bez numeru lokalu, sam kod pocztowy
+    (zapytanie strukturalne — środek obszaru kodu, zwykle kilka km od domu), na końcu sama miejscowość.
+    Każde: tylko Polska, z danymi adresowymi (województwo) i kilkoma kandydatami do odsiania."""
+    staly = "countrycodes=pl&format=json&addressdetails=1&limit=5"
+    wynik = []
+    for w in _warianty_geo(adres_caly, ""):
+        wynik.append("q=" + urllib.parse.quote(f"{w}, Polska", safe="") + "&" + staly)
+    if kod:
+        wynik.append("postalcode=" + urllib.parse.quote(kod, safe="") + "&" + staly)
+    m = " ".join(str(miasto or "").split())
+    if m:
+        wynik.append("q=" + urllib.parse.quote(f"{m}, Polska", safe="") + "&" + staly)
+    return wynik
+
+def szukaj_domu(adres_caly: str, miasto: str, woj: str, kod: str):
+    """Pyta serwer map o adres zamieszkania (bez pamięci, bez zastępstw). -> (coords | None, czy_serwer_odpowiedzial)."""
+    odpowiedz = False
+    for z in _zapytania_domu(adres_caly, miasto, kod):
+        try:
+            req = urllib.request.Request("https://nominatim.openstreetmap.org/search?" + z, headers={'User-Agent': 'PMT/112'})
+            with urllib.request.urlopen(req, timeout=4) as resp:
+                data = json.loads(resp.read())
+            odpowiedz = True
+            c = _wynik_w_woj(data, woj)
+            if c:
+                return c, True
+        except Exception:
+            continue
+    return None, odpowiedz
+
+def pobierz_coords(adres_caly: str, miasto: str, woj: str, zapisz_cache=True, kod: str = "") -> Tuple[float, float]:
     """Współrzędne adresu. Wynik zapamiętujemy trwale — także odpowiedź
-    „nie znam takiego adresu" — więc o ten sam adres nie pytamy dwa razy."""
+    „nie znam takiego adresu" — więc o ten sam adres nie pytamy dwa razy.
+    kod (pocztowy) = ADRES ZAMIESZKANIA: wynik musi leżeć w województwie z kodu (zob. _wynik_w_woj), a pamięć
+    trzyma go pod osobnym kluczem „dom|…” — wpisy sprzed tej kontroli (mogły wskazywać Janów Lubelski zamiast
+    Janowa pod Warszawą) nie są już czytane i adres zostaje sprawdzony raz jeszcze."""
     global _geo_cache
+    if kod:
+        klucz = "dom|" + _klucz_geo(adres_caly)
+        if klucz in _geo_cache: return tuple(_geo_cache[klucz])
+        if _geo_brak_znany(klucz):
+            return _wspolrzedne_zastepcze(miasto, woj, adres_caly)
+        coords, odpowiedz = szukaj_domu(adres_caly, miasto, woj, kod)
+        if coords:
+            _geo_cache[klucz] = list(coords)
+            if zapisz_cache:
+                zapisz_geo_cache()
+            return coords
+        _geo_pytane.add(klucz)
+        if odpowiedz:
+            _zapamietaj_geo_brak(klucz)
+        return _wspolrzedne_zastepcze(miasto, woj, adres_caly)
     klucz = _klucz_geo(adres_caly)
     if klucz in _geo_cache: return tuple(_geo_cache[klucz])
     stary = str(adres_caly or "").lower().strip()      # klucz sprzed ujednolicenia
@@ -2646,14 +2711,19 @@ def _miasto_w_woj(nazwa: str, woj: str = ""):
     województwach (Stężyca, Pniewy, Olesno): „Paszki Duże, 08-540 Stężyca" (lubelskie)
     trafiało na Kaszuby, 480 km od domu. Wynik indeksu dalej niż 250 km od stolicy
     województwa odrzucamy i szukamy tej nazwy wśród gmin tego województwa."""
-    z = coords_z_miasta(nazwa)
-    if z and (woj not in STOLICE or oblicz_dystans(z[0], z[1], *STOLICE[woj]) <= 250):
-        return z
     klucz = _norm_miasto(nazwa)
-    for m in MIASTA_RAW.get(woj, []):
+    for m in MIASTA_RAW.get(woj, []):      # gmina o tej nazwie W TYM województwie — pewniejsza niż indeks (jedna para na nazwę)
         if _norm_miasto(m["n"]) == klucz:
             return (m["lat"], m["lng"])
-    return None
+    z = coords_z_miasta(nazwa)
+    if z and woj in STOLICE:
+        do_swojej = oblicz_dystans(z[0], z[1], *STOLICE[woj])
+        najblizsza = min(STOLICE, key=lambda w: oblicz_dystans(z[0], z[1], *STOLICE[w]))
+        # Janów z indeksu (podlaski, 200 km od Warszawy) dla adresu 05-… przechodził próg 250 km. Daleko od własnej
+        # stolicy i bliżej cudzej = inna miejscowość o tej samej nazwie.
+        if do_swojej > 250 or (najblizsza != woj and do_swojej > 150):
+            return None
+    return z
 
 def zapisz_geo_cache(sciezka=None):
     """Zapisuje pamięć geolokalizacji na dysk (po masowym geokodowaniu).

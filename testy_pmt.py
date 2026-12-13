@@ -13239,6 +13239,56 @@ except Exception as _e34:
     sprawdz("„Wskaż plik” sprawdza sumę i pyta o dokument", False, repr(_e34))
 
 # ══════════════════════════════════════════════════════════════════
+sekcja("35. Adres zamieszkania na mapie: miejscowość o powtarzającej się nazwie (Janów) w województwie z kodu pocztowego")
+# Zgłoszenie z 13.12.2026: „…, 05-082 Janów” (gm. Stare Babice, mazowieckie) — trasy wyszły wokół Janowa Lubelskiego
+# (Turobin, Goraj, Frampol). Serwer map oddawał na „Janów” inną miejscowość, a program nie porównywał jej z kodem pocztowym.
+if _M33 is not None:
+    _ADR35 = "ul. Testowa 40, 05-082 Janów"
+    _LUB35 = {"lat": "50.7071", "lon": "22.4116", "address": {"state": "województwo lubelskie", "town": "Janów Lubelski"}}
+    _MAZ35 = {"lat": "52.2671", "lon": "20.7973", "address": {"state": "województwo mazowieckie", "village": "Janów"}}
+    _zap35 = []
+    def _atrapa35(req, *a, **k):
+        u = req.full_url if hasattr(req, "full_url") else str(req)
+        _zap35.append(_S33.urllib.parse.unquote(u))
+        if "postalcode=05-082" in u:
+            return _Odp33(json.dumps([_MAZ35]).encode())
+        return _Odp33(json.dumps([_LUB35]).encode())      # adres i sama nazwa: serwer podsuwa Janów Lubelski
+    _stary35 = _S33.urllib.request.urlopen
+    _S33.urllib.request.urlopen = _atrapa35
+    try:
+        _S33._geo_cache.pop("dom|" + _S33._klucz_geo(_ADR35), None)
+        _S33._geo_cache[_S33._klucz_geo(_ADR35)] = [50.7071, 22.4116]      # stary, błędny wpis sprzed poprawki
+        _S33._geo_pytane.discard("dom|" + _S33._klucz_geo(_ADR35))
+        _c35 = _S33.pobierz_coords(_ADR35, "Janów", "mazowieckie", zapisz_cache=False, kod="05-082")
+        sprawdz("adres zamieszkania 05-082 Janów: Janów Lubelski (inne województwo) odrzucony, baza z kodu pocztowego w mazowieckiem",
+                abs(_c35[0] - 52.2671) < 1e-6 and abs(_c35[1] - 20.7973) < 1e-6, str(_c35))
+        sprawdz("stary wpis pamięci (sprzed kontroli województwa) nie jest czytany — adres sprawdzony od nowa",
+                any("05-082" in z for z in _zap35), str(_zap35[:2]))
+        sprawdz("zapytania o dom: tylko Polska, z województwem w odpowiedzi, kilku kandydatów",
+                all("countrycodes=pl" in z and "addressdetails=1" in z and "limit=5" in z for z in _zap35), str(_zap35[:1]))
+        _n35 = len(_zap35)
+        _S33.pobierz_coords(_ADR35, "Janów", "mazowieckie", zapisz_cache=False, kod="05-082")
+        sprawdz("drugi raz ten sam dom: z pamięci, bez pytania serwera", len(_zap35) == _n35)
+        _w35 = _M33.api_adres_mapa({"adres": _ADR35})
+        sprawdz("sprawdzanie adresu w „Moich danych”: ta sama kontrola województwa (Janów z kodu 05-082 → „jest”)", _w35.get("wynik") == "jest", str(_w35))
+        # gdy serwer zna TYLKO cudzy Janów: „brak” w formularzu, a bez internetu i bez gminy w bazie — nie Janów podlaski z indeksu
+        _S33.urllib.request.urlopen = lambda req, *a, **k: _Odp33(json.dumps([_LUB35]).encode())
+        _w35b = _M33.api_adres_mapa({"adres": _ADR35})
+        sprawdz("formularz: serwer zna tylko Janów w innym województwie → „brak” (podpowiedź, żeby sprawdzić adres)", _w35b.get("wynik") == "brak", str(_w35b))
+        sprawdz("baza offline: „Janów” z indeksu leżący w innym województwie (daleko od Warszawy) nie jest bazą dla kodu 05-…",
+                _S33._miasto_w_woj("Janów", "mazowieckie") is None, str(_S33._miasto_w_woj("Janów", "mazowieckie")))
+        sprawdz("baza offline: zwykłe miasta dalej się znajdują (Radom → mazowieckie, Lublin → lubelskie)",
+                _S33._miasto_w_woj("Radom", "mazowieckie") is not None and _S33._miasto_w_woj("Lublin", "lubelskie") is not None)
+        _S33.urllib.request.urlopen = lambda req, *a, **k: _Odp33(json.dumps([{"lat": "52.2297", "lon": "21.0122"}]).encode())
+        _S33._geo_cache.pop("dom|" + _S33._klucz_geo("ul. Inna 1, 00-001 Warszawa"), None)
+        _c35c = _S33.pobierz_coords("ul. Inna 1, 00-001 Warszawa", "Warszawa", "mazowieckie", zapisz_cache=False, kod="00-001")
+        sprawdz("wynik serwera bez danych adresowych (nie ma czego porównać) jest przyjmowany", abs(_c35c[0] - 52.2297) < 1e-6, str(_c35c))
+    finally:
+        _S33.urllib.request.urlopen = _stary35
+        for _k35 in [k for k in _S33._geo_cache if "05-082" in k or "00-001 warszawa" in k]:
+            _S33._geo_cache.pop(_k35, None)
+
+# ══════════════════════════════════════════════════════════════════
 _bledy = [w for w in WYNIKI if not w[0]]
 print("\n" + "=" * 62)
 print("  WYNIK: %d / %d testów przeszło" % (len(WYNIKI) - len(_bledy), len(WYNIKI)))

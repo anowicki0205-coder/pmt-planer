@@ -228,7 +228,7 @@ def trasy_domowe(p, postep=None):
         raise ValueError("Brak danych do generowania: " + pr["powod"])
     S.zeruj_zrodlo_odleglosci()
     _odnow_siec()
-    baza_lat, baza_lng = S.pobierz_coords(pr["adres_geo"], pr["baza_miasto"], pr["woj"])
+    baza_lat, baza_lng = S.pobierz_coords(pr["adres_geo"], pr["baza_miasto"], pr["woj"], kod=pr["kod_pocztowy"])
     rok, mies = int(p["rok"]), int(p["miesiac"])
     dni = dni_robocze(rok, mies, p.get("tryb", "tydzien"), p.get("wolne", ()))
     pesel = "".join(str(p["pesel"]).split())
@@ -267,8 +267,8 @@ def generuj(p, postep=None):
     S.zeruj_zrodlo_odleglosci()
     _odnow_siec()
     cb("Pobieranie współrzędnych GPS...", 0.10)
-    baza_lat, baza_lng = S.pobierz_coords(pr["adres_geo"], pr["baza_miasto"], pr["woj"])
-    if S._klucz_geo(pr["adres_geo"]) not in S._geo_cache and not any(
+    baza_lat, baza_lng = S.pobierz_coords(pr["adres_geo"], pr["baza_miasto"], pr["woj"], kod=pr["kod_pocztowy"])
+    if "dom|" + S._klucz_geo(pr["adres_geo"]) not in S._geo_cache and not any(
             S._miasto_w_woj(n, pr["woj"]) for n in (pr["baza_miasto"], S._poczta_z_adresu(pr["adres_geo"])) if n):
         # silnik oddałby stolicę województwa: dokumenty z kilometrami liczonymi np. z Warszawy, bez słowa ostrzeżenia
         raise ValueError("Nie udało się ustalić, gdzie leży adres zamieszkania: serwer map nie odpowiada albo nie zna adresu, "
@@ -365,19 +365,10 @@ def api_adres_mapa(p):
         a = S.waliduj_adres(str(p.get("adres", "")).strip(), p.get("wymus_typ"))
     except ValueError as e:
         return {"ok": False, "blad": str(e)}
-    import urllib.parse, urllib.request
-    odpowiedz = False
-    for zapytanie in S._warianty_geo(a["adres_geo"], a["baza_miasto"]):
-        try:
-            q = urllib.parse.quote(f"{zapytanie}, Polska", safe="")
-            req = urllib.request.Request(f"https://nominatim.openstreetmap.org/search?q={q}&format=json&limit=1", headers={"User-Agent": "PMT/112"})
-            with urllib.request.urlopen(req, timeout=4) as resp:
-                dane = json.loads(resp.read())
-            odpowiedz = True
-            if dane:
-                return {"ok": True, "wynik": "jest"}
-        except Exception:
-            continue
+    # te same zapytania i ta sama kontrola województwa (z kodu pocztowego) co przy generowaniu: „jest” tylko wtedy, gdy znaleziony punkt leży w województwie adresu
+    c, odpowiedz = S.szukaj_domu(a["adres_geo"], a["baza_miasto"], S.rozpoznaj_wojewodztwo(a["kod_pocztowy"]), a["kod_pocztowy"])
+    if c:
+        return {"ok": True, "wynik": "jest"}
     return {"ok": True, "wynik": "brak" if odpowiedz else "siec"}
 
 

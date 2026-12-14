@@ -338,7 +338,8 @@ export function czyTaOsoba(imieNazwisko, pesel, podmiot) {
   const swoje = tokeny(imieNazwisko), cudze = new Set(nazwy.flatMap(tokeny));
   const osoba = swoje.length > 0 && swoje.every(t => cudze.has(t));
   const wszystko = Object.values(podmiot).flat().join(' '), m = wszystko.match(/(?:^|\D)(\d{11})(?!\d)/);
-  return { osoba, pesel: m ? m[1] === String(pesel || '').replace(/\s/g, '') : null, nazwa: nazwa.replace(/\s*\(?\bPNO[A-Z]{2}-\d{11}\)?/i, '').trim() || nazwa };
+  const swojPesel = String(pesel || '').replace(/\s/g, '');      // bez PESEL-u (panel administratora zna tylko imię i nazwisko z nazwy pliku) nie ma czego porównać → null, nie „inny”
+  return { osoba, pesel: m && swojPesel ? m[1] === swojPesel : null, nazwa: nazwa.replace(/\s*\(?\bPNO[A-Z]{2}-\d{11}\)?/i, '').trim() || nazwa };
 }
 /** Podpis zaufany z gov.pl składa PIECZĘĆ Ministra (certyfikat Ministerstwa Cyfryzacji, nie osoby): „Minister do spraw informatyzacji — pieczęć podpisu zaufanego”.
  *  Rozpoznaję ją po nazwie i identyfikatorze Ministerstwa; certyfikat wystawiony sam sobie nigdy nie jest pieczęcią (łańcucha zaufania i tak nie sprawdzamy — robi to urzędowy walidator). */

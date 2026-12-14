@@ -192,7 +192,7 @@ const F = '=IMPORTXML("https://zly.example/?"&JOIN(",";Uzytkownicy!A:N);"//a")';
   const B = swiezy(); const H = { haslo: 'haslo123' };
   const ust = () => B.get('Ustawienia');
   const wpisz = (klucz, wartosc) => { const w = ust().w.find(r => r[0] === klucz); w[1] = wartosc; };
-  ok('inicjalizuj() zakłada zakładkę „Ustawienia” z trzema pustymi wierszami: hasło paczki, data ważności i adres odbiorcy (administrator tylko wpisuje wartości) oraz czwartym: szyfr paczki, domyślnie „klasyczny”', ust() && ust().w[0].join() === 'Klucz,Wartosc,Opis' && ust().w.length === 5 && ust().w[4][0] === 'format_paczki' && ust().w[4][1] === 'klasyczny' && ust().w[1][0] === 'haslo_paczki' && ust().w[1][1] === '' && ust().w[2][0] === 'haslo_paczki_wazne_do' && ust().w[2][1] === '' && ust().w[3][0] === 'adres_odbiorcy' && ust().w[3][1] === '', JSON.stringify(ust() && ust().w.map(r => r.slice(0, 2))));
+  ok('inicjalizuj() zakłada zakładkę „Ustawienia” z trzema pustymi wierszami: hasło paczki, data ważności i adres odbiorcy (administrator tylko wpisuje wartości) oraz czwartym: szyfr paczki, domyślnie „klasyczny” (piąty: lista administratorów)', ust() && ust().w[0].join() === 'Klucz,Wartosc,Opis' && ust().w.length === 6 && ust().w[5][0] === 'administratorzy' && ust().w[4][0] === 'format_paczki' && ust().w[4][1] === 'klasyczny' && ust().w[1][0] === 'haslo_paczki' && ust().w[1][1] === '' && ust().w[2][0] === 'haslo_paczki_wazne_do' && ust().w[2][1] === '' && ust().w[3][0] === 'adres_odbiorcy' && ust().w[3][1] === '', JSON.stringify(ust() && ust().w.map(r => r.slice(0, 2))));
   ok('wiersze z opisami nie zaczynają się od znaków formuły (arkusz nie zrobi z nich formuły)', B.formuly().length === 0, JSON.stringify(B.formuly()));
   ok('nic nie ustawione → „brak” (wysyłka wyłączona), bez żadnego hasła w odpowiedzi', (() => { const o = B.post({ akcja: 'haslo_paczki', kod: '12345' }, H); return o.status === 'brak' && !('haslo' in o); })());
   wpisz('haslo_paczki', 'Tajne-Haslo-2026');
@@ -239,9 +239,9 @@ const F = '=IMPORTXML("https://zly.example/?"&JOIN(",";Uzytkownicy!A:N);"//a")';
   ok('…a Log mówi administratorowi, co poprawić', B.get('Log').w.some(r => r[2] === 'haslo_paczki_blad' && /Zwykly tekst/.test(r[3])));
   wpisz('haslo_paczki', '   ');
   ok('samo odstępy w polu hasła = wysyłka wyłączona („brak”)', B.post({ akcja: 'haslo_paczki', kod: '12345' }, H).status === 'brak');
-  ok('zakładka Ustawienia nie jest nadpisywana przez zapytania klienta (żadna akcja nie zapisuje tam danych od klienta)', ust().w.length === 5);
-  ok('istniejąca zakładka „Ustawienia” bez wiersza adresu (ze starszej wersji skryptu) jest uzupełniona o ten wiersz przy następnym wywołaniu inicjalizuj()', (() => { const C = swiezy(); C.get('Ustawienia').w.splice(3, 1); C.wywolaj('inicjalizuj()'); return C.get('Ustawienia').w.length === 5 && C.get('Ustawienia').w.some(r => r[0] === 'adres_odbiorcy'); })());
-  ok('…tak samo wiersz szyfru paczki (format_paczki) z domyślną wartością „klasyczny”', (() => { const C = swiezy(); C.get('Ustawienia').w.pop(); C.wywolaj('inicjalizuj()'); const r = C.get('Ustawienia').w.find(x => x[0] === 'format_paczki'); return C.get('Ustawienia').w.length === 5 && !!r && r[1] === 'klasyczny'; })());
+  ok('zakładka Ustawienia nie jest nadpisywana przez zapytania klienta (żadna akcja nie zapisuje tam danych od klienta)', ust().w.length === 6);
+  ok('istniejąca zakładka „Ustawienia” bez wiersza adresu (ze starszej wersji skryptu) jest uzupełniona o ten wiersz przy następnym wywołaniu inicjalizuj()', (() => { const C = swiezy(); C.get('Ustawienia').w.splice(3, 1); C.wywolaj('inicjalizuj()'); return C.get('Ustawienia').w.length === 6 && C.get('Ustawienia').w.some(r => r[0] === 'adres_odbiorcy'); })());
+  ok('…tak samo wiersz szyfru paczki (format_paczki) z domyślną wartością „klasyczny”', (() => { const C = swiezy(); const W = C.get('Ustawienia').w; W.splice(W.findIndex(x => x[0] === 'format_paczki'), 1); C.wywolaj('inicjalizuj()'); const r = C.get('Ustawienia').w.find(x => x[0] === 'format_paczki'); return C.get('Ustawienia').w.length === 6 && !!r && r[1] === 'klasyczny'; })());
 }
 /* ---- 9. podpis hasłem nie jest wyrocznią do zgadywania hasła bez limitu ---- */
 {
@@ -536,5 +536,20 @@ const F = '=IMPORTXML("https://zly.example/?"&JOIN(",";Uzytkownicy!A:N);"//a")';
     ok('wysyłka cofnięta nie jest liczona w podsumowaniu (2 osoby, odręcznie 0)', w[1][1] === 2 && w[1][3] === 0, JSON.stringify(w[1])); }
   { B.wywolaj('odswiezKompletnosc()'); ok('odswiezKompletnosc() odświeża też „Podsumowanie” (jeden wyzwalacz czasowy wystarcza)', !!B.get('Podsumowanie') && B.get('Podsumowanie').w.length >= 2); }
   ok('podsumowanie: same wartości, żadnych formuł', B.formuly().length === 0);
+}
+
+/* ---- 20. administrator (Ustawienia → administratorzy): flaga „admin” w pulsie, tylko po podpisie hasłem ---- */
+{
+  const B = swiezy(); const H = { haslo: 'haslo123' };
+  const w = B.get('Ustawienia').w.find(r => r[0] === 'administratorzy');
+  ok('inicjalizuj() dopisuje do „Ustawień” pusty wiersz „administratorzy” (z opisem)', !!w && w[1] === '' && /Panel administratora/.test(w[2]));
+  ok('pusta lista: nikt nie jest administratorem', B.post({ akcja: 'puls', kod: '12345' }, H).admin === false);
+  w[1] = '22222, 12345';
+  ok('kod na liście + puls podpisany hasłem → admin: true', B.post({ akcja: 'puls', kod: '12345' }, H).admin === true);
+  ok('ten sam kod BEZ podpisu hasłem → admin: false (sam kod nie zdradza, kto jest administratorem)', B.post({ akcja: 'puls', kod: '12345' }).admin === false);
+  ok('kod spoza listy → admin: false', (() => { B.dodajUzytkownika('33333', 'Ktos Inny', 'mazowieckie', '2099-12-31', '', 'haslo333'); return B.post({ akcja: 'puls', kod: '33333' }, { haslo: 'haslo333' }).admin === false; })());
+  w[1] = 12345;      // arkusz zamienił wpisane cyfry na liczbę
+  ok('login zapisany w komórce jako liczba też się liczy', B.post({ akcja: 'puls', kod: '12345' }, H).admin === true);
+  ok('administratorzy: żadnych formuł w arkuszu', B.formuly().length === 0);
 }
 process.exit(kod);

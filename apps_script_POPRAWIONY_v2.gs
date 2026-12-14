@@ -538,6 +538,8 @@ function obsluzPuls(dane) {
     // „pelne” mówi klientowi, czy dostał komplet (nie wolno mu wtedy nadpisywać
     // zapamiętanych danych pustymi).
     pelne: pelne,
+    // Administrator (Ustawienia → administratorzy) — tylko po podpisie hasłem: sam kod nie odsłania, kto jest administratorem.
+    admin: pelne && aktywna ? _jestAdminem(ss, kod) : false,
     imie: pelne ? String(w[1] || "") : "",
     rejon: pelne ? String(w[2] || "") : "",
     wazne_do: wazne ? Utilities.formatDate(wazne, "Europe/Warsaw", "yyyy-MM-dd") : "",
@@ -801,6 +803,7 @@ var USTAWIENIE_HASLO_PACZKI = "haslo_paczki";
 var USTAWIENIE_HASLO_PACZKI_DO = "haslo_paczki_wazne_do";
 var USTAWIENIE_ADRES_ODBIORCY = "adres_odbiorcy";
 var USTAWIENIE_FORMAT_PACZKI = "format_paczki";
+var USTAWIENIE_ADMINI = "administratorzy";
 
 function _ustawieniaPaczki(ss) {
   var sh = _zakladka(ss, ZAKLADKA_USTAWIENIA, ["Klucz", "Wartosc", "Opis"]);
@@ -819,7 +822,28 @@ function _ustawieniaPaczki(ss) {
     "Adres e-mail, na ktory aplikacja przygotowuje wiadomosc z zahaslowana paczka dokumentow (odbiorca czyta paczki od wszystkich uzytkownikow jednym haslem)."]);
   if (!klucze[USTAWIENIE_FORMAT_PACZKI]) sh.appendRow([USTAWIENIE_FORMAT_PACZKI, "klasyczny",
     "Szyfr paczki: klasyczny (domyslny; otwiera go sam Eksplorator Windows, ale jest slabszy — haslo tylko ze znakow ASCII, bez polskich liter) albo aes (AES-256, mocniejszy; odbiorca potrzebuje 7-Zip lub WinRAR)."]);
+  if (!klucze[USTAWIENIE_ADMINI]) {
+    sh.appendRow([USTAWIENIE_ADMINI, "",
+      "Loginy administratorow (5 cyfr; kilka oddziel przecinkami). Po zalogowaniu WLASNYM haslem widza w menu konta \"Panel administratora\" (kontrola dokumentow i paczki dla ksiegowosci)."]);
+    sh.getRange(sh.getLastRow(), 2).setNumberFormat("@");      // zwykły tekst: login z zerem na początku nie zamieni się w liczbę
+  }
   return sh;
+}
+/* Czy kod jest na liście administratorów (Ustawienia → administratorzy). Tylko odczyt — wiersz z kluczem dopisuje _ustawieniaPaczki (inicjalizuj, hasło paczki).
+   Liczba w komórce (arkusz zamienił „01234” na liczbę) też się liczy; zero z przodu uzupełniamy do 5 cyfr. */
+function _jestAdminem(ss, kod) {
+  var sh = ss.getSheetByName(ZAKLADKA_USTAWIENIA);
+  if (!sh || sh.getLastRow() < 2) return false;
+  var u = sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues();
+  for (var j = 0; j < u.length; j++) {
+    if (String(u[j][0]).trim() !== USTAWIENIE_ADMINI) continue;
+    var lista = String(u[j][1] === null || u[j][1] === undefined ? "" : u[j][1]).split(/[\s,;]+/);
+    for (var i = 0; i < lista.length; i++) {
+      var k = lista[i].replace(/\D/g, "");
+      if (k && ("00000" + k).slice(-5) === kod) return true;
+    }
+  }
+  return false;
 }
 /* Data z komórki: data (arkusz rozpoznał wpis) albo tekst. Tekst „RRRR-MM-DD” i polski „DD.MM.RRRR” czytamy wprost —
    new Date() czyta „10.11.2026” jako 11 października, a „31.12.2026” jako złą datę (błąd serwera przy każdym pulsie);

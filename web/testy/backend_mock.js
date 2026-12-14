@@ -17,6 +17,7 @@ class BackendMock {
       '33333': { imie: 'Ewa Wygasla', telefon: '700800900', hash: hash('33333', 'haslo123'), wazne_do: '2020-01-01' },
     };
     this.paczka = opcje.paczka || null;           // wysyłka dokumentów, ustawiana przez administratora w zakładce „Ustawienia” arkusza: { haslo, wazne_do, adres, format? }
+    this.administratorzy = opcje.administratorzy || [];      // jak „Ustawienia” → administratorzy w .gs
     this.pobraniaHasla = 0;
     this.log = []; this.sesje = []; this.pulsy = []; this.proby = {};
   }
@@ -148,7 +149,7 @@ class BackendMock {
     const pelne = this.hasloOk(d, u);
     if (pelne) this.pulsy.push({ kod, uruchomienia: d.uruchomienia, dokumenty: d.dokumenty, minuty: d.minuty, system: d.system }); else this.pulsyBezHasla = (this.pulsyBezHasla || 0) + 1;
     const dzis = iso(new Date()), status = u.wazne_do && u.wazne_do >= dzis ? 'ok' : 'wygasla';
-    return pelne ? { status, imie: u.imie, rejon: u.rejon || '', wazne_do: u.wazne_do || '', nieobecnosci: [], pelne: true } : { status, imie: '', rejon: '', wazne_do: u.wazne_do || '', nieobecnosci: [], pelne: false };
+    return pelne ? { status, imie: u.imie, rejon: u.rejon || '', wazne_do: u.wazne_do || '', nieobecnosci: [], admin: status === 'ok' && this.administratorzy.includes(kod), pelne: true } : { status, imie: '', rejon: '', wazne_do: u.wazne_do || '', nieobecnosci: [], pelne: false };
   }
   zmienHaslo(d) {
     const kod = String(d.kod || '').trim(), stare = String(d.stare_haslo || '').trim(), nowe = String(d.nowe_haslo || '').trim();

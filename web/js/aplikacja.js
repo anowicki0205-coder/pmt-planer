@@ -1794,6 +1794,7 @@ function odswiezProfilWNaglowku() {
   $('#konto').setAttribute('aria-label', PROFIL ? `Konto: ${PROFIL.imie}` : 'Konto');
   const o = dostep.ocenaSesji();
   $('#konto-dostep').textContent = `Login ${dostep.kodAktywny()}` + (o.wazneDo ? ` · dostęp do ${o.wazneDo.split('-').reverse().join('.')}` : '');
+  $('#panel-admin').hidden = !dostep.czyAdmin();
 }
 
 /* ====================== Rok: przegląd miesięcy ====================== */
@@ -2429,6 +2430,8 @@ function zdarzenia() {
   }
   doc.addEventListener('click', e => { if (!e.target.closest('.dymek')) zamknijDymki(null); });
   $('#moje-dane').addEventListener('click', () => { zamknijDymki(null); otworzMojeDane(false); });
+  $('#panel-admin').addEventListener('click', () => { zamknijDymki(null); otworzPanelAdmina(); });
+  doc.addEventListener('keydown', e => { if (e.key === 'Escape' && ramkaAdmina && ramkaAdmina.classList.contains('otwarty')) zamknijPanelAdmina(); });
   $('#pokaz-przyklad').addEventListener('click', () => { zamknijDymki(null); pokazPrzyklad(); });
   $('#zmien-haslo').addEventListener('click', () => { zamknijDymki(null); arkuszZmianyHasla(false); });
   $('#wyloguj').addEventListener('click', () => { zamknijDymki(null); wylogujICzysc(); });
@@ -2605,6 +2608,30 @@ function arkuszUszkodzonychDanych() {
   });
 }
 /** Wylogowanie: koniec sesji, czyszczenie pamięci silnika i klucza danych (zniknie z pamięci strony), przeładowanie. */
+/* ====================== panel administratora ======================
+   Tylko dla loginów z listy „administratorzy” w zakładce „Ustawienia” (serwer zwraca admin:true w pulsie po podpisie własnym hasłem). Panel (admin.html) działa w ramce
+   na całym ekranie, bez połączeń z siecią; hasło paczek aplikacja pobiera z serwera tak jak przy wysyłce i przekazuje ramce (postMessage, ta sama strona).
+   Zamknięcie tylko chowa ramkę — wrzucone pliki zostają do wylogowania / odświeżenia strony. */
+let ramkaAdmina = null;
+async function otworzPanelAdmina() {
+  if (!dostep.czyAdmin()) return;
+  if (!ramkaAdmina) {
+    ramkaAdmina = document.createElement('div'); ramkaAdmina.className = 'panel-admina'; ramkaAdmina.setAttribute('role', 'dialog'); ramkaAdmina.setAttribute('aria-label', 'Panel administratora');
+    ramkaAdmina.innerHTML = '<button class="przycisk panel-admina-zamknij" type="button" aria-label="Zamknij panel administratora"><svg class="ik"><use href="#i-zamknij"/></svg>Zamknij</button><iframe src="admin.html#w-aplikacji" title="Panel administratora"></iframe>';
+    document.body.appendChild(ramkaAdmina);
+    ramkaAdmina.querySelector('.panel-admina-zamknij').addEventListener('click', zamknijPanelAdmina);
+    const ifr = ramkaAdmina.querySelector('iframe');
+    const gotowa = new Promise(res => ifr.addEventListener('load', res, { once: true }));
+    const haslo = dostep.pobierzHasloPaczki().catch(() => null);
+    Promise.all([gotowa, haslo]).then(([, h]) => {
+      const msg = h && h.ok ? { typ: 'pmt-haslo', haslo: h.haslo, format: h.format } : { typ: 'pmt-haslo', haslo: '', komunikat: h ? h.komunikat : 'Nie udało się pobrać hasła paczek' };
+      try { ifr.contentWindow.postMessage(msg, location.origin); } catch (e) { /* ramka zamknięta */ }
+    });
+  }
+  ramkaAdmina.classList.add('otwarty'); document.documentElement.classList.add('bez-przewijania');
+  ramkaAdmina.querySelector('iframe').focus();
+}
+function zamknijPanelAdmina() { if (!ramkaAdmina) return; ramkaAdmina.classList.remove('otwarty'); document.documentElement.classList.remove('bez-przewijania'); $('#konto').focus(); }
 async function wylogujICzysc() { dostep.wyloguj(); await czyscSilnik(true); location.reload(); }
 /* zmiana hasła z menu konta albo „ustaw własne” po pierwszym logowaniu telefonem (wtedy stare = telefon, wpisany przed chwilą) */
 /** pierwsze: logowanie numerem telefonu (konto bez własnego hasła). Od 9.12 hasło trzeba ustawić OD RAZU (prośba właściciela): bez niego serwer nie wyda hasła do paczki ani nie przyjmie

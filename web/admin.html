@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<!-- Panel administratora: strona NIE łączy się z żadnym serwerem (connect-src tylko ta strona — pdf.js i jego pliki). Dokumenty z PESEL-em i hasło paczek zostają w tej karcie. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>PMT Planer — panel administratora</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#050A14">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="ikony/logo-128.webp" type="image/webp">
+<link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+<main>
+  <header class="naglowek">
+    <img src="ikony/logo-128.webp" alt="" width="44" height="44">
+    <div><h1>Panel administratora</h1><p>Kontrola dokumentów od pracowników i paczki dla księgowości</p></div>
+    <button id="wyczysc" class="drugi maly">Wyczyść panel</button>
+  </header>
+
+  <section class="krok">
+    <h2><span class="nr">1</span> Hasło paczek</h2>
+    <p class="opis">To samo hasło, co w arkuszu (zakładka „Ustawienia”). Otwiera paczki pracowników i zahasła paczki dla księgowości. Zostaje tylko w tej karcie.</p>
+    <div class="haslo"><input id="haslo" type="password" autocomplete="off" spellcheck="false" placeholder="Hasło paczek" aria-label="Hasło paczek"><button id="pokaz-haslo" class="drugi maly" type="button">Pokaż</button></div>
+  </section>
+
+  <section class="krok">
+    <h2><span class="nr">2</span> Załączniki z maili</h2>
+    <div id="strefa" class="strefa" tabindex="0" role="button" aria-label="Wrzuć załączniki">
+      <div class="strefa-tresc"><b>Przeciągnij tu załączniki</b> albo kliknij, żeby wybrać<small>Paczki ZIP od pracowników, PDF-y, skany i zdjęcia (JPG, PNG) — także cały folder</small></div>
+      <input id="wybor" type="file" multiple hidden accept=".zip,.pdf,.xades,.xml,.jpg,.jpeg,.png,.webp,.heic,.heif,.tif,.tiff">
+    </div>
+    <div id="sekcja-paczki" hidden><h3>Paczki</h3><ul id="paczki" class="paczki"></ul></div>
+  </section>
+
+  <section class="krok">
+    <h2><span class="nr">3</span> Kontrola i paczki dla księgowości</h2>
+    <p id="pusto" class="opis">Tu pojawią się zestawy dokumentów — osobno dla każdej osoby i miesiąca: kompletność, podpis każdego dokumentu i przycisk paczki dla księgowości (zdjęcia zamienione na PDF, to samo hasło).</p>
+    <div class="pasek"><p id="podsumowanie"></p><button id="wszystkie" class="glowny" hidden>Przygotuj wszystkie gotowe</button></div>
+    <div id="osoby"></div>
+    <div id="nierozpoznane" class="nierozpoznane"></div>
+  </section>
+  <p class="stopka">Wszystko dzieje się w tej przeglądarce: dokumenty i hasło nie są nigdzie wysyłane.</p>
+</main>
+<div id="komunikat" role="status" hidden></div>
+<script type="module" src="js/admin.js"></script>
+</body>
+</html>

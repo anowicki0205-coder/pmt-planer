@@ -1,9 +1,10 @@
 // PMT Planer (web) — service worker: aplikacja działa bez internetu po pierwszym uruchomieniu.
 // Plik sw.js jest GENEROWANY (narzedzia/zbuduj_sw.py): lista plików i wersja wynikają z zawartości katalogu.
-const WERSJA = 'e642240d8f00';
+const WERSJA = 'e912617fdc1c';
 const CACHE = 'pmt-web-' + WERSJA;
 const PLIKI = [
  "./",
+ "./css/admin.css",
  "./css/aplikacja.css",
  "./css/chmurka.css",
  "./css/holo.css",
@@ -15,6 +16,8 @@ const PLIKI = [
  "./ikony/logo-192.png",
  "./ikony/logo-512.png",
  "./index.html",
+ "./js/admin.js",
+ "./js/admin_kontrola.js",
  "./js/adres.js",
  "./js/aplikacja.js",
  "./js/chmurka.js",
@@ -31,6 +34,7 @@ const PLIKI = [
  "./js/odswiezanie.js",
  "./js/outlook.js",
  "./js/pdf_strony.js",
+ "./js/pdf_z_obrazow.js",
  "./js/pliki.js",
  "./js/poczta.js",
  "./js/podpis.js",
@@ -46,6 +50,7 @@ const PLIKI = [
  "./js/weryfikacja.js",
  "./js/widowisko.js",
  "./js/wiedza.js",
+ "./js/zip_odczyt.js",
  "./js/zipaes.js",
  "./js/zipklasyczny.js",
  "./js/zywe.js",
@@ -80,6 +85,7 @@ const PLIKI = [
  "./vendor/qr/qrcode.mjs"
 ];
 const SKROTY = {
+ "./css/admin.css": "0a9c5bcb13fd01ee",
  "./css/aplikacja.css": "187d205ce08cab0a",
  "./css/chmurka.css": "419d31dff0bf92c5",
  "./css/holo.css": "ac59707a2cd47da3",
@@ -91,6 +97,8 @@ const SKROTY = {
  "./ikony/logo-192.png": "6f1af7c8a362f1aa",
  "./ikony/logo-512.png": "d14d554fd2207fee",
  "./index.html": "1cbee92fefbada98",
+ "./js/admin.js": "5ac0a625f4bd352c",
+ "./js/admin_kontrola.js": "b25c6fc36463047a",
  "./js/adres.js": "810fcdd2ef8c6172",
  "./js/aplikacja.js": "9ddf91b4cd8dc9da",
  "./js/chmurka.js": "7dc5678bdff936bf",
@@ -107,6 +115,7 @@ const SKROTY = {
  "./js/odswiezanie.js": "a03bfa908b7706e4",
  "./js/outlook.js": "10a7490e2141fdaf",
  "./js/pdf_strony.js": "93ffa9a56fa2663e",
+ "./js/pdf_z_obrazow.js": "39773fe1ec99ee2d",
  "./js/pliki.js": "631ce377322eca94",
  "./js/poczta.js": "08cd8a11e66f3dd7",
  "./js/podpis.js": "3c8fe842e4ce8d13",
@@ -119,9 +128,10 @@ const SKROTY = {
  "./js/silnik.js": "24dffcabc4f5282c",
  "./js/silnik.worker.js": "f3fc038ad985c53d",
  "./js/upuszczanie.js": "315130764a52dfd4",
- "./js/weryfikacja.js": "3f3d2ed71b5ded1e",
+ "./js/weryfikacja.js": "3c9708428096e4c4",
  "./js/widowisko.js": "28c3e51de91b206b",
  "./js/wiedza.js": "bc6a18a99c3e0aab",
+ "./js/zip_odczyt.js": "c6682e0d253495e4",
  "./js/zipaes.js": "c1dee26cba7fd40e",
  "./js/zipklasyczny.js": "7e7f284e5079f43d",
  "./js/zywe.js": "f21249efda740918",

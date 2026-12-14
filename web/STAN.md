@@ -690,3 +690,10 @@ Część backend / silnik / program / CI — zrobiona (każdy pakiet z recenzją
 - Testy: testy_pmt.py sekcja 35 (9), adres_app (48), dane_na_urzadzeniu_app (19), silnik_przegladarka (11); całość testy_pmt.py 1390/1390.
 - Dla użytkownika: po wdrożeniu wystarczy wygenerować dokumenty jeszcze raz (adres domu zostanie sprawdzony od nowa).
 
+## 14.12.2026 — panel administratora (admin.html): kontrola dokumentów i paczki dla księgowości
+- Decyzje właściciela: wejście = same załączniki (bez .msg/.eml), wyjście = paczka na pracownika, hasło = to samo co paczek pracowników.
+- Nowe: admin.html, css/admin.css, js/admin.js, js/admin_kontrola.js, js/zip_odczyt.js (ZipCrypto + WinZip AES-256, złe hasło → BladHasla), js/pdf_z_obrazow.js (JPEG/PNG → PDF A4, obrót EXIF).
+- Zmiana wspólna: js/weryfikacja.js czyTaOsoba — bez podanego PESEL-u wynik PESEL = null (nie „inny”); aplikacja pracownika zawsze podaje PESEL, więc u niej bez zmian.
+- Podpis odręczny w panelu: bez oryginału nie znamy miejsca podpisu (zależy od długości tabeli) — panel nie zgaduje, tylko pokazuje dół ostatniej strony i czeka na „Potwierdź podpis”.
+- Wdrożenie: web-pages.yml kopiuje web/admin.html. Testy: admin_kontrola (17), zip_odczyt (13), pdf_z_obrazow (6), admin_app (24); weryfikacja, podpis_reczny, paczka, pliki, podpis_offline_app (148) bez zmian.
+

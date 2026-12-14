@@ -1,6 +1,6 @@
 // PMT Planer (web) — service worker: aplikacja działa bez internetu po pierwszym uruchomieniu.
 // Plik sw.js jest GENEROWANY (narzedzia/zbuduj_sw.py): lista plików i wersja wynikają z zawartości katalogu.
-const WERSJA = 'be8a35404cd3';
+const WERSJA = '5fe90f058bba';
 const CACHE = 'pmt-web-' + WERSJA;
 const PLIKI = [
  "./",
@@ -100,7 +100,7 @@ const SKROTY = {
  "./js/admin.js": "406f989b4eeedbb8",
  "./js/admin_kontrola.js": "b25c6fc36463047a",
  "./js/adres.js": "810fcdd2ef8c6172",
- "./js/aplikacja.js": "12982da499d851b4",
+ "./js/aplikacja.js": "74344bf097ccc5ac",
  "./js/chmurka.js": "7dc5678bdff936bf",
  "./js/delegacyjai.js": "71bd21824f5137bf",
  "./js/dokument_atrapa.js": "dd6c781d71e04fc8",
@@ -118,7 +118,7 @@ const SKROTY = {
  "./js/pdf_z_obrazow.js": "39773fe1ec99ee2d",
  "./js/pliki.js": "631ce377322eca94",
  "./js/poczta.js": "08cd8a11e66f3dd7",
- "./js/podpis.js": "3c8fe842e4ce8d13",
+ "./js/podpis.js": "5e3385352553d93e",
  "./js/podpis_reczny.js": "75b5c8212f2f2896",
  "./js/pomoc.js": "14a7187c8781a211",
  "./js/przegladarka.js": "971e41505fe6bad4",

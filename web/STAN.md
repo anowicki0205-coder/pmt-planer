@@ -701,3 +701,9 @@ Część backend / silnik / program / CI — zrobiona (każdy pakiet z recenzją
   Panel w ramce na cały ekran (admin.html#w-aplikacji); hasło paczek pobiera aplikacja (haslo_paczki) i podaje ramce przez postMessage (tylko ta sama strona). „Zamknij” chowa ramkę, pliki zostają do odświeżenia.
   Testy: admin_w_aplikacji (9), backend_gs_test (266, Ustawienia mają teraz 6 wierszy).
 
+## 14.12.2026 — autopilot: generowanie → podpis → wysyłka
+- Decyzje właściciela: osobne pliki dla księgowości (bez łączenia w jeden PDF), oba sposoby podpisu, wszystkie trzy automaty.
+- Potwierdzenie danych pomijane, gdy odcisk (osoba, PESEL, adres, tryb, auto) bez zmian i kwota w granicach ±50% ostatniej (magUst 'potw-odcisk').
+- Po generowaniu okno podpisu otwiera się samo; bez folderu wybór „gov.pl” od razu pobiera dokumenty.
+- Po komplecie podpisów: autoWyslij (folder / .eml na komputerze), raz na miesiąc (magUst 'auto-wys-…'), po „Cofnij wysłanie” ręcznie.
+- Testy: autopilot_app (nowy); reszta z wyłączonym autopilotem (window.__bezAutopilota w wspolne.js).

@@ -518,7 +518,7 @@ export function zainstalujPodpis(k) {
     if (uzywaAsystenta()) { odswiezAsystenta(); const sp = $('#asyst-sposob', arkTresc); if (sp) sp.innerHTML = htmlSposobu(); }
     const k5 = $('.krok-k.k5', arkTresc);
     if (k5) { const akt = mozeWyslac(); k5.classList.toggle('aktywny', akt); k5.classList.toggle('nieaktywny', !akt); $('#podp-wyslij-opis', k5).innerHTML = opisWyslij(); $('#podp-wyslij-akcje', k5).innerHTML = przyciskWyslij(); }
-    pokazWyniki(); if (wszystkoPodpisane() && !wyslane()) wczytajDane();
+    pokazWyniki(); if (wszystkoPodpisane() && !wyslane()) { wczytajDane(); autoWyslij(); }
   }
   function pokaz(nowy) {
     widok = nowy;
@@ -692,6 +692,22 @@ export function zainstalujPodpis(k) {
       if (plikiDok(d.i).length && (!w || stary) && !sprawdzane.has(d.i)) await sprawdz(d.i);
     }
   }
+  function poPodpisaniu(tekst) { k.kurtyna() && k.kurtyna().swieto(); k.zorza() && k.zorza().flara(1); pokazToast(autopilot() && metodaAuto() ? 'Wszystko podpisane i sprawdzone — przygotowuję wiadomość do wysłania' : tekst); przewinDoWyslania(); autoWyslij(); }
+  /* AUTOPILOT (decyzja właściciela 14.12): gdy wszystko jest podpisane i sprawdzone, aplikacja SAMA przygotowuje wiadomość z zahasłowaną paczką — bez klikania „Wyślij” w oknie.
+     Tylko sposoby, które nie potrzebują osobnego okna ani gestu: wiadomość w folderze „delegacje” (Chrome, Edge) i plik .eml na komputerze (Chromium może poprosić o jedno kliknięcie
+     „Zapisz wiadomość”). Outlook (okno logowania), „pulpit” (okno „Zapisz jako”), samo otwarcie poczty i telefon zostają przy przycisku „Wyślij”. Raz na miesiąc: po „Cofnij wysłanie”
+     wysyła się już ręcznie (znacznik w pamięci miesiąca). Testy wyłączają autopilota (window.__bezAutopilota), poza testem autopilota. */
+  const autopilot = () => !window.__bezAutopilota;
+  const kluczAuto = () => 'auto-wys-' + magMiesiace.klucz(M().rok, M().mies);
+  const metodaAuto = () => { const m = metodaWysylki(); return m === 'folder' || (m === 'plik' && !matchMedia('(pointer:coarse)').matches) ? m : ''; };
+  function autoWyslij() {
+    if (!autopilot() || widok !== 'glowny' || !arkTresc.isConnected || wysylanie || !mozeWyslac() || magUst.daj(kluczAuto(), false)) return;
+    if (folderMozliwy() && (fol.stan === 'start' || fol.stan === 'gotowy')) return;      // folder jeszcze się ustala — wiadomość ma trafić do folderu, nie do Pobranych; spróbuję przy następnym odświeżeniu
+    if (daneWysylki === undefined) { wczytajDane(); return; }      // hasło i adres z serwera; po ich nadejściu odswiezWidok zawoła mnie jeszcze raz
+    const m = metodaAuto(); if (!m || !daneWysylki || !daneWysylki.ok) return;
+    magUst.ustaw(kluczAuto(), true);
+    setTimeout(() => { if (mozeWyslac() && !wysylanie) wyslij(m); }, 0);
+  }
   const przewinDoWyslania = () => { const e = $('.krok-k.k5, #asystent', arkTresc); if (e && widok === 'glowny' && e.scrollIntoView) e.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };      // wszystko sprawdzone: „Wyślij” ma być na widoku
   function potwierdz(i) {
     const w = weryfikacje()[i]; if (!w) return;
@@ -699,7 +715,7 @@ export function zainstalujPodpis(k) {
     uzbrojone.delete(i);
     zapiszWeryfikacje(i, Object.assign({}, w, { potwierdzone: true, potwierdzoneMimoOstrzezenia: mimo, kontrole: [...w.kontrole, { id: 'reczne', stan: 'ok', tekst: mimo ? 'Potwierdzone ręcznie przez Ciebie MIMO ostrzeżenia programu' : 'Podpis potwierdzony ręcznie przez Ciebie' }] }));
     k.odswiezPodpisy(); k.odswiezHero(); odswiezWidok();
-    if (wszystkoPodpisane()) { k.kurtyna() && k.kurtyna().swieto(); k.zorza() && k.zorza().flara(1); pokazToast('Wszystko podpisane — możesz wysłać dokumenty'); przewinDoWyslania(); }
+    if (wszystkoPodpisane()) poPodpisaniu('Wszystko podpisane — możesz wysłać dokumenty');
   }
 
   /* ---------------------------------- wgrywanie ---------------------------------- */
@@ -781,7 +797,7 @@ export function zainstalujPodpis(k) {
     if (!tenSam()) return;
     const ok = [...dotkniete].filter(i => M().podpisane[i]).length;
     if (k.zorza() && ok) k.zorza().flara(.22);
-    if (wszystkoPodpisane()) { k.kurtyna() && k.kurtyna().swieto(); k.zorza() && k.zorza().flara(1); pokazToast('Wszystko podpisane i sprawdzone — możesz wysłać dokumenty'); przewinDoWyslania(); }
+    if (wszystkoPodpisane()) poPodpisaniu('Wszystko podpisane i sprawdzone — możesz wysłać dokumenty');
     else if (!dotkniete.size) pokazToast('Żaden plik nie został przyjęty — powody są pod krokami');
     else pokazToast(ok === dotkniete.size ? `Sprawdzono ${ok} ${liczba(ok, 'dokument', 'dokumenty', 'dokumentów')} — podpisy w porządku` : `Sprawdzono ${dotkniete.size}: ${ok} w porządku, ${dotkniete.size - ok} do poprawy — szczegóły w kartach dokumentów`);
   }
@@ -1021,7 +1037,7 @@ export function zainstalujPodpis(k) {
     else if (a === 'folder-zapisz') zapiszDokumentyWFolderze();
     else if (a === 'folder-wznow') wznowFolder(true);
     else if (a === 'folder-zmien') zmienFolderRoboczy();
-    else if (a === 'sposob') { ustawSposobPodpisu(b.dataset.sposob); odswiezAsystenta(); }
+    else if (a === 'sposob') { ustawSposobPodpisu(b.dataset.sposob); odswiezAsystenta(); if (autopilot() && b.dataset.sposob === 'gov' && !folderMozliwy() && !pobrane().size && !pobieranieTrwa) pobierzOsobno(); }      // AUTOPILOT: wybór gov.pl od razu pobiera dokumenty (to samo kliknięcie — przeglądarka pozwala pobrać)
     else if (a === 'wybierz-pliki') wybierzPliki();
     else if (a === 'wybierz-folder') { const inp = $('#plik-folder', arkTresc); if (inp) inp.click(); }
     else if (a === 'pobierz-do-podpisu') pobierzOsobno();

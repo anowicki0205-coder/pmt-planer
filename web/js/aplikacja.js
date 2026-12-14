@@ -1874,6 +1874,8 @@ function zapytajOTypAdresu(nazwa) {
   });
 }
 /** Ostatnie sprawdzenie przed generowaniem: kwota i dane, które trafią na dokumenty. true = potwierdzono. */
+const autopilot = () => !window.__bezAutopilota;      // testy wyłączają autopilota (wspolne.js), poza testem autopilot_app.js
+const odciskPotwierdzenia = pr => JSON.stringify([M.tryb, tekstSilnika(), String(pr.adres_caly || pr.baza_miasto || ''), String(pr.baza_miasto || ''), String(PROFIL.imie || ''), String(PROFIL.pesel || '').replace(/\s/g, '')]);
 function arkuszPotwierdzenia(pr) {
   return new Promise(res => {
     let potwierdzono = false;
@@ -1937,7 +1939,14 @@ async function generuj() {
     if (!tenSam()) return;
   }
   const zajetePytanie = dostep.zajeteMiejscowosci(rok, mies).catch(() => ({ ok: false }));      // wspólny rejestr: pytanie leci, gdy użytkownik czyta potwierdzenie
-  if (!(await arkuszPotwierdzenia(pr))) return;            // użytkownik sprawdza dane, zanim cokolwiek powstanie
+  /* AUTOPILOT (decyzja właściciela 14.12): arkusz „Sprawdź, zanim wygeneruję” tylko wtedy, gdy coś się zmieniło od ostatniego potwierdzenia (osoba, PESEL, adres, tryb, auto)
+     albo kwota odbiega o ponad połowę od ostatniej (literówka typu 50 000 zamiast 5 000). Pierwsze generowanie zawsze z potwierdzeniem. */
+  const odcisk = odciskPotwierdzenia(pr), poprz = magUst.daj('potw-odcisk', null);
+  const pomin = autopilot() && !!poprz && poprz.odcisk === odcisk && poprz.kwota > 0 && Math.abs(M.kwota - poprz.kwota) <= poprz.kwota * 0.5;
+  if (!pomin && !(await arkuszPotwierdzenia(pr))) return;            // użytkownik sprawdza dane, zanim cokolwiek powstanie
+  if (!tenSam()) return;
+  magUst.ustaw('potw-odcisk', { odcisk, kwota: M.kwota });
+  if (pomin) pokazToast(`Dane bez zmian od ostatniego razu — generuję ${fmt(M.kwota)} zł`);
   magUst.ustaw('kwota-' + kl, par.kwota);
   generowanie = true; nawigacjaMiesiecy(false); btn.classList.add('zbiera'); btn.setAttribute('aria-busy', 'true'); btn.setAttribute('aria-label', 'Przerwij generowanie');
   btn.style.setProperty('--hh', (btn.offsetHeight / 2) + 'px'); postepGeneracji('', 0.02); zorza && zorza.flara(.35); dzwiek.efekt('gen-start');
@@ -2001,6 +2010,7 @@ async function generuj() {
   zorza && zorza.flara(1); kurtyna && kurtyna.swieto();
   pokazToast(`Gotowe: ${M.polecenia.length} ${M.polecenia.length === 1 ? 'polecenie' : M.polecenia.length < 5 ? 'polecenia' : 'poleceń'} i rozliczenie na ${fmt(M.suma)} zł${w.wynik.niepelna ? ' (silnik nie dobił do zamówionej kwoty)' : ''}${w.wynik.wspolne > 0 ? ` · ${w.wynik.wspolne} ${w.wynik.wspolne === 1 ? 'miejscowość jest' : 'miejscowości jest'} też na dokumentach innych osób (w Twojej okolicy brakuje wolnych)` : ''}${w.wynik.powtorzone > 0 ? ` · uwaga: ${w.wynik.powtorzone} ${w.wynik.powtorzone === 1 ? 'miejscowość powtarza się' : 'miejscowości powtarza się'} w miesiącu (za mało miejscowości w zasięgu przy tej kwocie)` : ''}`);
   if (w.wynik.zrodlo && w.wynik.zrodlo.etykieta && /szacunek/i.test(w.wynik.zrodlo.etykieta)) setTimeout(() => pokazToast('Kilometry z szacunku — bez internetu nie sprawdzę dróg. Jeśli to ma być dokładne, wygeneruj od nowa z internetem.'), 3300);
+  if (autopilot()) setTimeout(() => { if (tenSam() && !arkuszOtwarty && !generowanie && etapMiesiaca() === 'podpisz') arkuszPodpis(); }, 3000);      // AUTOPILOT: po generowaniu od razu okno „Dokumenty do podpisu”
 }
 /** Dni robocze miesiąca z silnika. Przy chwilowym błędzie (np. silnik jeszcze się rozgrzewa) próbuje jeszcze dwa razy, zamiast po cichu pokazać miesiąc bez dni roboczych. */
 async function dniRoboczeZSilnika(rok, mies, trybWym) {

@@ -193,6 +193,17 @@ INSTALACJA NA TELEFONIE (PWA) I iOS / SAFARI
   pobieranie PDF z karty „Pliki”) — to trzeba zobaczyć na prawdziwym urządzeniu. Minimum praktyczne: iOS 16.4+.
 
 DOKUMENTY DO PODPISU: PODPISZ → WGRAJ → SPRAWDZENIE → WYŚLIJ
+  AUTOPILOT (14.12, decyzja właściciela — jak najmniej klikania od generowania do wysyłki):
+    · „Sprawdź, zanim wygeneruję” pokazuje się tylko przy pierwszym generowaniu i gdy coś się zmieniło od ostatniego potwierdzenia (imię i nazwisko, PESEL, adres, tryb pracy, auto)
+      albo kwota różni się o ponad połowę od ostatniej (ochrona przed literówką). Bez zmian: toast „Dane bez zmian od ostatniego razu — generuję …” i generowanie od razu.
+    · po generowaniu okno „Dokumenty do podpisu” otwiera się samo.
+    · bez folderu (Firefox, Safari, telefon): kliknięcie „Elektronicznie — gov.pl” od razu pobiera dokumenty (bez osobnego „Pobierz dokumenty”).
+    · gdy wszystkie podpisy są wczytane i sprawdzone, wiadomość z zahasłowaną paczką przygotowuje się SAMA: w folderze „delegacje” (Chrome, Edge z folderem) albo jako plik .eml
+      na komputerze (Chrome/Edge mogą poprosić o jedno kliknięcie „Zapisz wiadomość”). Outlook, „pulpit”, samo otwarcie poczty i telefon — dalej przycisk „Wyślij”.
+      Raz na miesiąc: po „Cofnij wysłanie” autopilot nie powtarza wysyłki (znacznik auto-wys-RRRR-MM w ustawieniach konta).
+    · gov.pl nadal przyjmuje najwyżej 5 plików naraz — przy 6+ poleceniach podpis idzie w dwóch turach (właściciel: osobne pliki dla księgowości, bez łączenia w jeden PDF).
+    · Kod: js/aplikacja.js (autopilot, odciskPotwierdzenia, koniec generuj), js/podpis.js (poPodpisaniu, autoWyslij, akcja „sposob”). Test: testy/autopilot_app.js.
+      Pozostałe testy mają autopilota wyłączonego (window.__bezAutopilota w testy/wspolne.js; opcja otworz({ autopilot: true }) go włącza).
   AKTUALNIE (11.11): okno to ASYSTENT w KAŻDEJ przeglądarce — jedna rzecz do zrobienia naraz, jeden duży przycisk, pasek postępu. Poniższy opis „czterech kroków” dotyczy widoku klasycznego
   (przełącznik „Pokaż wszystkie kroki naraz” pod „Inne sposoby i szczegóły”). Najwygodniej w Microsoft Edge albo Google Chrome na komputerze: aplikacja sama zapisuje dokumenty w folderze „delegacje” i sama
   wczytuje podpisane pliki. W Firefoksie, Safari i na telefonie: „Pobierz dokumenty” → podpis → przeciągnij podpisane pliki (albo CAŁY folder, np. „Pobrane”) w dowolne miejsce okna albo „Wybierz podpisane pliki” /

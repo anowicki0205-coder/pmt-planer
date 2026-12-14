@@ -68,3 +68,8 @@ button.potw{border-color:var(--burs);color:var(--burs)}
 #komunikat{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:min(640px,calc(100% - 32px));padding:12px 18px;border-radius:14px;background:rgb(6 12 24/.92);border:1px solid var(--k20);box-shadow:0 10px 40px rgb(0 0 0/.5)}
 #komunikat.zle{border-color:var(--blad)}
 @media (max-width:720px){.dok{grid-template-columns:28px 1fr}.dt,.da,.pg{grid-column:2/-1}.da{justify-content:flex-start}}
+.haslo-info{margin:8px 0 0;color:var(--t2);font-size:.9rem}
+.haslo-info:empty{display:none}
+.haslo-info.ok{color:var(--ziel)}
+.haslo-info.zle{color:var(--blad)}
+html.w-aplikacji .naglowek{padding-right:120px}

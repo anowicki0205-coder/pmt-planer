@@ -348,6 +348,7 @@ const zapomnijSkrot = () => { skrotPamiec = null; imieSesji = ''; };
 const ustawImie = imie => { imieSesji = String(imie || '').trim(); };
 export const imieZSerwera = () => imieSesji;
 export const kodAktywny = () => stan().kod || '';
+export const czyAdmin = () => { const d = stan(); return !!(d.kod && ((d.konta || {})[d.kod] || {}).admin); };      // pokazuje w menu konta „Panel administratora” (decyduje serwer, zob. puls)
 export const skrotAktywny = () => skrotSesji(stan().kod || '');      // skrót hasła zalogowanego konta (tylko na czas sesji) — klucz do pliku z danymi z programu (js/przeniesienie.js)
 export const ostatniKod = () => stan().ostatni || '';
 export const status = () => stan().status;
@@ -513,6 +514,7 @@ async function pulsWlasciwy() {
   /* odebrany dostęp zapisujemy przy koncie (poza OSOBISTE), żeby przeżył wylogowanie — bez tego logowanie bez sieci działałoby jeszcze OFFLINE_DNI; blokada nie odnawia też okna pracy bez sieci */
   const k = d.konta[kod] || {}; if (odp.status === 'ok') { k.kontakt = teraz(); delete k.zablokowane; } else k.zablokowane = true;
   if (odp.wazne_do) k.wazne_do = odp.wazne_do; else delete k.wazne_do;
+  if (pelne) { if (odp.admin === true && odp.status === 'ok') k.admin = true; else delete k.admin; }      // administrator: serwer sprawdza login w „Ustawienia” → administratorzy (tylko po podpisie WŁASNYM hasłem)
   d.konta[kod] = k; zapisz(d);
   if (oczekujaceRejestru()) wyslijRejestr().catch(() => {});      // zapis/zwolnienie miejscowości, które nie doszły (brak sieci), idą przy następnej okazji
   if (oczekujaceZlozone()) wyslijZlozone().catch(() => {});      // zgłoszenia „wysłano” / „cofnięto”, które nie doszły, też

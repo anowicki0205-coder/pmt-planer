@@ -1,6 +1,6 @@
 // PMT Planer (web) — service worker: aplikacja działa bez internetu po pierwszym uruchomieniu.
 // Plik sw.js jest GENEROWANY (narzedzia/zbuduj_sw.py): lista plików i wersja wynikają z zawartości katalogu.
-const WERSJA = 'e912617fdc1c';
+const WERSJA = 'be8a35404cd3';
 const CACHE = 'pmt-web-' + WERSJA;
 const PLIKI = [
  "./",
@@ -85,8 +85,8 @@ const PLIKI = [
  "./vendor/qr/qrcode.mjs"
 ];
 const SKROTY = {
- "./css/admin.css": "0a9c5bcb13fd01ee",
- "./css/aplikacja.css": "187d205ce08cab0a",
+ "./css/admin.css": "2bab1cf6d622f1f5",
+ "./css/aplikacja.css": "29bd013353d09307",
  "./css/chmurka.css": "419d31dff0bf92c5",
  "./css/holo.css": "ac59707a2cd47da3",
  "./css/rozmowa.css": "b4fc8d08abe599af",
@@ -96,15 +96,15 @@ const SKROTY = {
  "./ikony/logo-128.webp": "b6d1105a5f46f0b2",
  "./ikony/logo-192.png": "6f1af7c8a362f1aa",
  "./ikony/logo-512.png": "d14d554fd2207fee",
- "./index.html": "1cbee92fefbada98",
- "./js/admin.js": "5ac0a625f4bd352c",
+ "./index.html": "909cd3bd6b32516f",
+ "./js/admin.js": "406f989b4eeedbb8",
  "./js/admin_kontrola.js": "b25c6fc36463047a",
  "./js/adres.js": "810fcdd2ef8c6172",
- "./js/aplikacja.js": "9ddf91b4cd8dc9da",
+ "./js/aplikacja.js": "12982da499d851b4",
  "./js/chmurka.js": "7dc5678bdff936bf",
  "./js/delegacyjai.js": "71bd21824f5137bf",
  "./js/dokument_atrapa.js": "dd6c781d71e04fc8",
- "./js/dostep.js": "2b9d492743efb488",
+ "./js/dostep.js": "1c782ad879db2e3d",
  "./js/dzwiek.js": "0438d8855ca0e7db",
  "./js/folder.js": "b706cb1ab7b81f8c",
  "./js/holo.js": "4b00c731f8edbf89",
@@ -164,7 +164,7 @@ const SKROTY = {
  "./vendor/pyodide/pyodide.mjs": "23213d27e9dacbda",
  "./vendor/pyodide/python_stdlib.zip": "4298b6ee445cb724",
  "./vendor/qr/qrcode.mjs": "86e07bd03bcfd50b",
- "./": "1cbee92fefbada98"
+ "./": "909cd3bd6b32516f"
 };
 /* Poprzednie pamięci z mapą skrótów (zapisaną na końcu udanej instalacji): plik o tym samym skrócie jest identyczny, więc można go skopiować. */
 async function pamieciPoprzednie() {

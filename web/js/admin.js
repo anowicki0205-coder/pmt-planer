@@ -170,8 +170,22 @@ let zegarK = null;
 function komunikat(t, zle = false) { const k = $('#komunikat'); k.textContent = t; k.className = zle ? 'zle' : ''; k.hidden = false; clearTimeout(zegarK); zegarK = setTimeout(() => { k.hidden = true; }, 9000); }
 
 /* ---------------------------------- zdarzenia ---------------------------------- */
+/* Panel otwiera się w aplikacji (menu konta → „Panel administratora”, tylko konta z listy „administratorzy”). Aplikacja pobiera hasło paczek z serwera
+   i przekazuje je tu (postMessage z tej samej strony). Otwarty wprost pod adresem panel podpowiada, żeby wejść przez aplikację, ale działa z ręcznie wpisanym hasłem. */
+const wAplikacji = window.parent !== window;
+function przyjmijHaslo(e) {
+  if (e.origin !== location.origin || e.source !== window.parent || !e.data || e.data.typ !== 'pmt-haslo') return;
+  const h = $('#haslo'), info = $('#haslo-info');
+  if (typeof e.data.haslo === 'string' && e.data.haslo) {
+    h.value = e.data.haslo; h.dispatchEvent(new Event('change'));
+    info.textContent = 'Hasło pobrane z arkusza (zakładka „Ustawienia”).'; info.className = 'haslo-info ok';
+  } else { info.textContent = (e.data.komunikat || 'Nie udało się pobrać hasła paczek') + ' — możesz wpisać je ręcznie.'; info.className = 'haslo-info zle'; }
+}
 function start() {
   const strefa = $('#strefa'), wybor = $('#wybor');
+  document.documentElement.classList.toggle('w-aplikacji', wAplikacji);
+  if (wAplikacji) window.addEventListener('message', przyjmijHaslo);
+  else { const info = $('#haslo-info'); info.textContent = 'Najwygodniej otworzyć panel z aplikacji: menu konta → „Panel administratora” (hasło wpisze się samo).'; info.className = 'haslo-info'; }
   $('#haslo').addEventListener('change', e => { stan.haslo = e.target.value; for (const p of stan.paczki) if (p.stan === 'haslo') p.stan = 'czeka'; rozpakuj(); });
   $('#haslo').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.dispatchEvent(new Event('change')); });
   $('#pokaz-haslo').addEventListener('click', () => { const h = $('#haslo'); h.type = h.type === 'password' ? 'text' : 'password'; });

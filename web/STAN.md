@@ -696,4 +696,8 @@ Część backend / silnik / program / CI — zrobiona (każdy pakiet z recenzją
 - Zmiana wspólna: js/weryfikacja.js czyTaOsoba — bez podanego PESEL-u wynik PESEL = null (nie „inny”); aplikacja pracownika zawsze podaje PESEL, więc u niej bez zmian.
 - Podpis odręczny w panelu: bez oryginału nie znamy miejsca podpisu (zależy od długości tabeli) — panel nie zgaduje, tylko pokazuje dół ostatniej strony i czeka na „Potwierdź podpis”.
 - Wdrożenie: web-pages.yml kopiuje web/admin.html. Testy: admin_kontrola (17), zip_odczyt (13), pdf_z_obrazow (6), admin_app (24); weryfikacja, podpis_reczny, paczka, pliki, podpis_offline_app (148) bez zmian.
+- Wejście w aplikacji (prośba właściciela: bez osobnego linku): menu konta → „Panel administratora”, widoczne tylko dla loginów z „Ustawienia” → administratorzy (wpisuje właściciel; loginu nie ma w kodzie).
+  Serwer: _jestAdminem(ss, kod) w .gs, puls zwraca admin:true tylko po podpisie WŁASNYM hasłem i przy ważnym dostępie; aplikacja trzyma znacznik przy koncie (dostep.czyAdmin).
+  Panel w ramce na cały ekran (admin.html#w-aplikacji); hasło paczek pobiera aplikacja (haslo_paczki) i podaje ramce przez postMessage (tylko ta sama strona). „Zamknij” chowa ramkę, pliki zostają do odświeżenia.
+  Testy: admin_w_aplikacji (9), backend_gs_test (266, Ustawienia mają teraz 6 wierszy).
 

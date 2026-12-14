@@ -459,7 +459,9 @@ DŹWIĘKI I PODKŁAD MUZYCZNY (js/dzwiek.js)
     NIE WOLNO wstawiać do aplikacji (prawa autorskie); własny utwór z licencją można dodać jako plik — wymaga to zmiany polityki bezpieczeństwa strony (media-src) i osobnej decyzji.
   · Ustawienia pamiętane na urządzeniu: pmt-ui-dzwiek (0 = wyciszone), pmt-ui-glosnosc (0–100; suwak „Głośność” w menu konta, domyślnie 70).
 
-PANEL ADMINISTRATORA (od 14.12.2026) — adres aplikacji + /admin.html (np. https://anowicki0205-coder.github.io/pmt-planer/admin.html); w aplikacji nie ma do niego odnośnika.
+PANEL ADMINISTRATORA (od 14.12.2026) — w aplikacji: menu konta → „Panel administratora” (otwiera się na cały ekran, „Zamknij” wraca do aplikacji).
+  · Przycisk widzą tylko loginy wpisane w arkuszu, zakładka „Ustawienia” → wiersz „administratorzy” (5 cyfr, kilka oddziel przecinkami), po zalogowaniu WŁASNYM hasłem.
+    Hasło paczek wpisuje się samo (z „Ustawień”). Otwarty wprost pod adresem /admin.html panel też działa, ale hasło trzeba wpisać ręcznie.
   · Krok 1: hasło paczek (to samo co w arkuszu, zakładka „Ustawienia”) — tylko w pamięci karty. Krok 2: przeciągnij załączniki z maili (paczki ZIP, PDF-y, skany, zdjęcia, także folder).
   · Krok 3: zestawy po osobie i miesiącu (z nazw plików nadanych przez aplikację): kompletność (delegacje od 01 bez przerw + rozliczenie wydatków), podpis każdego dokumentu
     (elektroniczny PAdES/XAdES — sprawdzany jak u pracownika, w tym czy podpisała ta osoba; odręczny — podgląd dołu ostatniej strony i „Potwierdź podpis”; rozliczenie nie wymaga podpisu).
@@ -468,4 +470,4 @@ PANEL ADMINISTRATORA (od 14.12.2026) — adres aplikacji + /admin.html (np. http
   · Nic nie wychodzi z komputera: strona nie łączy się z żadnym serwerem (polityka bezpieczeństwa: connect-src tylko ta strona).
   · Pliki o obcych nazwach (np. IMG_2041.jpg z telefonu) pokazuje jako „Nie rozpoznaję” — nie wiadomo, którego dokumentu dotyczą.
   · Kod: admin.html, css/admin.css, js/admin.js (widok), js/admin_kontrola.js (rozpoznanie, kompletność, pliki dla księgowości), js/zip_odczyt.js (odczyt ZIP z hasłem), js/pdf_z_obrazow.js (zdjęcia → PDF).
-    Testy: testy/admin_kontrola_test.js, testy/zip_odczyt_test.js (także paczki z Info-ZIP i pyzipper), testy/pdf_z_obrazow_test.js (pypdf), testy/admin_app.js (cały obieg w przeglądarce).
+    Testy: testy/admin_kontrola_test.js, testy/zip_odczyt_test.js (także paczki z Info-ZIP i pyzipper), testy/pdf_z_obrazow_test.js (pypdf), testy/admin_app.js (cały obieg w przeglądarce), testy/admin_w_aplikacji.js (przycisk w menu konta, hasło z serwera).

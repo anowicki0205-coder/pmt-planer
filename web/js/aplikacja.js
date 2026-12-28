@@ -12,7 +12,7 @@ import { zainstalujRadePrzegladarki } from './przegladarka.js';
 import { zainstalujRadeOdswiezenia } from './odswiezanie.js';
 import { obslugiwany as przegladarkaMaFoldery } from './folder.js';
 import { zainstalujPodpis } from './podpis.js';
-import { zainstalujPrzewodnik, pasekKrokow } from './przewodnik.js';
+import { zainstalujPrzewodnik, pasekKrokow, podkrok } from './przewodnik.js';
 import { widowisko } from './widowisko.js';
 import { zainstalujHolo } from './holo.js';
 import { dzwiek } from './dzwiek.js';
@@ -1578,7 +1578,7 @@ function otworzArkusz(html, poZamknieciu, opcje) {
   const bylOtwarty = arkuszOtwarty; clearTimeout(arkuszKoniec); arkTlo.classList.remove('zamyka');
   if (!arkTresc.contains(doc.activeElement)) fokusPrzed = doc.activeElement;      // okno otwierane z okna: fokus wraca potem tam, skąd otwarto pierwsze (stara treść zaraz zniknie)
   arkuszPoZamknieciu = poZamknieciu || null;
-  $('#arkusz').classList.toggle('szeroki', !!(opcje && opcje.szeroki));
+  $('#arkusz').classList.toggle('szeroki', !!(opcje && opcje.szeroki)); $('#arkusz').classList.toggle('prowadzi', !!(opcje && opcje.prowadzi));
   arkTresc.innerHTML = html; arkTlo.classList.add('otwarty'); arkuszOtwarty = true; root.classList.toggle('okno', !dostepBlokada);      // pulpit pod otwartym oknem blaknie i się rozmywa (poza oknem logowania)
   app.inert = true;      // aria-modal: Tab i czytnik ekranu nie wychodzą z okna do pulpitu pod spodem
   $('#arkusz').scrollTop = 0;
@@ -1885,9 +1885,10 @@ function arkuszPotwierdzenia(pr) {
     const wolne = [...M.wolne].sort((a, b) => a - b);
     const zakres = (() => { const w = []; let i = 0; while (i < wolne.length) { let j = i; while (j + 1 < wolne.length && wolne[j + 1] === wolne[j] + 1) j++; w.push(j - i >= 2 ? `${wolne[i]}–${wolne[j]}` : wolne.slice(i, j + 1).join(', ')); i = j + 1; } return w.join(', '); })();
     let wstecz = false;
-    otworzArkusz(`${naglowekArkusza('Sprawdź, zanim wygeneruję')}${autopilot() ? pasekKrokow(2) : ''}
-      <p class="ark-opis">Te dane trafią na dokumenty delegacji. Jeśli coś się nie zgadza, wróć i popraw.</p>
-      <div class="potw"><p class="potw-kwota num" id="potw-kwota">${fmt(M.kwota)}<small>zł</small></p><p class="potw-pod">kwota do rozliczenia · ${cap(MIES[M.mies - 1])} ${M.rok}</p></div>
+    const pr2 = autopilot();      // przewodnik: ta sama karta i ten sam pasek przycisków, co w pozostałych krokach
+    otworzArkusz(`${pr2 ? `${naglowekArkusza(`Rozliczenie · ${MIES[M.mies - 1]} ${M.rok}`)}<div class="asystent">${pasekKrokow(2)}<div class="as-karta potw-karta nowa">${podkrok(2, 'Sprawdzenie danych')}<h3 class="as-tytul">Sprawdź, zanim wygeneruję</h3><p class="as-gdzie">Te dane trafią na dokumenty delegacji. Jeśli coś się nie zgadza, wróć i popraw.</p>`
+      : `${naglowekArkusza('Sprawdź, zanim wygeneruję')}<p class="ark-opis">Te dane trafią na dokumenty delegacji. Jeśli coś się nie zgadza, wróć i popraw.</p>`}
+      <div class="potw-uklad"><div class="potw"><p class="potw-kwota num" id="potw-kwota">${fmt(M.kwota)}<small>zł</small></p><p class="potw-pod">kwota do rozliczenia · ${cap(MIES[M.mies - 1])} ${M.rok}</p></div>
       <dl class="potw-lista">
         <div><dt>Dni pracy</dt><dd>${pr.liczba_dni}${wolne.length ? ` · wolne: ${zakres}.${dwa(M.mies)}` : ''}</dd></div>
         <div><dt>Tryb pracy</dt><dd>${M.tryb === 'wieczory' ? 'Wieczory 16:30–22:00 · sb' : 'Tydzień, dni robocze'}</dd></div>
@@ -1895,9 +1896,10 @@ function arkuszPotwierdzenia(pr) {
         <div><dt>Start i meta trasy</dt><dd><span id="potw-adres">${bezZnacznikow(pr.adres_caly || pr.baza_miasto)}</span><small class="potw-mala">trasy liczone z miejscowości: <b id="potw-baza">${bezZnacznikow(pr.baza_miasto)}</b></small></dd></div>
         <div><dt>Na dokumentach</dt><dd id="potw-osoba">${bezZnacznikow(PROFIL.imie)}</dd></div>
         <div><dt>PESEL</dt><dd id="potw-pesel" class="num">${bezZnacznikow(String(PROFIL.pesel || '').replace(/\s/g, ''))}</dd></div>
-      </dl>
-      <div class="ark-dol">${autopilot() ? `<button type="button" class="przycisk" id="potw-wstecz">${ik('i-lewo')}Wstecz</button>` : '<button type="button" class="przycisk" data-zamknij>Popraw</button>'}<button type="button" class="przycisk glowny" id="potwierdz-gen" data-pierwsze>Potwierdzam i generuję</button></div>`, () => { res(potwierdzono); if (wstecz) przewodnik.otworz('dni'); });
-    if (autopilot()) $('#potw-wstecz', arkTresc).addEventListener('click', () => { wstecz = true; zamknijArkusz(); });
+      </dl></div>
+      ${pr2 ? `<div class="as-akcja"><button type="button" class="as-wstecz" id="potw-wstecz">${ik('i-lewo')}Wstecz</button><span class="as-linki"></span><button type="button" class="przycisk glowny as-duzy" id="potwierdz-gen" data-pierwsze>Potwierdzam i generuję</button></div></div></div>`
+        : '<div class="ark-dol"><button type="button" class="przycisk" data-zamknij>Popraw</button><button type="button" class="przycisk glowny" id="potwierdz-gen" data-pierwsze>Potwierdzam i generuję</button></div>'}`, () => { res(potwierdzono); if (wstecz) przewodnik.otworz('dni'); }, { szeroki: pr2, prowadzi: pr2 });
+    if (pr2) $('#potw-wstecz', arkTresc).addEventListener('click', () => { wstecz = true; zamknijArkusz(); });
     $('#potwierdz-gen', arkTresc).addEventListener('click', () => { potwierdzono = true; zamknijArkusz(); });
   });
 }
@@ -2001,7 +2003,9 @@ async function generuj() {
     otworzArkusz(`${naglowekArkusza('Nie udało się zapisać dokumentów')}<p class="ark-opis">${e && e.name === 'QuotaExceededError' ? 'Na urządzeniu zabrakło miejsca na dokumenty.' : `Dokumenty powstały, ale nie dało się ich zapisać na tym urządzeniu (${bezZnacznikow((e && e.message) || e)}).`} Zwolnij miejsce w pamięci przeglądarki i wygeneruj je ponownie.</p><div class="ark-dol"><button type="button" class="przycisk glowny" data-zamknij data-pierwsze>Rozumiem</button></div>`);
     odswiezHero(); await odswiezParametry(); return;
   }
-  magUst.ustaw('wolne-' + kl, null); magUst.ustaw('ust-' + kl, null); magUst.ustaw('pobrane-' + kl, null); magUst.ustaw('folder-' + kl, null); dostep.policzDokumenty(w.pdf.length); zapiszPamiecSilnika();
+  magUst.ustaw('wolne-' + kl, null); magUst.ustaw('ust-' + kl, null); for (const x of ['pobrane-', 'od-', 'druk-', 'wiad-', 'auto-wys-']) magUst.ustaw(x + kl, null);
+  { const f = magUst.daj('folder-' + kl, null); magUst.ustaw('folder-' + kl, f && f.zapisano ? { zapisano: false, baza: {}, stare: f.baza, przetworzone: f.przetworzone || [] } : null); }      // nowe dokumenty zapiszą się w folderze od nowa; stare, nietknięte pliki aplikacji znikną, a już wczytane podpisy nie wrócą
+  dostep.policzDokumenty(w.pdf.length); zapiszPamiecSilnika();
   dostep.zapiszMiejscowosci(rok, mies, w.wynik.miejscowosci).catch(() => {});      // wspólny rejestr: inni użytkownicy omijają te miejscowości (nie czekamy na serwer)
   postepGeneracji('', 1);
   if (!wid) dzwiek.efekt('gen-koniec');      // z pokazem dzwonek „koniec” gra po ostatniej kropce (naKoniec), żeby nie wchodził w nuty punktów
@@ -2767,7 +2771,7 @@ async function start() {
   /* powiadomienie przy uruchomieniu: w przeglądarce bez folderów — „w pełni działa w Edge i Chrome” (js/przegladarka.js) */
   zainstalujRadePrzegladarki({ doc, obslugujeFoldery: przegladarkaMaFoldery, dotyk: () => matchMedia('(pointer:coarse)').matches, arkTlo });
   /* „Szybka instrukcja” w oknie podpisu, przy „Otwórz gov.pl”: podpisz na gov.pl → wróć i wgraj → Wyślij (js/chmurka.js) */
-  const chmurka = zainstalujChmurke({ doc, arkTlo, arkTresc, stan: () => ({ podpisanych: M ? M.podpisane.slice(0, M.polecenia.length).filter(Boolean).length : 0, miesiac: M ? `${M.rok}-${dwa(M.mies)}` : '', wylaczona: autopilot() && !!$('#asystent', arkTresc) }) });      // w asystencie krok po kroku karta sama pokazuje, co dalej; chmurka zostaje w widoku „wszystkie kroki naraz”
+  const chmurka = zainstalujChmurke({ doc, arkTlo, arkTresc, stan: () => ({ podpisanych: M ? M.podpisane.slice(0, M.polecenia.length).filter(Boolean).length : 0, miesiac: M ? `${M.rok}-${dwa(M.mies)}` : '', wylaczona: !!$('#asystent', arkTresc) }) });      // w asystencie krok po kroku karta sama pokazuje, co dalej; chmurka zostaje w widoku „wszystkie kroki naraz”
   chmurka.odswiez();
   const rozmowa = zainstalujRozmowe({ $, doc, root, otworzArkusz, naglowekArkusza, zamknijArkusz, arkTresc, ik, kontekst: kontekstRozmowy, zamknijDymki, pomoc, lekko: () => grafikaProgramowa().programowa && !window.__deszczPelny,
     arkuszPodpis, arkuszWyslij, otworzMojeDane, arkuszZmianyHasla, ustawZakladke, wybierzDzien, ustawMotyw, motywTeraz, prognoza: punkty => dostep.prognozaPogody(punkty) });

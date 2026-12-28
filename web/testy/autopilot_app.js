@@ -49,7 +49,8 @@ const { wpiszAdres, otworz } = require('./wspolne'); const fs = require('fs'), o
   await zrzut('1_okno_samo');
 
   /* ---------- 2. folder, gov.pl, podpisane pliki pojawiają się w folderze ---------- */
-  await p.click('#asystent [data-akcja="folder-wskaz"]'); await p.waitForSelector('#asystent .as-wybor', { timeout: 40000 }); await p.click('#asystent [data-sposob="gov"]');
+  ok('pierwsza rzecz po generowaniu: ekran „Przygotuj folder „delegacje” na pulpicie” z rysunkiem okna, a nie sam opis', /Przygotuj folder „delegacje” na pulpicie/.test(await tekst('#asystent .as-tytul')) && await p.locator('#asystent .ry-okno').isVisible());
+  await p.click('#asystent .as-akcja [data-akcja="folder-wskaz"]'); await p.waitForSelector('#asystent .as-wybor', { timeout: 40000 }); await p.click('#asystent [data-sposob="gov"]');
   await p.waitForSelector('#otworz-gov', { timeout: 20000 });
   ok('krok 3: Podpisz; widać „tura 1 z 2” (6 poleceń, gov.pl przyjmuje 5 naraz), a podgląd dokumentów i pomoc są zwinięte', (await krok()) === '3Podpisz' && /tura 1 z 2/.test(await tekst('.as-podkrok')) && !(await p.locator('#dok-siatka').isVisible()) && !(await p.locator('.as-folder-link').isVisible()));
   await zrzut('1_gov');
@@ -94,7 +95,7 @@ const { wpiszAdres, otworz } = require('./wspolne'); const fs = require('fs'), o
   ok('podpisane pliki z poprzedniego miesiąca, leżące w folderze głównym „delegacje”, nie podpinają się do nowego miesiąca', JSON.stringify(await stany()) === '["czeka","czeka","czeka","czeka","czeka","czeka","ok"]' && !(await p.locator('#dok-siatka').isVisible()), JSON.stringify(await stany()));
   await zrzut('3_wybor_z_ostatnim');
   await p.click('#asystent [data-sposob="reczny"]'); await p.waitForTimeout(500);
-  ok('można wybrać inaczej niż ostatnio: ścieżka odręczna', /Podpisz odręcznie/.test(await tekst('#asystent .as-tytul')));
+  ok('można wybrać inaczej niż ostatnio: ścieżka odręczna', /Wydrukuj i podpisz odręcznie/.test(await tekst('#asystent .as-tytul')));
   await p.keyboard.press('Escape'); await p.waitForSelector('#arkusz-tlo:not(.otwarty)', { state: 'attached', timeout: 20000 });
 
   /* ---------- 4. kwota mocno inna (literówka) → potwierdzenie wraca ---------- */

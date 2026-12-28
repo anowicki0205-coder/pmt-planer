@@ -5,6 +5,8 @@
 export const KROKI = ['Ustaw', 'Generuj', 'Podpisz', 'Wyślij'];
 /** Pasek kroków; teraz = numer bieżącego kroku (1–4), 5 = wszystko zrobione. */
 export const pasekKrokow = teraz => `<ol class="as-kroki" aria-label="Postęp: ${teraz > 4 ? 'wszystko gotowe' : `krok ${teraz} z 4, ${KROKI[teraz - 1]}`}">${KROKI.map((t, i) => `<li class="${i + 1 < teraz ? 'zrobione' : i + 1 === teraz ? 'teraz' : ''}"${i + 1 === teraz ? ' aria-current="step"' : ''}><i>${i + 1 < teraz ? '✓' : i + 1}</i><span>${t}</span></li>`).join('')}</ol>`;
+/** Nadtytuł karty: „Krok 3 z 4 · Sposób podpisu” — ten sam w każdym oknie procesu. */
+export const podkrok = (nr, tekst) => `<p class="as-podkrok">${nr > 4 ? '' : `Krok ${nr} z 4 · `}${tekst}</p>`;
 
 export function zainstalujPrzewodnik(k) {
   const { $, ik, arkTresc, fmt, bezZnacznikow: esc } = k;
@@ -23,34 +25,37 @@ export function zainstalujPrzewodnik(k) {
   const seg = (nazwa, opis, poz) => `<div class="prz-opcja"><span>${opis}</span><div class="as-sposoby" role="group" aria-label="${opis}">${poz.map(([v, t, on]) => `<button type="button" data-prz-${nazwa}="${v}" aria-pressed="${on}">${t}</button>`).join('')}</div></div>`;
   function tresc() {
     const m = k.M();
-    if (ekran === 'kwota') return `<p class="as-podkrok">Ustaw · 1 z 2</p><h3 class="as-tytul">Ile masz do rozliczenia za ${okres()}?</h3>
-      <label class="prz-kwota num"><input id="prz-kwota" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Kwota do rozliczenia w złotych" value="${m.kwota ? fmt(m.kwota) : ''}" data-pierwsze><span aria-hidden="true">zł</span></label>
-      <p class="as-gdzie" id="prz-zakres">${zakres()}</p><div id="prz-blad">${blad()}</div>`;
+    if (ekran === 'kwota') return `${podkrok(1, 'Kwota')}<h3 class="as-tytul">Ile masz do rozliczenia za ${okres()}?</h3>
+      <div class="prz-uklad prz-uklad-kwota"><div class="prz-lewa"><label class="prz-kwota num"><input id="prz-kwota" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Kwota do rozliczenia w złotych" value="${m.kwota ? fmt(m.kwota) : ''}" data-pierwsze><span aria-hidden="true">zł</span></label>
+      <div class="prz-miara" id="prz-miara" aria-hidden="true"${m.maksymalna ? '' : ' hidden'}><i style="width:${miara(m.kwota)}%"></i></div><p class="as-gdzie" id="prz-zakres">${zakres()}</p><div id="prz-blad">${blad()}</div></div>
+      <p class="prz-suma"><b id="prz-dni">${m.robocze.size}</b><span>${dniPracy(m.robocze.size)}</span><small>Urlop i zwolnienia zaznaczysz na następnym ekranie.</small></p></div>`;
     const n = m.wolne.size;
-    return `<p class="as-podkrok">Ustaw · 2 z 2</p><h3 class="as-tytul">Czy były dni wolne?</h3>
-      <p>Zaznacz urlop i zwolnienia — nie będzie wtedy tras. Nie było? Idź dalej.</p>${kalendarz()}
-      <p class="as-gdzie" id="prz-ile" aria-live="polite">${n ? `Zaznaczone dni wolne: <b>${[...m.wolne].sort((a, b) => a - b).join(', ')}</b>` : 'Nie zaznaczono dni wolnych.'}</p>
+    return `${podkrok(1, 'Dni wolne')}<h3 class="as-tytul">Czy były dni wolne?</h3>
+      <p>Zaznacz urlop i zwolnienia — nie będzie wtedy tras. Nie było? Idź dalej.</p><div class="prz-uklad">${kalendarz()}<div class="prz-bok">
+      <p class="prz-suma" id="prz-ile" aria-live="polite"><b>${m.robocze.size}</b><span>${dniPracy(m.robocze.size)}</span><small>${n ? `Wolne: ${[...m.wolne].sort((a, b) => a - b).join(', ')}` : 'Nie zaznaczono dni wolnych.'}</small></p>
       ${seg('tryb', 'Tryb pracy', [['tydzien', 'Tydzień', m.tryb !== 'wieczory'], ['wieczory', 'Wieczory 16:30–22:00', m.tryb === 'wieczory']])}
-      ${seg('silnik', 'Silnik auta', [['1', 'powyżej 900 cm³', !!m.silnik], ['0', 'do 900 cm³', !m.silnik]])}<div id="prz-blad">${blad()}</div>`;
+      ${seg('silnik', 'Silnik auta', [['1', 'powyżej 900 cm³', !!m.silnik], ['0', 'do 900 cm³', !m.silnik]])}</div></div><div id="prz-blad">${blad()}</div>`;
   }
   const zakres = () => { const m = k.M(); return m.maksymalna ? `Od ${fmt(k.minKwota(), 0)} do ${fmt(m.maksymalna, 0)} zł przy ${m.robocze.size} dniach pracy.` : ''; };
-  const przyciski = () => ekran === 'kwota' ? `<button type="button" class="przycisk" data-zamknij>Zamknij</button><button type="button" class="przycisk glowny as-duzy" id="prz-dalej">Dalej</button>`
-    : `<button type="button" class="przycisk" id="prz-wstecz">${ik('i-lewo')}Wstecz</button><button type="button" class="przycisk glowny as-duzy" id="prz-dalej">Generuj dokumenty</button>`;
-  const html = () => `${k.naglowekArkusza('Rozliczenie · ' + okres())}<div class="asystent" id="przewodnik" data-ekran="${ekran}">${pasekKrokow(1)}<div class="as-karta">${tresc()}</div></div><div class="ark-dol lepki" id="prz-dol">${przyciski()}</div>`;
+  const dniPracy = n => n === 1 ? 'dzień pracy' : 'dni pracy';
+  const miara = kwota => { const m = k.M(); return m.maksymalna ? Math.max(0, Math.min(100, Math.round((kwota || 0) / m.maksymalna * 100))) : 0; };
+  /* pasek na dole karty: „Wstecz” po lewej, jeden duży przycisk po prawej — w tym samym miejscu, co w oknie podpisu; poza #prz-tresc, żeby odświeżenie treści w trakcie sprawdzania nie podmieniło klikniętego przycisku */
+  const przyciski = () => `<div class="as-akcja" id="prz-dol">${ekran === 'kwota' ? '' : `<button type="button" class="as-wstecz" id="prz-wstecz">${ik('i-lewo')}Wstecz</button>`}<span class="as-linki"></span><button type="button" class="przycisk glowny as-duzy" id="prz-dalej">${ekran === 'kwota' ? 'Dalej' : 'Generuj dokumenty'}</button></div>`;
+  const html = () => `${k.naglowekArkusza('Rozliczenie · ' + okres())}<div class="asystent" id="przewodnik" data-ekran="${ekran}">${pasekKrokow(1)}<div class="as-karta nowa"><div class="as-tresc" id="prz-tresc">${tresc()}</div>${przyciski()}</div></div>`;
 
   /** Otwiera kreator. Kwota wpisana już na pulpicie i poprawna → od razu drugi ekran (dni wolne); „Wstecz” wraca do kwoty. */
   function otworz(od) {
     const m = k.M(); pokazBlad = false;
     ekran = od || (m.kwota > 0 && !m.bladParametrow ? 'dni' : 'kwota');
-    k.otworzArkusz(html());
+    k.otworzArkusz(html(), null, { szeroki: true, prowadzi: true });
   }
   function przejdz(nowy) { ekran = nowy; pokazBlad = false; k.zmienArkusz(html()); }
   /** Po każdej zmianie parametrów (także z pulpitu): zakres kwoty, komunikat, a na ekranie dni — kalendarz i przełączniki; fokus zostaje na klikniętym przycisku. */
   function odswiez() {
     if (!aktywny() || k.M().stan !== 'plan') return;
-    if (ekran === 'kwota') { const z = $('#prz-zakres', arkTresc), b = $('#prz-blad', arkTresc); if (z) z.textContent = zakres(); if (b) b.innerHTML = blad(); return; }
+    if (ekran === 'kwota') { const z = $('#prz-zakres', arkTresc), b = $('#prz-blad', arkTresc); const p = $('#prz-miara', arkTresc); if (p) p.hidden = !k.M().maksymalna; if (z) z.textContent = zakres(); if (b) b.innerHTML = blad(); return; }
     const f = document.activeElement, znak = f && ['data-prz-dzien', 'data-prz-tryb', 'data-prz-silnik'].filter(a => f.hasAttribute(a)).map(a => `[${a}="${f.getAttribute(a)}"]`)[0];
-    $('#przewodnik .as-karta', arkTresc).innerHTML = tresc();
+    $('#prz-tresc', arkTresc).innerHTML = tresc();
     const wroc = znak && $(znak, arkTresc); if (wroc) wroc.focus({ preventScroll: true });
   }
   async function dalej() {
@@ -73,6 +78,7 @@ export function zainstalujPrzewodnik(k) {
     else if (b.dataset.przTryb) k.przelaczTryb(b.dataset.przTryb).then(odswiez);
     else if (b.dataset.przSilnik) { k.ustawSilnik(b.dataset.przSilnik === '1'); odswiez(); }
   });
+  arkTresc.addEventListener('input', e => { if (e.target.id === 'prz-kwota') { const p = $('#prz-miara i', arkTresc); if (p) p.style.width = miara(k.parsujKwote(e.target.value)) + '%'; } });      // pasek pokazuje, jaka to część tego, co da się rozliczyć w miesiącu
   arkTresc.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'prz-kwota') { e.preventDefault(); dalej(); } });
   return { otworz, odswiez, aktywny };
 }

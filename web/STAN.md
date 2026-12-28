@@ -714,3 +714,11 @@ Część backend / silnik / program / CI — zrobiona (każdy pakiet z recenzją
 - Poprawka autopilota: przygotowana wiadomość NIE oznacza już „wysłane”; status i zgłoszenie do administratora po „Wiadomość wysłana” (magUst 'wiad-RRRR-MM').
 - Poprawka: podpisane pliki z poprzednich miesięcy w folderze głównym „delegacje” podpinały się do nowego miesiąca (zInnegoMiesiaca).
 - Chmurka „Szybka instrukcja” tylko w widoku „wszystkie kroki naraz” (w asystencie karta mówi to samo).
+- Druga runda tego samego dnia (uwagi właściciela: nie widać okna o folderze na pulpicie; po wyborze sposobu podpisu karta pytała o niego drugi raz; dopracować graficznie):
+  • ekran folderu z rysunkiem okna Windows (js/przewodnik_rysunki.js) i sprawdzaniem przy każdym otwarciu (podpis.js: wznowFolder, uzupelnijFolder, folderZniknal; folder.js: saDelegacje, usunNietkniety);
+  • „Pracuj bez folderu” (pmt-ui-bez-folderu) i powrót „Wolę folder”; „Zmień folder” porzuca stare miejsce dopiero po wskazaniu nowego;
+  • przełącznik gov.pl/Odręcznie usunięty, wszędzie „Wstecz” (podpis.js: wroc); podpis odręczny ma dwa ekrany jak gov.pl (druk-RRRR-MM);
+  • tura gov.pl trzyma się swoich plików (poGov = { nr, dok }): pierwszy wczytany plik z pięciu przerzucał kartę na „Otwórz gov.pl” z następną turą;
+  • jeden szkielet okna (.arkusz.prowadzi, podkrok, .as-akcja) także dla kwoty, dni wolnych i sprawdzenia danych;
+  • chmurka „Szybka instrukcja” już nigdy w asystencie (także bez autopilota); usunięty martwy wariant „folderowy”.
+  Testy: folder_sprawdzanie_app (nowy), zaktualizowane folder, folder_reczny, asystent_pobieranie, asystent_telefon, pobrane, chmurka, autopilot.

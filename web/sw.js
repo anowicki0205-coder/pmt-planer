@@ -1,6 +1,6 @@
 // PMT Planer (web) — service worker: aplikacja działa bez internetu po pierwszym uruchomieniu.
 // Plik sw.js jest GENEROWANY (narzedzia/zbuduj_sw.py): lista plików i wersja wynikają z zawartości katalogu.
-const WERSJA = 'be8a35404cd3';
+const WERSJA = '288fdb3fd3a0';
 const CACHE = 'pmt-web-' + WERSJA;
 const PLIKI = [
  "./",
@@ -42,6 +42,8 @@ const PLIKI = [
  "./js/pomoc.js",
  "./js/przegladarka.js",
  "./js/przeniesienie.js",
+ "./js/przewodnik.js",
+ "./js/przewodnik_rysunki.js",
  "./js/rozmowa.js",
  "./js/sejf.js",
  "./js/silnik.js",
@@ -86,7 +88,7 @@ const PLIKI = [
 ];
 const SKROTY = {
  "./css/admin.css": "2bab1cf6d622f1f5",
- "./css/aplikacja.css": "29bd013353d09307",
+ "./css/aplikacja.css": "9fe4fbbffe1dd293",
  "./css/chmurka.css": "419d31dff0bf92c5",
  "./css/holo.css": "ac59707a2cd47da3",
  "./css/rozmowa.css": "b4fc8d08abe599af",
@@ -96,17 +98,17 @@ const SKROTY = {
  "./ikony/logo-128.webp": "b6d1105a5f46f0b2",
  "./ikony/logo-192.png": "6f1af7c8a362f1aa",
  "./ikony/logo-512.png": "d14d554fd2207fee",
- "./index.html": "909cd3bd6b32516f",
+ "./index.html": "660aa330a34bfce8",
  "./js/admin.js": "406f989b4eeedbb8",
  "./js/admin_kontrola.js": "b25c6fc36463047a",
  "./js/adres.js": "810fcdd2ef8c6172",
- "./js/aplikacja.js": "12982da499d851b4",
- "./js/chmurka.js": "7dc5678bdff936bf",
- "./js/delegacyjai.js": "71bd21824f5137bf",
+ "./js/aplikacja.js": "fcbb8258d57b6b93",
+ "./js/chmurka.js": "c770edca736897f4",
+ "./js/delegacyjai.js": "ad2f5b3afed3aaaf",
  "./js/dokument_atrapa.js": "dd6c781d71e04fc8",
  "./js/dostep.js": "1c782ad879db2e3d",
  "./js/dzwiek.js": "0438d8855ca0e7db",
- "./js/folder.js": "b706cb1ab7b81f8c",
+ "./js/folder.js": "189ef687974457e4",
  "./js/holo.js": "4b00c731f8edbf89",
  "./js/karuzela.js": "d64507d7e8c41a91",
  "./js/krypto_js.js": "d5adbfd578434c89",
@@ -118,11 +120,13 @@ const SKROTY = {
  "./js/pdf_z_obrazow.js": "39773fe1ec99ee2d",
  "./js/pliki.js": "631ce377322eca94",
  "./js/poczta.js": "08cd8a11e66f3dd7",
- "./js/podpis.js": "3c8fe842e4ce8d13",
+ "./js/podpis.js": "65b2712f68485ab5",
  "./js/podpis_reczny.js": "75b5c8212f2f2896",
  "./js/pomoc.js": "14a7187c8781a211",
  "./js/przegladarka.js": "971e41505fe6bad4",
  "./js/przeniesienie.js": "6a373490ec3038b5",
+ "./js/przewodnik.js": "28b2bc3370662e03",
+ "./js/przewodnik_rysunki.js": "35a1f0556dc07f34",
  "./js/rozmowa.js": "425d6364658c514a",
  "./js/sejf.js": "c9969d31c10a7ed6",
  "./js/silnik.js": "24dffcabc4f5282c",
@@ -164,7 +168,7 @@ const SKROTY = {
  "./vendor/pyodide/pyodide.mjs": "23213d27e9dacbda",
  "./vendor/pyodide/python_stdlib.zip": "4298b6ee445cb724",
  "./vendor/qr/qrcode.mjs": "86e07bd03bcfd50b",
- "./": "909cd3bd6b32516f"
+ "./": "660aa330a34bfce8"
 };
 /* Poprzednie pamięci z mapą skrótów (zapisaną na końcu udanej instalacji): plik o tym samym skrócie jest identyczny, więc można go skopiować. */
 async function pamieciPoprzednie() {

@@ -16,7 +16,9 @@ import { zbudujEml, wczytajSposobWysylki, wybierzSposobWysylki, STOPKA_TEKST } f
 import { dzwiek } from './dzwiek.js';
 import { wczytajKlienta, pobierzKod, wymienKod, utworzSzkic, wyslijSzkic, komunikatBledu } from './outlook.js';
 import { karuzela } from './karuzela.js';
-import { obslugiwany as folderMozliwy, wczytajFolder, zapamietajFolder, zapomnijFolder, wskazFolder, zgoda as zgodaFolderu, podfolder, korzenDelegacji, NAZWA_FOLDERU, zapiszPlik, wypisz as wypiszFolder } from './folder.js';
+import { pasekKrokow, podkrok } from './przewodnik.js';
+import { rysunekOknaFolderu, rysunekZgody, rysunekPodpisu, kafelkiDokumentow } from './przewodnik_rysunki.js';
+import { obslugiwany as folderObslugiwany, saDelegacje, usunNietkniety, wczytajFolder, zapamietajFolder, wskazFolder, zgoda as zgodaFolderu, podfolder, korzenDelegacji, NAZWA_FOLDERU, zapiszPlik, wypisz as wypiszFolder } from './folder.js';
 import { atrapaHtml, daneDelegacji, daneRozliczenia } from './dokument_atrapa.js';
 import { ocenPodpisElektroniczny, podpisyWPdf, czasPl, xadesDotyczy } from './weryfikacja.js';
 import { stronyZeSkanu, szukajPodpisu, strefaPodpisu, obrazyZPdf } from './podpis_reczny.js';
@@ -54,7 +56,11 @@ export function zainstalujPodpis(k) {
   /* Dwa wyglądy okna: ASYSTENT (domyślny w każdej przeglądarce: jedna rzecz do zrobienia naraz) i KLASYCZNY (wszystkie cztery kroki naraz — dla kogoś, kto woli widzieć całość; przełącznik na dole asystenta
      i okna klasycznego, wybór pamiętany na urządzeniu). Przeglądarki z dostępem do folderów (Chrome, Edge na komputerze) mają zawsze asystenta — klasycznego okna tam nie ma. */
   let widokPodpisu = (() => { try { return localStorage.getItem('pmt-ui-widok-podpisu') === 'klasyczny' ? 'klasyczny' : 'asystent'; } catch (e) { return 'asystent'; } })();
-  const uzywaAsystenta = () => folderMozliwy() || widokPodpisu !== 'klasyczny';
+  /* „Pracuj bez folderu” (np. firmowy komputer blokuje wybór folderu): dokumenty idą wtedy przez „Pobrane”, jak w Firefoksie. Wybór pamiętany na urządzeniu, cofany w „Więcej opcji”. */
+  const KLUCZ_BEZ_FOLDERU = 'pmt-ui-bez-folderu';
+  let bezFolderu = (() => { try { return localStorage.getItem(KLUCZ_BEZ_FOLDERU) === '1'; } catch (e) { return false; } })();
+  const folderMozliwy = () => folderObslugiwany() && !bezFolderu;
+  const uzywaAsystenta = () => folderObslugiwany() || widokPodpisu !== 'klasyczny';
   const ustawWidokPodpisu = w => { widokPodpisu = w === 'klasyczny' ? 'klasyczny' : 'asystent'; try { localStorage.setItem('pmt-ui-widok-podpisu', widokPodpisu); } catch (e) { /* bez pamięci przeglądarki wybór obowiązuje do zamknięcia okna */ } pokaz('glowny'); };
 
   /* ---------------------------------- pomocnicze ---------------------------------- */
@@ -152,7 +158,7 @@ export function zainstalujPodpis(k) {
   function zatrzymajKaruzele() { if (kar) { kar.zniszcz(); kar = null; } }
   /** Po wstawieniu widoku do okna: uruchamia karuzelę (tylko w widoku 3D i nie w powiększonym podglądzie). */
   function uruchomKaruzele() {
-    zatrzymajKaruzele(); const scena = $('#k3-scena', arkTresc), pier = $('#k3-pier', arkTresc); if (!scena || !pier) return;
+    zatrzymajKaruzele(); const scena = $('#k3-scena', arkTresc), pier = $('#k3-pier', arkTresc); if (!scena || !pier || scena.closest('details:not([open])')) return;      // zwinięte dokumenty: karuzela ruszy po rozwinięciu (nie ma jeszcze rozmiaru)
     kar = karuzela(scena, pier, { W: 232, H: 372, start: przodI, zycie: ruchDozwolony(), auto: () => ruchDozwolony() && !document.hidden && podgladI === null && !scena.matches(':hover') && !scena.contains(document.activeElement),
       onWybor: i => otworzPodglad(i), onZmiana: i => { przodI = i; const n = $('#k3-nazwa', arkTresc); if (n) n.textContent = nazwaPrzodu(); [...arkTresc.querySelectorAll('.k3-kropka')].forEach((b, j) => b.classList.toggle('akt', j === i)); } });
   }
@@ -216,10 +222,12 @@ export function zainstalujPodpis(k) {
   /** Otwarcie poczty. Test może przechwycić adres (okno __testy), bo przeglądarka bez zainstalowanego programu pocztowego nic z mailto: nie robi. */
   const otworzMailto = u => { if (window.__testy && typeof window.__przechwycMailto === 'function') { window.__przechwycMailto(u); return; } try { location.href = u; } catch (e) { /* bez programu pocztowego — jest odnośnik w komunikacie */ } };
   const NAZWA_METODY = { outlook: 'wysyłka z Twojej poczty (Microsoft)', folder: 'wiadomość w folderze „delegacje”', plik: 'plik wiadomości .eml', pulpit: 'zapis na pulpicie (.eml)', poczta: 'samo otwarcie poczty — paczkę dołączysz sam' };
-  const przyciskWyslij = () => mozeWyslac() ? `${dostepneMetody().length > 1 ? `<span class="wyslij-sposob">Sposób: <b>${NAZWA_METODY[metodaWysylki()]}</b></span>` : ''}<button type="button" class="przycisk glowny" data-akcja="wyslij" data-metoda="${metodaWysylki()}">${ik('i-wyslij')}Wyślij</button>${dostepneMetody().length > 1 ? `<button type="button" class="przycisk maly" data-akcja="zmien-poczte">Zmień sposób</button>` : ''}`
+  const przyciskWyslij = () => wiadomoscGotowa() ? `<button type="button" class="przycisk glowny" data-akcja="potwierdz-wyslanie">${ik('i-ok')}Wiadomość wysłana</button><button type="button" class="przycisk maly" data-akcja="wyslij" data-metoda="${metodaWysylki()}">Przygotuj wiadomość jeszcze raz</button>`
+    : mozeWyslac() ? `${dostepneMetody().length > 1 ? `<span class="wyslij-sposob">Sposób: <b>${NAZWA_METODY[metodaWysylki()]}</b></span>` : ''}<button type="button" class="przycisk glowny" data-akcja="wyslij" data-metoda="${metodaWysylki()}">${ik('i-wyslij')}Wyślij</button>${dostepneMetody().length > 1 ? `<button type="button" class="przycisk maly" data-akcja="zmien-poczte">Zmień sposób</button>` : ''}`
     : `<button type="button" class="przycisk glowny" disabled aria-disabled="true">${ik(wyslane() ? 'i-ok' : 'i-wyslij')}${wyslane() ? 'Wysłano' : 'Wyślij'}</button>`;
   const opisWyslij = () => !wszystkoPodpisane() ? 'Odblokuje się, gdy wgrasz i sprawdzę wszystkie podpisane dokumenty.'
     : wyslane() ? `Dokumenty wysłane${M().wyslaneKiedy ? ' ' + dataPl(M().wyslaneKiedy) : ''}. Gdyby wiadomość nie wyszła z poczty, „Cofnij wysłanie” na pulpicie przywraca stan sprzed wysyłki.`
+    : wiadomoscGotowa() ? 'Wiadomość jest przygotowana. Wyślij ją z poczty, a potem kliknij „Wiadomość wysłana” — wtedy zamknę miesiąc.'
     : zablokowana() ? esc(daneWysylki.komunikat) + przyciskHasla(daneWysylki)
     : `Wszystkie dokumenty sprawdzone. „Wyślij” zrobi z nich zahasłowaną paczkę i ${({ outlook: 'wyśle ją z Twojej poczty firmowej (Microsoft) do odbiorcy — zalogujesz się w małym oknie, a wiadomość zostanie w Twoich „Wysłanych”', folder: 'zapisze w folderze „delegacje” gotową wiadomość (adres, temat, treść i paczka w jednym pliku .eml) — klikniesz ją dwukrotnie, a otworzy się poczta i zostanie tylko kliknąć „Wyślij”', plik: matchMedia('(pointer:coarse)').matches ? 'otworzy pocztę z gotową wiadomością (paczkę dołączysz z folderu Pobrane)' : 'przygotuje gotową wiadomość (adres, temat, treść i paczka w jednym pliku .eml) — otworzy się w Twojej poczcie i zostanie tylko kliknąć „Wyślij”', pulpit: 'zapisze na pulpicie ikonę gotowej wiadomości (adres, temat, treść i paczka w jednym pliku) — klikniesz ją dwukrotnie, a otworzy się poczta ze wszystkim', poczta: 'otworzy Twój program pocztowy z adresem, tematem i treścią (paczkę zapisze w folderze Pobrane, do dołączenia)' })[metodaWysylki()] || 'przygotuje wiadomość'}.`;      // adres odbiorcy zna tylko administrator — użytkownikowi się go nie pokazuje (trafia tylko do pola „Do” gotowej wiadomości)
   function wczytajDane() { if (daneWysylki !== undefined || pobieranieDanych) return; pobieranieDanych = true; hasloDoPaczki().then(o => { daneWysylki = o; daneWysylkiTs = Date.now(); }).finally(() => { pobieranieDanych = false; odswiezWidok(); }); }
@@ -227,7 +235,7 @@ export function zainstalujPodpis(k) {
   /* stan: 'start' (sprawdzam) | 'bez-folderu' | 'gotowy' (folder wskazany, dokumenty tego miesiąca jeszcze nie zapisane) | 'zapisany' (dokumenty w folderze, folder jest obserwowany) | 'zgoda' (przeglądarka chce
      ponownej zgody — jedno kliknięcie) | 'blad'. Zapamiętane w pamięci miesiąca (magUst 'folder-…'): odciski plików zapisanych przez aplikację (baza) i już wczytanych (przetworzone) — dzięki temu ani oryginały, ani
      ponownie otwarte okno niczego nie wczytują drugi raz. */
-  const fol = { sluchacze: false, uchwyt: null, korzen: null, miesiac: null, stan: 'start', blad: '', ostatnio: 0, wykryto: 0, timer: 0, zajety: false, widziane: new Map() };
+  const fol = { raport: '', sluchacze: false, uchwyt: null, korzen: null, miesiac: null, stan: 'start', blad: '', ostatnio: 0, wykryto: 0, timer: 0, zajety: false, widziane: new Map() };
   const kluczFolderu = () => 'folder-' + magMiesiace.klucz(M().rok, M().mies);
   const stanFolderu = () => Object.assign({ zapisano: false, baza: {}, przetworzone: [] }, magUst.daj(kluczFolderu(), null) || {});
   const zapiszStanFolderu = st => magUst.ustaw(kluczFolderu(), st);
@@ -243,15 +251,15 @@ export function zainstalujPodpis(k) {
        który aplikacja obserwuje (prośba właściciela 2.12). Skutek uboczny: do tego folderu trafiają WSZYSTKIE pliki pobierane z przeglądarki — mówi o tym ostatnia linijka. Znika po „Ukryj” i po pierwszym wczytanym pliku. */
     const pr = przegladarka(), nazwa = esc((fol.korzen || { name: NAZWA_FOLDERU }).name);
     const sciezka = pr === 'edge' ? 'Edge: <b>⋯ → Ustawienia → Pobrane → „Lokalizacja” → Zmień</b>' : pr === 'chrome' ? 'Chrome: <b>⋮ → Ustawienia → Pobrane → „Lokalizacja” → Zmień</b>' : 'W ustawieniach przeglądarki: sekcja <b>Pobieranie</b> → miejsce zapisu';
-    return `<div class="kk-pobrane" id="kk-pobrane-rada"><span><b>Po podpisaniu:</b> kliknij „Wczytaj podpisane pliki z „Pobrane””. <b>Bez żadnego klikania</b> będzie, gdy jednorazowo ustawisz w przeglądarce folder pobierania na „${nazwa}” — wtedy podpisane pliki z gov.pl wpadną tam same, a ja od razu je wczytam i sprawdzę. ${sciezka}.</span>
-      <span class="kk-pobrane-uwaga">Uwaga: wszystkie pobierane pliki będą wtedy trafiać do tego folderu (firma może blokować zmianę). Nie chcesz zmieniać? Zostaje „Wczytaj z Pobrane” albo przeciągnięcie plików na to okno.</span>
+    return `<div class="kk-pobrane" id="kk-pobrane-rada"><span><b>Po podpisaniu:</b> kliknij „Wczytaj podpisane pliki”. <b>Bez żadnego klikania</b> będzie, gdy jednorazowo ustawisz w przeglądarce folder pobierania na „${nazwa}” — wtedy podpisane pliki z gov.pl wpadną tam same, a ja od razu je wczytam i sprawdzę. ${sciezka}.</span>
+      <span class="kk-pobrane-uwaga">Uwaga: wszystkie pobierane pliki będą wtedy trafiać do tego folderu (firma może blokować zmianę). Nie chcesz zmieniać? Zostaje „Wczytaj podpisane pliki” albo przeciągnięcie plików na to okno.</span>
       <div class="kk-pobrane-dol"><button type="button" class="kk-link" data-akcja="pobrane-rada-ok">Ukryj</button></div></div>`;
   }
   function odswiezFolder() { if (widok !== 'glowny') return; odswiezPobieranie(); }
   /** Przy otwarciu okna: wczytuje zapamiętany folder i sprawdza, czy przeglądarka pamięta zgodę; jeśli dokumenty już są w folderze, zaczyna go obserwować. */
   async function inicjujFolder() {
     if (!folderMozliwy()) return;
-    clearInterval(fol.timer); fol.timer = 0; fol.uchwyt = null; fol.korzen = null; fol.miesiac = null; fol.blad = ''; fol.stan = 'start'; fol.widziane = new Map(); fol.wykryto = 0; fol.ostatnio = 0;
+    clearInterval(fol.timer); fol.timer = 0; fol.uchwyt = null; fol.korzen = null; fol.miesiac = null; fol.blad = ''; fol.raport = ''; fol.stan = 'start'; fol.widziane = new Map(); fol.wykryto = 0; fol.ostatnio = 0;
     const uchwyt = await wczytajFolder();
     if (!uchwyt) { fol.stan = 'bez-folderu'; return odswiezFolder(); }
     fol.uchwyt = uchwyt; await wznowFolder(false);
@@ -261,36 +269,65 @@ export function zainstalujPodpis(k) {
     const z = await zgodaFolderu(fol.uchwyt, zadaj);
     if (z !== 'granted') { fol.stan = z === 'denied' && zadaj ? 'blad' : 'zgoda'; if (fol.stan === 'blad') fol.blad = 'Brak zgody na dostęp do folderu.'; return odswiezFolder(); }
     try {
+      const stary = await saDelegacje(fol.uchwyt), nazwaU = fol.uchwyt.name;      // rzuca NotFoundError, gdy zapamiętanego folderu już nie ma
       fol.korzen = await korzenDelegacji(fol.uchwyt);      // „delegacje”: wskazany folder albo nowy w jego środku
-      if (!stanFolderu().zapisano) { fol.stan = 'gotowy'; odswiezFolder(); return zapiszDokumentyWFolderze(false); }      // dokumenty tego miesiąca jeszcze nie leżą w folderze: zapisuję je od razu
-      fol.miesiac = await podfolder(fol.korzen, nazwaPodfolderu()); fol.stan = 'zapisany'; zacznijObserwowac();
-    } catch (e) { fol.stan = 'blad'; fol.blad = 'Nie mogę otworzyć folderu „' + NAZWA_FOLDERU + '” (' + String((e && e.message) || e).slice(0, 100) + ').'; }
+      const skad = stary === 'sam' ? `Folder „${nazwaU}” jest na miejscu` : stary === 'w-srodku' ? `Folder „${NAZWA_FOLDERU}” jest na miejscu (w „${nazwaU}”)` : `Utworzyłem folder „${NAZWA_FOLDERU}” w „${nazwaU}”`;
+      if (!stanFolderu().zapisano) { fol.stan = 'gotowy'; odswiezFolder(); return zapiszDokumentyWFolderze(false, skad); }      // dokumenty tego miesiąca jeszcze nie leżą w folderze: zapisuję je od razu
+      fol.miesiac = await podfolder(fol.korzen, nazwaPodfolderu());
+      const dopisane = await uzupelnijFolder(); fol.raport = dopisane && !stary ? `${skad} — zapisałem w nim ${dopisane} ${liczba(dopisane, 'dokument', 'dokumenty', 'dokumentów')} („${nazwaPodfolderu()}”).` : dopisane ? `${skad}, ale brakowało w nim dokumentów — zapisałem je jeszcze raz (${dopisane}).` : `${skad} — sprawdziłem, dokumenty czekają w „${nazwaPodfolderu()}”.`;
+      fol.stan = 'zapisany'; zacznijObserwowac();
+    } catch (e) { if (zniknal(e)) return folderZniknal(); fol.stan = 'blad'; fol.blad = 'Nie mogę otworzyć folderu „' + NAZWA_FOLDERU + '” (' + String((e && e.message) || e).slice(0, 100) + ').'; }
     odswiezFolder();
   }
-  async function wskazFolderRoboczy() {
+  const zniknal = e => !!e && e.name === 'NotFoundError';
+  /** Zapamiętany folder usunięto, przeniesiono albo zmieniono mu nazwę: wracamy do ekranu „Przygotuj folder” z wyjaśnieniem. Zapamiętanego uchwytu nie kasuję — gdy folder wróci (np. z Kosza), zadziała sam. */
+  function folderZniknal() {
+    clearInterval(fol.timer); fol.timer = 0; fol.blad = `Nie widzę już folderu „${fol.uchwyt ? fol.uchwyt.name : NAZWA_FOLDERU}” — mógł zostać usunięty, przeniesiony albo ma inną nazwę. Załóż go jeszcze raz albo wskaż, gdzie teraz jest.`;
+    fol.stan = 'bez-folderu'; fol.korzen = null; fol.miesiac = null; odswiezFolder();
+  }
+  /** Czy w podfolderze miesiąca są wszystkie dokumenty, które jeszcze trzeba podpisać, i rozliczenie; brakujące (ktoś wyczyścił folder) zapisuje od nowa. Zwraca, ile dopisano. */
+  async function uzupelnijFolder() {
+    const sa = new Set((await wypiszFolder(fol.miesiac)).map(f => f.nazwa)), st = stanFolderu(); let ile = 0;
+    for (const { d, bajty } of await oryginaly()) {
+      const nazwa = bezOgonkow(d.nazwa); if (sa.has(nazwa) || (!d.rozliczenie && M().podpisane[d.i])) continue;
+      const odc = await zapiszPlik(fol.miesiac, nazwa, bajty); st.baza[nazwa] = `${odc.nazwa}|${odc.rozmiar}|${odc.zmiana}`; ile++;
+    }
+    if (ile) zapiszStanFolderu(st); return ile;
+  }
+  /** „Pracuj bez folderu” i powrót do folderu: zmienia się cały sposób pracy z plikami, więc rysuję okno od nowa. */
+  function ustawBezFolderu(bez) {
+    bezFolderu = bez; try { if (bez) localStorage.setItem(KLUCZ_BEZ_FOLDERU, '1'); else localStorage.removeItem(KLUCZ_BEZ_FOLDERU); } catch (e) { /* bez pamięci przeglądarki wybór obowiązuje do zamknięcia karty */ }
+    clearInterval(fol.timer); fol.timer = 0; fol.blad = ''; if (bez) magUst.ustaw(kluczPobrane(), []);      // „pobrane” znaczyło dotąd: zapisane w folderze — do „Pobrane” nic jeszcze nie trafiło
+    pokaz('glowny');
+    if (bez) przyjmijRozliczenie().then(odswiezWidok).catch(e => console.error('rozliczenie', e)); else inicjujFolder();
+  }
+  async function wskazFolderRoboczy(zmiana = false) {
     fol.blad = '';
     try {
-      const u = await wskazFolder(); if (!u) return;      // użytkownik zrezygnował
-      await zapamietajFolder(u); fol.uchwyt = u; await wznowFolder(true);
+      const u = await wskazFolder(); if (!u && zmiana) return; if (!u) { fol.blad = 'Okno zamknięto bez wybranego folderu. Spróbuj jeszcze raz — kliknij „Wskaż folder”.'; return odswiezFolder(); }      // użytkownik zrezygnował
+      if (zmiana) { clearInterval(fol.timer); fol.timer = 0; zapiszStanFolderu(Object.assign(stanFolderu(), { zapisano: false, baza: {} })); }      // nowe miejsce: dokumenty tego miesiąca zapiszą się tam od nowa (pliki już wczytane nie wczytają się drugi raz)
+      await zapamietajFolder(u); fol.uchwyt = u; fol.korzen = null; fol.miesiac = null; await wznowFolder(true);
     } catch (e) {
       fol.blad = e && (e.name === 'SecurityError' || /system|blocked|zablok/i.test(String(e.message))) ? 'Przeglądarka nie pozwala wskazać samego Pulpitu ani Dokumentów. W oknie wyboru kliknij „Nowy folder”, nazwij go „delegacje” i wskaż go.' : 'Nie udało się wskazać folderu: ' + String((e && e.message) || e).slice(0, 100);
       odswiezFolder();
     }
   }
   /** Zapisuje oryginały wszystkich dokumentów w podfolderze miesiąca i zaczyna obserwować folder. Rozliczenie wydatków (podpisu nie wymaga) od razu wchodzi do aplikacji jako przyjęte. */
-  async function zapiszDokumentyWFolderze(zadaj = true) {
+  async function zapiszDokumentyWFolderze(zadaj = true, skad = '') {
     fol.blad = '';
     try {
       if ((await zgodaFolderu(fol.uchwyt, zadaj)) !== 'granted') { fol.stan = 'zgoda'; return odswiezFolder(); }
       const o = await oryginaly(); if (!o.length) { if (zadaj) pokazToast('Nie znalazłem dokumentów — wygeneruj je ponownie'); return; }
       fol.korzen = fol.korzen || await korzenDelegacji(fol.uchwyt); fol.miesiac = await podfolder(fol.korzen, nazwaPodfolderu());
-      zaznaczOd(); const st = stanFolderu(); st.zapisano = true;
+      zaznaczOd(); const st = stanFolderu(), nowe = new Set(o.map(x => bezOgonkow(x.d.nazwa))); st.zapisano = true;
+      for (const [nazwa, odc] of Object.entries(st.stare || {})) if (!nowe.has(nazwa)) await usunNietkniety(fol.miesiac, nazwa, odc);      // dokumenty z poprzedniego generowania, których teraz nie ma (nietknięte pliki aplikacji): żeby nikt nie podpisał nieaktualnego
+      delete st.stare;
       for (const x of o) { const nazwa = bezOgonkow(x.d.nazwa), odc = await zapiszPlik(fol.miesiac, nazwa, x.bajty); st.baza[nazwa] = `${odc.nazwa}|${odc.rozmiar}|${odc.zmiana}`; }
-      zapiszStanFolderu(st); oznaczPobrane(o.map(x => x.d.i)); fol.stan = 'zapisany'; fol.widziane = new Map(); zacznijObserwowac();
+      zapiszStanFolderu(st); oznaczPobrane(o.map(x => x.d.i)); fol.raport = `${skad || `Folder „${fol.korzen.name}” jest na miejscu`} — zapisałem w nim ${o.length} ${liczba(o.length, 'dokument', 'dokumenty', 'dokumentów')} („${nazwaPodfolderu()}”).`; fol.stan = 'zapisany'; fol.widziane = new Map(); zacznijObserwowac();
       pokazToast(`Zapisano ${o.length} ${liczba(o.length, 'dokument', 'dokumenty', 'dokumentów')} w folderze „${fol.korzen.name}” › „${nazwaPodfolderu()}”`);
       odswiezFolder();
       await przyjmijRozliczenie();
-    } catch (e) { console.error('zapis w folderze', e); fol.stan = 'blad'; fol.blad = 'Nie udało się zapisać dokumentów w folderze: ' + String((e && e.message) || e).slice(0, 100); odswiezFolder(); }
+    } catch (e) { if (zniknal(e)) return folderZniknal(); console.error('zapis w folderze', e); fol.stan = 'blad'; fol.blad = 'Nie udało się zapisać dokumentów w folderze: ' + String((e && e.message) || e).slice(0, 100); odswiezFolder(); }
   }
   /** Rozliczenie wydatków nie wymaga podpisu: aplikacja przyjmuje je sama (plik bez zmian), bez wgrywania i bez śladu na liście „dopasowanych plików”. */
   async function przyjmijRozliczenie() {
@@ -299,14 +336,19 @@ export function zainstalujPodpis(k) {
     const plik = new File([b], bezOgonkow(d.nazwa), { type: 'application/pdf' });
     await przyjmij([plik]); wgrane = wgrane.filter(w => w.plik !== plik); pokazWyniki();
   }
-  async function zmienFolderRoboczy() {
-    clearInterval(fol.timer); fol.timer = 0; await zapomnijFolder();
-    zapiszStanFolderu(Object.assign(stanFolderu(), { zapisano: false, baza: {} }));      // nowe miejsce: dokumenty tego miesiąca zapiszą się tam od nowa (pliki już wczytane nie wczytają się drugi raz)
-    fol.uchwyt = null; fol.korzen = null; fol.miesiac = null; fol.stan = 'bez-folderu'; fol.blad = ''; odswiezFolder(); await wskazFolderRoboczy();
-  }
+  /** „Zmień folder”: najpierw okno wyboru, a dopiero po wskazaniu nowego miejsca porzucam stare (zamknięcie okna bez wyboru niczego nie psuje). */
+  const zmienFolderRoboczy = () => wskazFolderRoboczy(true);
   function zacznijObserwowac() {
     clearInterval(fol.timer); fol.timer = setInterval(odczytajFolder, 2500); odczytajFolder();
     if (!fol.sluchacze) { fol.sluchacze = true; const odrazu = () => { if (fol.stan === 'zapisany' && !document.hidden) odczytajFolder(); }; document.addEventListener('visibilitychange', odrazu); window.addEventListener('focus', odrazu); }      // wracasz z gov.pl na kartę aplikacji — pliki wczytują się od razu, bez czekania na kolejny obrót
+  }
+  /** Plik w folderze głównym „delegacje” z innego miesiąca (gdy przeglądarka pobiera prosto tam, podpisane pliki z poprzednich miesięcy zostają obok nowych): inny miesiąc w nazwie albo zapisany, zanim powstały
+   *  dokumenty tego miesiąca. Bez tego nowy miesiąc zaczynał się od podpiętych starych podpisów „do sprawdzenia”. */
+  function zInnegoMiesiaca(f) {
+    if (f.zr !== 'k') return f.zmiana < odKiedy();      // w podfolderze miesiąca: podpisane pliki z poprzedniego generowania tego samego miesiąca
+    const m = /_([a-z]+)_(\d{4})r/i.exec(bezOgonkow(f.nazwa)), nazwy = k.MIES.map(x => bezOgonkow(x).toLowerCase());
+    if (m && nazwy.includes(m[1].toLowerCase())) return m[1].toLowerCase() !== nazwy[M().mies - 1] || Number(m[2]) !== M().rok;
+    return f.zmiana < odKiedy();
   }
   /** Jeden obrót obserwacji: nowy albo zmieniony plik (inny odcisk niż oryginały i już wczytane) trzeba zobaczyć w dwóch kolejnych odczytach i nie może być świeżo zapisany — wtedy idzie do zwykłego wgrywania
    *  (to samo, co „Wybierz pliki”: rozpoznanie dokumentu, sprawdzenie podpisu w tle). */
@@ -319,7 +361,7 @@ export function zainstalujPodpis(k) {
       const lista = [...(await wypiszFolder(fol.miesiac)).map(f => ({ ...f, zr: 'm' })), ...(fol.korzen ? (await wypiszFolder(fol.korzen)).map(f => ({ ...f, zr: 'k' })) : [])]; fol.ostatnio = Date.now();
       const st = stanFolderu(), znane = new Set([...Object.values(st.baza), ...st.przetworzone]), nowe = [];
       for (const f of lista) {
-        if (znane.has(f.odcisk)) continue;
+        if (znane.has(f.odcisk) || zInnegoMiesiaca(f)) continue;
         const wiek = Date.now() - f.zmiana, widzianyJuz = fol.widziane.get(f.zr + f.nazwa) === f.odcisk; fol.widziane.set(f.zr + f.nazwa, f.odcisk);
         if (!widzianyJuz && wiek < 4000) continue;      // świeży plik: poczekaj na drugi odczyt (czy zapis skończony); starszy niż 4 s (np. przeniesiony z Pobranych) — bierzemy od razu
         if (wiek < 1500) continue;
@@ -334,7 +376,7 @@ export function zainstalujPodpis(k) {
         const rada = $('#kk-pobrane-rada', arkTresc); if (rada) rada.remove();      // podpisane pliki już docierają — podpowiedź o lokalizacji pobierania niepotrzebna
       }
       const s = $('#kk-folder-stan', arkTresc); if (s) s.textContent = `Obserwuję folder · ostatnio sprawdziłem ${godz(fol.ostatnio)}${fol.wykryto ? ` · wczytane pliki: ${fol.wykryto}` : ''}`;
-    } catch (e) { fol.blad = 'Folder przestał odpowiadać (' + String((e && e.message) || e).slice(0, 80) + '). Wskaż go ponownie.'; fol.stan = 'blad'; clearInterval(fol.timer); fol.timer = 0; odswiezFolder(); }
+    } catch (e) { if (zniknal(e)) return folderZniknal(); fol.blad = 'Folder przestał odpowiadać (' + String((e && e.message) || e).slice(0, 80) + '). Wskaż go ponownie.'; fol.stan = 'blad'; clearInterval(fol.timer); fol.timer = 0; odswiezFolder(); }
     finally { fol.zajety = false; }
   }
   /** Lista dokumentów do pobrania w kroku „Podpisz”: każdy PDF osobno (przycisk obok nazwy); pobrane są oznaczone. Rozliczenie wydatków nie wymaga podpisu — jest na liście, bo trafia do paczki. */
@@ -347,21 +389,35 @@ export function zainstalujPodpis(k) {
     ? `<a class="przycisk glowny" id="otworz-gov" href="${k.URL_PODPIS}" target="_blank" rel="noopener">Otwórz gov.pl</a>`
     : `<button type="button" class="przycisk glowny" id="otworz-gov" disabled aria-disabled="true">Otwórz gov.pl</button>`}</span>${pobrane().size ? '' : '<small class="kk-podp" id="kk-gov-podp">„Otwórz gov.pl” odblokuje się po pobraniu dokumentów.</small>'}`;
   /* ---------------------------------- asystent podpisu (tryb z folderem: Chrome, Edge na komputerze) ---------------------------------- */
-  /* Laik ma widzieć JEDNĄ rzecz do zrobienia: pasek „Folder · Podpis · Wysyłka”, tytuł, kilka krótkich zdań, jeden duży przycisk i na żywo postęp. Stan wynika z tego, co aplikacja sama wykryła
-     (folder wskazany, dokumenty zapisane, ile podpisanych poleceń wczytano) — nic nie trzeba przełączać. Wszystko inne (odręcznie, ręczne wgrywanie, zmiana folderu, sposób wysyłki) jest pod
-     „Inne sposoby i szczegóły”. Bez folderu (telefon, Firefox, Safari) okno wygląda po staremu (widokKlasyczny). */
+  /* Laik ma widzieć JEDNĄ rzecz do zrobienia: pasek „Ustaw · Generuj · Podpisz · Wyślij”, tytuł, kilka krótkich zdań, jeden duży przycisk i na żywo postęp. Stan wynika z tego, co aplikacja sama wykryła
+     (folder wskazany, dokumenty zapisane, ile podpisanych poleceń wczytano) — nic nie trzeba przełączać. Wszystko inne (ręczne wgrywanie, zmiana folderu, sposób wysyłki) jest pod
+     „Inne sposoby i szczegóły”. Bez folderu (telefon, Firefox, Safari) karta jest ta sama, tylko pliki idą przez „Pobrane”. */
   const ileDoPodpisu = () => { const d = k.nazwyDok().filter(x => !x.rozliczenie), ok = d.filter(x => M().podpisane[x.i]).length; return { n: d.length, ok, czeka: d.filter(x => !M().podpisane[x.i]) }; };
-  /** Następna tura na gov.pl: do 5 jeszcze niepodpisanych poleceń — „delegacja_01, 02, 03” (nazwy plików do wybrania w oknie gov.pl). */
-  function nastepnaTura() {
-    const tura = ileDoPodpisu().czeka.slice(0, LIMIT_GOV), nazwy = tura.map((d, i) => { const m = /^delegacja_(\d+)/i.exec(d.nazwa); return m ? (i ? m[1] : 'delegacja_' + m[1]) : d.nazwa; });
-    return { ile: tura.length, tekst: nazwy.join(', ') };
+  /* Sposób podpisu: 'gov' (Profil Zaufany na gov.pl) albo 'reczny' (wydruk, podpis długopisem, skan). Od 28.12 (prośba właściciela) pytamy przy KAŻDYM uruchomieniu programu i w każdym miesiącu: wybór
+     obowiązuje do zamknięcia karty (sessionStorage — przeżywa odświeżenie i powrót z gov.pl), a poprzedni jest tylko podpowiedzią „ostatnio” na karcie. Zmienić go można zawsze przyciskiem „Wstecz” na karcie.
+     Oba sposoby kończą się tak samo: pliki trafiają do folderu „delegacje”, aplikacja je wczytuje i sprawdza. */
+  const SPOSOBY_PODPISU = ['gov', 'reczny'], KLUCZ_SPOSOBU = 'pmt-ui-sposob-podpisu';
+  const zPamieci = (magazyn, klucz) => { try { return window[magazyn].getItem(klucz) || ''; } catch (e) { return ''; } };
+  const ostatniSposob = () => { const v = zPamieci('localStorage', KLUCZ_SPOSOBU); return SPOSOBY_PODPISU.includes(v) ? v : ''; };
+  const miesiacKlucz = () => magMiesiace.klucz(M().rok, M().mies);
+  let wyborSposobu = zPamieci('sessionStorage', KLUCZ_SPOSOBU);      // „RRRR-MM:gov”
+  const sposobWybrany = () => { const [m, v] = wyborSposobu.split(':'); return m === miesiacKlucz() && SPOSOBY_PODPISU.includes(v) ? v : ''; };
+  const ustawSposobPodpisu = v => { if (!SPOSOBY_PODPISU.includes(v)) return; wyborSposobu = miesiacKlucz() + ':' + v; try { sessionStorage.setItem(KLUCZ_SPOSOBU, wyborSposobu); localStorage.setItem(KLUCZ_SPOSOBU, v); } catch (e) { /* bez pamięci przeglądarki wybór obowiązuje do zamknięcia karty */ } };
+  /** Do statystyk administratora: wybrany sposób, a bez wyboru w tym uruchomieniu — rozpoznany po wczytanych podpisach. */
+  const sposobPodpisuTeraz = () => sposobWybrany() || (!ileDoPodpisu().ok ? '' : Object.values(weryfikacje()).some(w => w && w.rodzaj === 'odreczny') ? 'reczny' : 'gov');
+  /* gov.pl przyjmuje najwyżej 5 plików naraz. poGov = tura, z którą użytkownik poszedł na gov.pl ({ nr, dok: numery dokumentów }): dopóki nie wrócą WSZYSTKIE jej podpisane pliki, karta czeka na nie
+     (podpisane pliki przychodzą pojedynczo — pierwszy z pięciu nie może przerzucić karty na „Otwórz gov.pl” z następną turą). „pliki”: nazwy do wybrania w oknie gov.pl, np. „delegacja_01, 02, 03”. */
+  function turaGov() {
+    const { n, czeka } = ileDoPodpisu(), z = Math.ceil(n / LIMIT_GOV), wToku = poGov ? czeka.filter(d => poGov.dok.includes(d.i)) : [], dok = wToku.length ? wToku : czeka.slice(0, LIMIT_GOV);
+    const pliki = dok.map((d, i) => { const m = /^delegacja_(\d+)/i.exec(d.nazwa); return m ? (i ? m[1] : 'delegacja_' + m[1]) : d.nazwa; }).join(', ');
+    return { nr: wToku.length ? poGov.nr : z - Math.ceil(czeka.length / LIMIT_GOV) + 1, z, dok: dok.map(d => d.i), pliki, wToku: wToku.length > 0 };
   }
-  /* Sposób podpisu: 'gov' (Profil Zaufany na gov.pl) albo 'reczny' (wydruk, podpis długopisem, skan). Zapamiętany na urządzeniu; gdy jeszcze nie wybrano, asystent pyta jednym ekranem z dwiema kartami
-     (a gdy coś już wczytano — wnioskuje: skan z podpisem odręcznym → odręcznie, inaczej gov.pl). Oba sposoby kończą się tak samo: pliki trafiają do folderu „delegacje”, aplikacja je wczytuje i sprawdza. */
-  const SPOSOBY_PODPISU = ['gov', 'reczny'];
-  let sposobPodpisu = (() => { try { const v = localStorage.getItem('pmt-ui-sposob-podpisu'); return SPOSOBY_PODPISU.includes(v) ? v : ''; } catch (e) { return ''; } })();
-  const ustawSposobPodpisu = v => { sposobPodpisu = SPOSOBY_PODPISU.includes(v) ? v : ''; try { if (sposobPodpisu) localStorage.setItem('pmt-ui-sposob-podpisu', sposobPodpisu); else localStorage.removeItem('pmt-ui-sposob-podpisu'); } catch (e) { /* bez pamięci przeglądarki wybór obowiązuje do zamknięcia okna */ } };
-  const sposobPodpisuTeraz = () => sposobPodpisu || (!ileDoPodpisu().ok ? '' : Object.values(weryfikacje()).some(w => w && w.rodzaj === 'odreczny') ? 'reczny' : 'gov');
+  const ruszylaTura = () => { const { nr, dok } = turaGov(); poGov = { nr, dok }; nastepnyEkran(); };
+  let poGov = null, skany = null, ekranByl = '', pomocOtwarta = null;      // pomocOtwarta: czy rozwinięto „Coś nie działa…” (null = domyślnie); karta rysuje się od nowa po każdym pliku
+  /* podpis odręczny: czy karta pokazuje już wczytywanie skanów (skany: null = zależnie od tego, czy dokumenty tego miesiąca były drukowane; true/false = wybór użytkownika) */
+  const kluczDruku = () => 'druk-' + miesiacKlucz(), naSkanach = () => skany === null ? !!magUst.daj(kluczDruku(), false) : skany;
+  const poWydruku = () => { magUst.ustaw(kluczDruku(), true); if (!naSkanach() || skany === null) { skany = true; if (sposobWybrany() === 'reczny') nastepnyEkran(); } };
+  const doUwagi = () => k.nazwyDok().filter(d => ['zle', 'uwaga'].includes(stanKarty(d.i)));
   const statusObserwacji = () => fol.ostatnio ? `Obserwuję folder · ostatnio sprawdziłem ${godz(fol.ostatnio)}${fol.wykryto ? ` · wczytane pliki: ${fol.wykryto}` : ''}` : 'Obserwuję folder…';
   /* Od kiedy pliki w wybranym folderze (np. „Pobrane”) uznajemy za nowe: pierwsze pobranie, wydruk albo zapis dokumentów w tym miesiącu (z 2 min zapasu na różnice zegarów). */
   const kluczOd = () => 'od-' + magMiesiace.klucz(M().rok, M().mies);
@@ -386,80 +442,100 @@ export function zainstalujPodpis(k) {
     const pr = przegladarka(), kroki = pr === 'safari' ? 'W Safari: menu <b>Safari → Ustawienia → Ogólne → „Lokalizacja pobranych plików” → „Inna…”</b>.' : pr === 'firefox' ? 'W Firefoksie: <b>menu ☰ → Ustawienia → Ogólne</b>, w sekcji „Pliki i aplikacje” przy „Zapisuj pliki w” kliknij <b>„Przeglądaj…”</b>.' : 'W ustawieniach przeglądarki znajdź sekcję <b>Pobieranie</b> i zmień folder zapisu.';
     return `<details class="as-folder-pobierania"><summary>Chcesz, żeby dokumenty trafiały do folderu „${NAZWA_FOLDERU}” na pulpicie?</summary><p>Przeglądarka nie pozwala mi samemu go utworzyć, ale możesz jej raz ustawić miejsce zapisu: na Pulpicie utwórz folder <b>${NAZWA_FOLDERU}</b> (prawy przycisk → Nowy → Folder), a potem wskaż go jako folder pobierania. ${kroki} Od tej pory wszystkie pobrane dokumenty będą w nim.</p></details>`;
   }
-  const govNieDziala = '<p class="as-gdzie as-gov-awaria">Strona gov.pl się nie otwiera albo nie działa? To bywa przerwa po stronie państwa — spróbuj za jakiś czas albo podpisz odręcznie (link poniżej).</p>';
+  const govNieDziala = '<p class="as-gdzie as-gov-awaria">Strona gov.pl się nie otwiera albo nie działa? To bywa przerwa po stronie państwa — spróbuj za jakiś czas albo podpisz odręcznie („Wstecz” wraca do wyboru sposobu).</p>';
+  /* Karta asystenta: jedna rzecz do zrobienia, zawsze w tym samym układzie — „Krok 3 z 4 · …”, tytuł, treść (kroki i rysunek), stan dokumentów, a na dole pasek: „Wstecz” po lewej, JEDEN duży przycisk po prawej.
+     Sposób podpisu wybiera się raz, na własnym ekranie (przy każdym uruchomieniu); potem karta pokazuje już tylko wybraną drogę, a zmienia się ją przyciskiem „Wstecz” (uwaga właściciela 28.12: przełącznik
+     gov.pl/Odręcznie na górze karty pytał drugi raz o to samo). Każda droga ma dwa ekrany: „podpisz” (gov.pl albo wydruk) i „wczytaj” (podpisane pliki albo skany). */
+  function wroc() {
+    const sp = sposobWybrany();
+    if (sp === 'gov' && turaGov().wToku) poGov = null;
+    else if (sp === 'reczny' && naSkanach()) skany = false;
+    else { wyborSposobu = ''; skany = null; try { sessionStorage.removeItem(KLUCZ_SPOSOBU); } catch (e) { /* bez pamięci przeglądarki wystarczy zmienna */ } }
+    nastepnyEkran();
+  }
+  /** Po zmianie ekranu na karcie: rysuje ją od nowa, przewija okno na górę i stawia fokus na tytule (klawiatura i czytnik ekranu trafiają na nową treść). */
+  function nastepnyEkran() { odswiezAsystenta(); const o = arkTresc.closest('.w') || arkTresc, t = $('#asystent .as-tytul', arkTresc); o.scrollTop = 0; if (t) t.focus({ preventScroll: true }); }
   function htmlAsystenta() {
-    const tryb = folderMozliwy() ? 'folder' : 'pobieranie', { n, ok } = ileDoPodpisu(), proc = n ? Math.round(ok / n * 100) : 0, sp = sposobPodpisuTeraz();
-    const korzen = esc((fol.korzen || fol.uchwyt || { name: NAZWA_FOLDERU }).name), pod = esc(nazwaPodfolderu()), wyk = wszystkoPodpisane(), wys = wyslane();
-    const blad = fol.blad ? `<p class="as-blad kk-folder-blad" role="alert">${esc(fol.blad)}</p>` : '';
-    const krok = wys || wyk ? 3 : tryb === 'folder' ? (fol.stan === 'zapisany' ? 2 : 1) : (sp && (sp === 'reczny' || (pobrane().size && !pobieranieTrwa)) ? 2 : 1);
-    const chipy = (tryb === 'folder' ? ['Folder', 'Podpis', 'Wysyłka'] : ['Dokumenty', 'Podpis', 'Wysyłka']).map((t, i) => `<li class="${i + 1 < krok ? 'zrobione' : i + 1 === krok ? 'teraz' : ''}"><i>${i + 1 < krok ? '✓' : i + 1}</i>${t}</li>`).join('');
+    const folder = folderMozliwy(), { n, ok } = ileDoPodpisu(), sp = sposobWybrany(), tura = turaGov(), wyk = wszystkoPodpisane(), wys = wyslane(), got = wiadomoscGotowa();
+    const korzen = esc((fol.korzen || fol.uchwyt || { name: NAZWA_FOLDERU }).name), pod = esc(nazwaPodfolderu()), gdzieFolder = `folderu „${korzen}” › „${pod}”`;
+    const e = { krok: 3, pod: '', tytul: '', tresc: '', akcja: '', linki: '', wstecz: false };
     const duzy = (akcja, tekst, ikona, wylacz) => `<button type="button" class="przycisk glowny as-duzy" data-akcja="${akcja}"${wylacz ? ' disabled' : ''}>${ikona ? ik(ikona) : ''}${tekst}</button>`;
-    const pasek = czekam => `<div class="as-status"><div class="as-pasek" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${ok}"><i style="width:${proc}%"></i></div><b>${ok ? `Wczytano ${ok} z ${n} podpisanych poleceń` : `${czekam} · 0 z ${n}`}</b>${tryb === 'folder' ? `<small id="kk-folder-stan" aria-live="polite">${statusObserwacji()}</small>` : ''}</div>`;
-    const przelacz = () => '';      // dawny mały link „Wolę podpisać …” zastąpił stały przełącznik na górze karty (as-sposoby)
-    const info = infoWgrania ? `<p class="as-info" role="status">${esc(infoWgrania)}</p>` : '';
-    const linkFolderu = `<button type="button" class="kk-link as-folder-link" data-akcja="wybierz-folder">${tryb === 'folder' ? 'Podpisane pliki trafiły gdzie indziej (np. do „Pobrane”)? Wskaż ten folder — znajdę je sam' : 'Wolę wskazać cały folder (np. „Pobrane”) — znajdę podpisane pliki sam'}</button>`;
-    const strefaPlikow = () => dotyk() ? `<button type="button" class="przycisk as-wybierz" data-akcja="wybierz-pliki">${ik('i-skan')}Wybierz podpisane pliki</button>` : `<button type="button" class="podp-strefa as-strefa as-strefa-duza" data-strefa data-akcja="wybierz-pliki"><b>Przeciągnij tu podpisane pliki</b><span>albo kliknij i wybierz je z listy</span></button>`;
-    /* tryb z folderem: po podpisaniu na gov.pl jedno kliknięcie otwiera „Pobrane” (tam gov.pl zapisuje pliki) — zaznacz wszystko (Ctrl+A) i „Otwórz”; aplikacja sama wybierze i sprawdzi właściwe */
-    const przyciskZPobranych = () => typeof window.showOpenFilePicker === 'function' && !dotyk() ? `<div class="as-z-pobranych"><button type="button" class="przycisk as-wybierz" data-akcja="wybierz-pliki">${ik('i-skan')}Wczytaj podpisane pliki z „Pobrane”</button><small>Otworzę folder „Pobrane” — zaznacz pliki z gov.pl (Ctrl+A) i kliknij „Otwórz”. Resztę zrobię sam.</small></div>` : '';
-    const wybory = gdzie => `${gdzie}<div class="as-wybory"><button type="button" class="as-wybor" data-akcja="sposob" data-sposob="gov"><b>${ik('i-pioro')}Elektronicznie — gov.pl</b><small>Bez drukowania. Potrzebny Profil Zaufany (bezpłatny).</small></button><button type="button" class="as-wybor" data-akcja="sposob" data-sposob="reczny"><b>${ik('i-drukuj')}Odręcznie — wydruk i skan</b><small>Drukujesz, podpisujesz długopisem i skanujesz. Nie potrzeba żadnych kont.</small></button></div>`;
-    const bezWydruku = (t) => `<ol class="as-lista"><li>Kliknij <b>„Wydrukuj dokumenty”</b> i wydrukuj je (rozliczenia wydatków nie podpisujesz).</li><li>Podpisz długopisem każde polecenie w miejscu <b>„podpis pracownika”</b>.</li><li>${t}</li></ol>`;
-    let tytul, opis = '', akcja = '', status = '';
-    if (wys) { tytul = 'Wysyłka przygotowana ✔'; opis = `<div id="podp-wyslij-stan" class="as-stan" aria-live="polite">${stanWysylki || opisWyslij()}</div>`; }
-    else if (wyk) {
-      if (zablokowana()) { tytul = daneWysylki.powod === 'bez-hasla' ? 'Ustaw własne hasło, żeby wysłać' : 'Wysyłka jest teraz niedostępna'; opis = `<p>${esc(daneWysylki.komunikat)}${przyciskHasla(daneWysylki)}</p>`; }
-      else {
-        tytul = 'Wszystko podpisane i sprawdzone ✔'; opis = `<p>Kliknij „Wyślij” — przygotuję wiadomość z zahasłowaną paczką.</p><div id="podp-wyslij-stan" class="as-stan" aria-live="polite">${stanWysylki}</div>`;
-        akcja = `<span id="podp-wyslij-akcje"><button type="button" class="przycisk glowny as-duzy" data-akcja="wyslij" data-metoda="${metodaWysylki()}"${wysylanie ? ' disabled' : ''}>${ik('i-wyslij')}Wyślij</button></span>`;
-      }
-    }
-    else if (tryb === 'pobieranie') {      // przeglądarka bez dostępu do folderów (Firefox, Safari, telefon): pliki idą przez folder Pobrane, a asystent prowadzi: pobierz → podpisz → wskaż lub przeciągnij podpisane pliki
-      if (!sp) { tytul = 'Jak chcesz podpisać dokumenty?'; opis = wybory(''); }
-      else if (sp === 'reczny') {
-        tytul = 'Podpisz odręcznie';
-        opis = bezWydruku(`Zeskanuj podpisane strony (${dotyk() ? 'aplikacją skanującą w telefonie' : 'skanerem albo aplikacją skanującą w telefonie'} — nie zdjęciem pod kątem) i <b>wgraj skany tutaj</b>. Resztę zrobię sam.`);
-        akcja = `<button type="button" class="przycisk glowny as-duzy" data-akcja="drukuj">${ik('i-drukuj')}Wydrukuj dokumenty</button><button type="button" class="kk-link" data-akcja="pdf-wydruk">albo pobierz PDF do wydruku</button>`;
-        status = `${strefaPlikow()}${dotyk() ? '' : linkFolderu}${pasek('Czekam na skany podpisanych poleceń')}${info}${przelacz('gov')}`;
-      } else if (!pobrane().size || pobieranieTrwa) {      // także w trakcie pobierania: karta zmienia się dopiero, gdy wszystkie pliki poszły
-        tytul = 'Pobierz dokumenty do podpisu';
-        opis = `<p>Strona gov.pl nie przyjmuje plików prosto z aplikacji, więc najpierw zapisz dokumenty na dysku. Kliknij przycisk — pliki trafią do folderu <b>Pobrane</b>, razem z rozliczeniem wydatków (jego nie podpisujesz).</p><p class="as-gdzie">Przeglądarka może zapytać o zgodę na pobranie kilku plików — kliknij „Zezwól”.</p>${radaFolderuPobierania()}`;
-        akcja = duzy('pobierz-do-podpisu', pobieranieTrwa ? 'Pobieram…' : 'Pobierz dokumenty', 'i-pobierz', pobieranieTrwa);
-        status = przelacz('reczny');
+    const link = (akcja, tekst) => `<button type="button" class="kk-link" data-akcja="${akcja}">${tekst}</button>`;
+    const kafle = lista => `<ol class="as-lista as-kafle">${lista.map(([ikona, tekst]) => `<li>${ik(ikona)}<span>${tekst}</span></li>`).join('')}</ol>`;
+    const blad = fol.blad ? `<p class="as-blad kk-folder-blad" role="alert">${esc(fol.blad)}</p>` : '', info = infoWgrania ? `<p class="as-info" role="status">${esc(infoWgrania)}</p>` : '';
+    const uwagi = doUwagi(), wTurze = new Set(sp === 'gov' ? tura.dok : ileDoPodpisu().czeka.map(d => d.i));
+    const numer = (d, i) => (/^delegacja_(\d+)/i.exec(d.nazwa) || [, String(i + 1).padStart(2, '0')])[1];
+    const kafelki = () => kafelkiDokumentow(k.nazwyDok().filter(d => !d.rozliczenie).map((d, i) => ({ nr: numer(d, i), tytul: esc(d.tytul), stan: stanKarty(d.i), teraz: wTurze.has(d.i) })));
+    const stan = czekam => `<div class="as-status">${kafelki()}<b role="status">${ok ? `Wczytano ${ok} z ${n} podpisanych poleceń` : `${czekam} · 0 z ${n}`}</b>${folder ? `<small id="kk-folder-stan" aria-live="polite">${statusObserwacji()}</small>` : ''}</div>${uwagi.length ? `<p class="as-blad" role="alert">${uwagi.length} ${liczba(uwagi.length, 'dokument wymaga', 'dokumenty wymagają', 'dokumentów wymaga')} uwagi: ${uwagi.map(d => esc(d.tytul)).join(', ')} — powód jest niżej, przy dokumencie.</p>` : ''}${info}${blad}`;
+    const cosJuzJest = ok > 0 || uwagi.length > 0 || sprawdzane.size > 0;      // przed podpisaniem licznik „Czekam… 0 z 6” to tylko szum; pojawia się, gdy pierwszy plik już dotarł
+    const pomoc = tresc => `<details class="as-pomoc"${(pomocOtwarta === null ? !autopilot() : pomocOtwarta) ? ' open' : ''}><summary>Coś nie działa albo pliki są gdzie indziej?</summary><div>${tresc}</div></details>`;
+    const linkFolderu = dotyk() ? '' : `<button type="button" class="kk-link as-folder-link" data-akcja="wybierz-folder">Wskaż cały folder, w którym są podpisane pliki (np. „Pobrane”) — znajdę je sam</button>`;
+    const strefa = tekst => dotyk() ? '' : `<button type="button" class="podp-strefa as-strefa as-strefa-duza" data-strefa data-akcja="wybierz-pliki">${ik('i-skan')}<b>${tekst}</b><span>albo kliknij i wybierz je z listy</span></button>`;
+    const ostatnio = v => ostatniSposob() === v ? '<em class="as-ostatnio">ostatnio</em>' : '';
+    const karta = (v, ikona, nazwa, punkty) => `<button type="button" class="as-wybor" data-akcja="sposob" data-sposob="${v}"><i class="as-wybor-ik">${ik(ikona)}</i><b>${nazwa}${ostatnio(v)}</b>${punkty.map(x => `<small>${ik('i-ok')}<span>${x}</span></small>`).join('')}<span class="as-wybor-dalej">Wybierz ${ik('i-prawo')}</span></button>`;
+
+    if (wys) {
+      e.krok = 5; e.pod = 'Wszystkie kroki zrobione'; e.tytul = autopilot() && !stanWysylki ? 'Gotowe — dokumenty wysłane ✔' : 'Wysyłka przygotowana ✔';
+      e.tresc = `<div id="podp-wyslij-stan" class="as-stan" aria-live="polite">${stanWysylki || opisWyslij()}</div>`; e.akcja = '<button type="button" class="przycisk glowny as-duzy" data-zamknij>Zamknij</button>';
+    } else if (got) {      // wiadomość przygotowana, ale jeszcze nie wysłana z poczty: status „wysłane” (i zgłoszenie do administratora) dopiero po potwierdzeniu
+      e.krok = 4; e.pod = 'Wysyłka z poczty'; e.tytul = 'Wiadomość gotowa — wyślij ją z poczty';
+      e.tresc = `<div id="podp-wyslij-stan" class="as-stan" aria-live="polite">${stanWysylki || opisGotowej()}</div><p class="as-gdzie">Gdy wiadomość wyjdzie z poczty, potwierdź to tutaj — wtedy zamknę miesiąc.</p>`;
+      e.linki = `<button type="button" class="kk-link" data-akcja="wyslij" data-metoda="${metodaWysylki()}">Przygotuj wiadomość jeszcze raz</button>`;
+      e.akcja = `<span id="podp-wyslij-akcje">${duzy('potwierdz-wyslanie', 'Wiadomość wysłana', 'i-ok', wysylanie)}</span>`;
+    } else if (wyk && zablokowana()) {
+      e.krok = 4; e.pod = 'Wysyłka'; e.tytul = daneWysylki.powod === 'bez-hasla' ? 'Ustaw własne hasło, żeby wysłać' : 'Wysyłka jest teraz niedostępna'; e.tresc = `<p>${esc(daneWysylki.komunikat)}${przyciskHasla(daneWysylki)}</p>`;
+    } else if (wyk) {
+      e.krok = 4; e.pod = 'Wysyłka'; e.tytul = 'Wszystko podpisane i sprawdzone ✔'; e.tresc = `<p>Kliknij „Wyślij” — przygotuję wiadomość z zahasłowaną paczką.</p><div id="podp-wyslij-stan" class="as-stan" aria-live="polite">${stanWysylki}</div>`;
+      e.akcja = `<span id="podp-wyslij-akcje"><button type="button" class="przycisk glowny as-duzy" data-akcja="wyslij" data-metoda="${metodaWysylki()}"${wysylanie ? ' disabled' : ''}>${ik('i-wyslij')}Wyślij</button></span>`;
+    } else if (folder && fol.stan !== 'zapisany') ekranFolderu(e, { duzy, link, blad });
+    else if (!sp) {
+      e.pod = 'Sposób podpisu'; e.tytul = 'Jak chcesz podpisać dokumenty?';
+      e.tresc = `${folder && fol.raport ? `<p class="as-folder-ok" id="as-folder-ok">${ik('i-ok')}<span>${esc(fol.raport)} ${link('folder-zmien', 'Zmień folder')}</span></p>` : ''}${folderObslugiwany() && bezFolderu ? `<p class="as-gdzie">Pracujesz bez folderu „${NAZWA_FOLDERU}”: dokumenty trafią do „Pobrane”. ${link('z-folderem', 'Wolę folder')}</p>` : ''}<p class="as-gdzie">${ok ? `Podpisane: ${ok} z ${n}. Wybierz, jak podpisać resztę.` : 'Pytam przy każdym uruchomieniu — wybierz to, co dziś wygodniejsze.'}</p>${blad}
+        <div class="as-wybory">${karta('gov', 'i-klucz', 'Elektronicznie — gov.pl', ['Bez drukowania i skanowania', 'Potrzebny Profil Zaufany (bezpłatny)', 'Podpisujesz na stronie gov.pl'])}${karta('reczny', 'i-pioro', 'Odręcznie — wydruk i skan', ['Potrzebna drukarka i skaner albo telefon', 'Podpisujesz długopisem', 'Nie potrzeba żadnych kont'])}</div>`;
+    } else if (sp === 'reczny') {
+      e.wstecz = true;
+      if (!naSkanach()) {
+        e.pod = 'Podpis odręczny'; e.tytul = 'Wydrukuj i podpisz odręcznie';
+        e.tresc = `<div class="as-dwie"><div>${kafle([['i-drukuj', 'Kliknij <b>„Wydrukuj dokumenty”</b> i wydrukuj wszystkie strony.'], ['i-pioro', 'Podpisz długopisem każde polecenie w miejscu <b>„podpis pracownika”</b>.'], ['i-skan', `Zeskanuj podpisane strony${dotyk() ? ' aplikacją skanującą w telefonie' : ' skanerem albo aplikacją skanującą w telefonie'} (nie zdjęciem pod kątem) i wróć tutaj.`]])}<p class="as-gdzie">Rozliczenia wydatków nie podpisujesz.</p></div>${rysunekPodpisu()}</div>${cosJuzJest ? stan('Czekam na skany podpisanych poleceń') : info + blad}`;
+        e.linki = link('pdf-wydruk', 'Pobierz PDF') + link('mam-podpisane', 'Mam już podpisane'); e.akcja = duzy('drukuj', 'Wydrukuj dokumenty', 'i-drukuj');
       } else {
-        const t = nastepnaTura();
-        tytul = 'Podpisz dokumenty na gov.pl';
-        opis = `<p class="as-gdzie">Dokumenty są w folderze <b>Pobrane</b>. <button type="button" class="kk-link" data-akcja="pobierz-do-podpisu">Pobierz je jeszcze raz</button></p><ol class="as-lista"><li>Kliknij <b>„Otwórz gov.pl”</b> i zaloguj się Profilem Zaufanym.</li><li>Wybierz z folderu <b>Pobrane</b> pliki: <b>${esc(t.tekst)}</b>${ok === 0 ? ' (rozliczenia wydatków nie podpisujesz)' : ''}.</li><li>Podpisz i <b>pobierz</b> podpisane pliki — potem wróć tutaj i <b>wgraj je</b> (${dotyk() ? 'dotknij „Wybierz podpisane pliki”' : 'przeciągnij je albo wybierz'}). Resztę zrobię sam.</li></ol>`;
-        akcja = `<a class="przycisk glowny as-duzy" id="otworz-gov" href="${k.URL_PODPIS}" target="_blank" rel="noopener">Otwórz gov.pl</a>`;
-        status = `${strefaPlikow()}${dotyk() ? '' : linkFolderu}${pasek('Czekam na podpisane pliki')}${info}${govNieDziala}${przelacz('reczny')}`;
+        e.pod = 'Podpis odręczny · skany'; e.tytul = 'Podpisane? Wczytaj skany tutaj';
+        e.tresc = `<p>${folder ? `Zapisz skany w ${gdzieFolder.replace(/^folderu/, 'folderze')} — wczytam je sam. Możesz też wskazać je tutaj.` : 'Wskaż zeskanowane strony — możesz zaznaczyć wszystkie naraz.'} Sam dopasuję je do dokumentów i sprawdzę podpisy.</p>${strefa('Przeciągnij tu skany')}${stan('Czekam na skany podpisanych poleceń')}${pomoc(`<p class="as-gdzie">Skan ma pokazywać całą stronę, prosto z góry. Jeśli podpisu nie widać, zeskanuj tę stronę jeszcze raz — nowy skan zastąpi poprzedni.</p>${linkFolderu}`)}`;
+        e.linki = link('drukuj', 'Wydrukuj jeszcze raz'); e.akcja = duzy('wybierz-pliki', 'Wybierz skany', 'i-skan');
       }
-    }
-    else if (fol.stan === 'zapisany') {
-      const gdzie = `<p class="as-gdzie">Dokumenty czekają w folderze „${korzen}” › „${pod}”.</p>`;
-      if (!sp) { tytul = 'Jak chcesz podpisać dokumenty?'; opis = wybory(gdzie); }
-      else if (sp === 'reczny') {
-        tytul = 'Podpisz odręcznie';
-        opis = `${gdzie}` + bezWydruku(`Zeskanuj podpisane strony (aplikacją skanującą w telefonie albo skanerem — nie zdjęciem pod kątem) i <b>zapisz skany w folderze „${korzen}”</b> albo przeciągnij je tutaj. Resztę zrobię sam.`);
-        akcja = `<button type="button" class="przycisk glowny as-duzy" data-akcja="drukuj">${ik('i-drukuj')}Wydrukuj dokumenty</button><button type="button" class="kk-link" data-akcja="pdf-wydruk">albo pobierz PDF do wydruku</button>`;
-        status = `<button type="button" class="podp-strefa as-strefa" data-strefa data-akcja="wybierz-pliki"><span>Skany możesz też przeciągnąć tutaj albo kliknąć i wybrać</span></button>${pasek('Czekam na skany podpisanych poleceń')}${info}${blad}${linkFolderu}${przelacz('gov')}`;
+    } else if (!folder && (!pobrane().size || pobieranieTrwa)) {      // przeglądarka bez dostępu do folderów (Firefox, Safari, telefon) i praca bez folderu: pliki idą przez „Pobrane”; karta zmienia się dopiero, gdy wszystkie poszły
+      e.wstecz = !pobieranieTrwa; e.pod = 'Podpis elektroniczny'; e.tytul = 'Pobierz dokumenty do podpisu';
+      e.tresc = `<p>Strona gov.pl nie przyjmuje plików prosto z aplikacji, więc najpierw zapisz dokumenty na dysku. Pliki trafią do folderu <b>Pobrane</b>, razem z rozliczeniem wydatków (jego nie podpisujesz).</p><p class="as-gdzie">Przeglądarka może zapytać o zgodę na pobranie kilku plików — kliknij „Zezwól”.</p>${radaFolderuPobierania()}`;
+      e.akcja = duzy('pobierz-do-podpisu', pobieranieTrwa ? 'Pobieram…' : 'Pobierz dokumenty', 'i-pobierz', pobieranieTrwa);
+    } else {
+      const zrodlo = folder ? gdzieFolder : 'folderu <b>Pobrane</b>', nrTury = tura.z > 1 ? ` · tura ${tura.nr} z ${tura.z} (gov.pl przyjmuje najwyżej ${LIMIT_GOV} plików naraz)` : ''; e.wstecz = true; e.pod = 'Podpis elektroniczny' + nrTury;
+      if (!tura.wToku) {
+        e.tytul = 'Podpisz dokumenty na gov.pl';
+        e.tresc = `${kafle([['i-klucz', 'Kliknij <b>„Otwórz gov.pl”</b> i zaloguj się Profilem Zaufanym.'], ['i-dok', `Wybierz z ${zrodlo} pliki: <b>${esc(tura.pliki)}</b>.`], ['i-pobierz', 'Podpisz, <b>pobierz</b> podpisane pliki i wróć tutaj.']])}<p class="as-gdzie">Rozliczenia wydatków nie podpisujesz.${folder ? '' : ` ${link('pobierz-do-podpisu', 'Pobierz dokumenty jeszcze raz')}`}</p>${cosJuzJest ? stan('Czekam na podpisane pliki') : kafelki() + info + blad}${pomoc(govNieDziala)}`;
+        e.linki = link('mam-podpisane', 'Mam już podpisane pliki'); e.akcja = `<a class="przycisk glowny as-duzy" id="otworz-gov" href="${k.URL_PODPIS}" target="_blank" rel="noopener">Otwórz gov.pl</a>`;
       } else {
-        const t = nastepnaTura();
-        tytul = 'Podpisz dokumenty na gov.pl';
-        opis = `${gdzie}<ol class="as-lista"><li>Kliknij <b>„Otwórz gov.pl”</b> i zaloguj się Profilem Zaufanym.</li><li>Wybierz z folderu pliki: <b>${esc(t.tekst)}</b>${ok === 0 ? ' (rozliczenia wydatków nie podpisujesz)' : ''}.</li><li>Podpisz i <b>pobierz</b> podpisane pliki — wrócisz tu, a resztę zrobię sam.</li></ol>`;
-        akcja = `<a class="przycisk glowny as-duzy" id="otworz-gov" href="${k.URL_PODPIS}" target="_blank" rel="noopener">Otwórz gov.pl</a>`;
-        status = `${pasek('Czekam na podpisane pliki')}${przyciskZPobranych()}${radaPobrane()}${info}${blad}${linkFolderu}${govNieDziala}${przelacz('reczny')}`;
+        e.tytul = 'Podpisane? Wczytaj pliki tutaj';
+        e.tresc = `<p class="as-gdzie">Na gov.pl wybierz z ${zrodlo} pliki: <b>${esc(tura.pliki)}</b>, podpisz je i pobierz.</p><p>${dotyk() ? 'Potem kliknij „Wybierz podpisane pliki”.' : 'Podpisane pliki zwykle trafiają do folderu <b>Pobrane</b>. Kliknij „Wczytaj podpisane pliki”, zaznacz je (Ctrl+A) i wybierz „Otwórz”.'} Sam dopasuję je do dokumentów i sprawdzę podpisy.</p>${strefa('Przeciągnij tu podpisane pliki')}${stan('Czekam na podpisane pliki')}${pomoc((folder ? radaPobrane() : '') + linkFolderu + govNieDziala)}`;
+        e.linki = `<a class="kk-link" id="otworz-gov-2" href="${k.URL_PODPIS}" target="_blank" rel="noopener">Otwórz gov.pl jeszcze raz</a>`; e.akcja = duzy('wybierz-pliki', dotyk() ? 'Wybierz podpisane pliki' : 'Wczytaj podpisane pliki', 'i-skan');
       }
     }
-    else if (fol.stan === 'zgoda') { tytul = 'Pozwól na dostęp do folderu'; opis = `<p>Przeglądarka pyta o zgodę na folder „${esc(fol.uchwyt ? fol.uchwyt.name : NAZWA_FOLDERU)}”. Kliknij <b>„Pozwól”</b>, a w oknie przeglądarki wybierz <b>„Zezwalaj przy każdej wizycie”</b> (albo „Edytuj pliki”) — wtedy to pytanie już nie wróci.</p>${blad}`; akcja = duzy('folder-wznow', 'Pozwól'); }
-    else if (fol.stan === 'gotowy') { tytul = 'Zapisuję dokumenty w folderze…'; opis = `<p>To trwa chwilę. Jeśli nic się nie dzieje, kliknij „Zapisz dokumenty”.</p>${blad}`; akcja = duzy('folder-zapisz', 'Zapisz dokumenty', 'i-pobierz'); }
-    else if (fol.stan === 'blad') { tytul = 'Problem z folderem'; opis = blad || '<p>Nie mogę korzystać z wybranego folderu.</p>'; akcja = duzy('folder-zmien', 'Wskaż folder od nowa', 'i-pobierz'); }
-    else if (fol.stan === 'start') { tytul = 'Sprawdzam folder…'; }
+    const nowy = e.tytul !== ekranByl; ekranByl = e.tytul;
+    return `${pasekKrokow(e.krok)}<div class="as-karta${nowy ? ' nowa' : ''}">${podkrok(e.krok, e.pod)}<h3 class="as-tytul" tabindex="-1" data-pierwsze>${e.tytul}</h3>${e.tresc}${e.akcja || e.wstecz ? `<div class="as-akcja">${e.wstecz ? `<button type="button" class="as-wstecz" data-akcja="wstecz">${ik('i-lewo')}Wstecz</button>` : ''}<span class="as-linki">${e.linki}</span>${e.akcja}</div>` : ''}</div>${radaPrzegladarki()}`;
+  }
+  /** Ekrany folderu „delegacje” (Chrome, Edge na komputerze): założenie go na pulpicie z rysunkiem okna (tylko raz), zgoda przeglądarki, zapisywanie. Zapamiętany folder program sprawdza sam przy każdym otwarciu. */
+  function ekranFolderu(e, { duzy, link, blad }) {
+    const nazwa = esc(fol.uchwyt ? fol.uchwyt.name : NAZWA_FOLDERU); e.pod = 'Folder na dokumenty';
+    if (fol.stan === 'start') { e.tytul = 'Sprawdzam folder…'; e.tresc = '<p>Chwila — sprawdzam, czy folder z dokumentami jest na miejscu.</p>'; }
+    else if (fol.stan === 'gotowy') { e.tytul = 'Zapisuję dokumenty w folderze…'; e.tresc = `<p>To trwa chwilę. Jeśli nic się nie dzieje, kliknij „Zapisz dokumenty”.</p>${blad}`; e.akcja = duzy('folder-zapisz', 'Zapisz dokumenty', 'i-pobierz'); }
+    else if (fol.stan === 'zgoda') {
+      e.tytul = 'Pozwól na dostęp do folderu'; e.akcja = duzy('folder-wznow', 'Pozwól'); e.linki = link('bez-folderu', 'Pracuj bez folderu');
+      e.tresc = `<div class="as-dwie"><div><p>Folder „${nazwa}” jest zapamiętany, ale przeglądarka pyta o zgodę na niego.</p><ol class="as-lista"><li>Kliknij <b>„Pozwól”</b>.</li><li>W oknie przeglądarki wybierz <b>„Zezwalaj przy każdej wizycie”</b> (albo „Edytuj pliki”) — wtedy to pytanie już nie wróci.</li></ol>${blad}</div>${rysunekZgody()}</div>`;
+    } else if (fol.stan === 'blad') { e.tytul = 'Problem z folderem'; e.tresc = blad || '<p>Nie mogę korzystać z wybranego folderu.</p>'; e.akcja = duzy('folder-zmien', 'Wskaż folder od nowa', 'i-folder'); e.linki = link('bez-folderu', 'Pracuj bez folderu'); }
     else {
-      tytul = 'Wskaż folder na dokumenty';
-      opis = `<p>Robisz to tylko raz. Po kliknięciu otworzy się okno wyboru folderu:</p><ol class="as-lista"><li>Kliknij <b>„Nowy folder”</b>.</li><li>Wpisz nazwę <b>${NAZWA_FOLDERU}</b>.</li><li>Kliknij <b>„Wybierz folder”</b> (a jeśli przeglądarka zapyta o zgodę — <b>„Edytuj pliki”</b>).</li></ol>${blad}`;
-      akcja = duzy('folder-wskaz', 'Wskaż folder', 'i-pobierz');
+      e.tytul = `Przygotuj folder „${NAZWA_FOLDERU}” na pulpicie`; e.akcja = duzy('folder-wskaz', 'Wskaż folder', 'i-folder'); e.linki = link('bez-folderu', 'Nie da się? Pracuj bez folderu');
+      e.tresc = `<div class="as-dwie as-dwie-folder"><div>${blad || '<p>Zapiszę w nim dokumenty do podpisu i sam znajdę podpisane. <b>Robisz to tylko raz</b> — potem sam sprawdzam, czy folder jest na miejscu.</p>'}<p class="as-gdzie">Kliknij „Wskaż folder”. W oknie, które się otworzy:</p>
+        <ol class="as-lista"><li>Kliknij <b>„Pulpit”</b> po lewej.</li><li>Nie ma tam jeszcze folderu? Kliknij <b>„Nowy folder”</b>, wpisz <b>${NAZWA_FOLDERU}</b> i naciśnij Enter.</li><li>Kliknij raz folder <b>${NAZWA_FOLDERU}</b>, a potem <b>„Wybierz folder”</b>.</li></ol><p class="as-gdzie">Przeglądarka może jeszcze zapytać o zgodę — wybierz „Edytuj pliki”.</p></div>${rysunekOknaFolderu(NAZWA_FOLDERU)}</div>`;
     }
-    /* stały przełącznik sposobu podpisu na górze karty (prośba właściciela 3.12: drugi sposób był schowany w małym linku) */
-    const spos = (tryb === 'folder' ? fol.stan === 'zapisany' : true) && sp && !wys && !wyk ? `<div class="as-sposoby" role="group" aria-label="Sposób podpisu"><button type="button" class="${sp === 'gov' ? '' : 'as-przelacz'}" data-akcja="sposob" data-sposob="gov" aria-pressed="${sp === 'gov'}">${ik('i-pioro')}gov.pl</button><button type="button" class="${sp === 'reczny' ? '' : 'as-przelacz'}" data-akcja="sposob" data-sposob="reczny" aria-pressed="${sp === 'reczny'}">${ik('i-drukuj')}Odręcznie</button></div>` : '';
-    return `<ol class="as-kroki" aria-label="Postęp">${chipy}</ol><div class="as-karta">${spos}<h3 class="as-tytul">${tytul}</h3>${opis}${akcja ? `<div class="as-akcja">${akcja}</div>` : ''}${status}</div>${radaPrzegladarki()}`;
   }
   /* Znacznik w tytule karty przeglądarki („✔ 2/6 · PMT Planer”), gdy podpisane pliki wczytały się, gdy użytkownik był na innej karcie (gov.pl); znika po powrocie na kartę aplikacji. */
   let tytulKarty = '';
@@ -471,20 +547,20 @@ export function zainstalujPodpis(k) {
   const htmlSposobu = () => dostepneMetody().length > 1 ? `Sposób: <b>${NAZWA_METODY[metodaWysylki()]}</b> <button type="button" class="kk-link" data-akcja="zmien-poczte">Zmień sposób</button>` : `Sposób: <b>${NAZWA_METODY[metodaWysylki()]}</b>`;
   function widokAsystenta() {
     const folder = folderMozliwy();
-    return `${nagl('Dokumenty do podpisu')}
+    return `${nagl(autopilot() ? `Rozliczenie · ${esc(nazwaPodfolderu())}` : 'Dokumenty do podpisu')}
       <div class="asystent" id="asystent">${htmlAsystenta()}</div>
       <div id="podp-odrzucone" aria-live="polite"></div>
-      <details class="asyst-inne"><summary>Inne sposoby i szczegóły</summary>
+      <div class="asyst-wiecej"><details class="asyst-inne"><summary>Inne sposoby i szczegóły</summary>
         <div class="asyst-inne-tresc">
           <section><b>${ik('i-skan')}Wgraj podpisane pliki ręcznie</b><small>PDF z podpisem, plik .xades, paczka ZIP z gov.pl, skany i zdjęcia (wszystkie naraz). Sam dopasuję je do dokumentów. Możesz też przeciągnąć je w dowolne miejsce tego okna — także cały folder.</small><span class="kk-przyciski"><label class="przycisk glowny podp-wgraj">${ik('i-skan')}Wybierz pliki<input type="file" id="plik-wgraj" multiple accept="${AKCEPT}" data-wgraj hidden></label><button type="button" class="przycisk" data-akcja="wybierz-folder">Wskaż folder (np. Pobrane)</button><input type="file" id="plik-folder" webkitdirectory multiple data-wgraj-folder hidden></span><label class="podp-strefa" for="plik-wgraj" data-strefa><span>albo przeciągnij tu podpisane pliki</span></label></section>
           <section><b>${ik('i-pobierz')}Pobierz dokumenty osobno</b><small>${folder ? 'Gdy folder nie działa: każdy PDF osobno do folderu Pobrane.' : 'Każdy PDF osobno do folderu Pobrane.'}</small>${wierszePobierania()}</section>
           <section><b>Wysyłka</b><small id="asyst-sposob">${htmlSposobu()}</small></section>
           ${folder ? `<section><b>Folder</b><small>Dokumenty leżą w folderze „${esc((fol.korzen || { name: NAZWA_FOLDERU }).name)}”.</small><span class="kk-przyciski"><button type="button" class="przycisk maly" data-akcja="folder-zmien">Zmień folder</button></span></section>`
+            : folderObslugiwany() ? `<section><b>Folder</b><small>Pracujesz bez folderu: dokumenty trafiają do „Pobrane”, a podpisane pliki wskazujesz ręcznie.</small><span class="kk-przyciski"><button type="button" class="przycisk maly" data-akcja="z-folderem">Korzystaj z folderu „${NAZWA_FOLDERU}”</button></span></section>`
             : `<section><b>Wygląd okna</b><small>Wolisz widzieć wszystkie kroki naraz, bez prowadzenia za rękę?</small><span class="kk-przyciski"><button type="button" class="przycisk maly" data-akcja="widok-podpisu" data-w="klasyczny">Pokaż wszystkie kroki naraz</button></span></section>`}
         </div></details>
-      <div id="dok-obszar">${przelacznikWidoku()}${obszarKart()}</div>
-      <div id="podp-wyniki"></div>
-      <div class="ark-dol" id="podp-dol"><button type="button" class="przycisk" data-zamknij>Zamknij</button></div>`;
+      <details class="asyst-dok"${!autopilot() || fokusI !== null || doUwagi().length ? ' open' : ''}><summary>Dokumenty — podgląd i stan podpisów</summary><div id="dok-obszar">${przelacznikWidoku()}${obszarKart()}</div></details><p class="as-przerwa">Możesz przerwać — wszystko jest zapisane.</p></div>
+      <div id="podp-wyniki"></div>`;
   }
   function widokGlowny() { return uzywaAsystenta() ? widokAsystenta() : widokKlasyczny(); }
   function widokKlasyczny() {
@@ -511,14 +587,16 @@ export function zainstalujPodpis(k) {
       <div id="podp-wyniki"></div>
       <div class="ark-dol" id="podp-dol"><button type="button" class="przycisk" data-zamknij>Zamknij</button></div>`;
   }
+  let uwagaByla = '';
   function odswiezWidok() {
     if (widok !== 'glowny') return;
     odswiezKarty();
+    const zw = $('.asyst-dok', arkTresc), uwaga = doUwagi().map(d => d.i).join(); if (zw && !zw.open && uwaga && uwaga !== uwagaByla) { zw.open = true; zw.dataset.sama = '1'; } else if (zw && zw.dataset.sama && !uwaga && wszystkoPodpisane()) { zw.open = false; delete zw.dataset.sama; } uwagaByla = uwaga;      // dokument z problemem: lista rozwija się sama (raz — zwinięta ręcznie zostaje zwinięta)
     const l = $('#podp-licznik', arkTresc); if (l) l.innerHTML = podsumowanie();
     if (uzywaAsystenta()) { odswiezAsystenta(); const sp = $('#asyst-sposob', arkTresc); if (sp) sp.innerHTML = htmlSposobu(); }
     const k5 = $('.krok-k.k5', arkTresc);
     if (k5) { const akt = mozeWyslac(); k5.classList.toggle('aktywny', akt); k5.classList.toggle('nieaktywny', !akt); $('#podp-wyslij-opis', k5).innerHTML = opisWyslij(); $('#podp-wyslij-akcje', k5).innerHTML = przyciskWyslij(); }
-    pokazWyniki(); if (wszystkoPodpisane() && !wyslane()) wczytajDane();
+    pokazWyniki(); if (wszystkoPodpisane() && !wyslane()) { wczytajDane(); autoWyslij(); }
   }
   function pokaz(nowy) {
     widok = nowy;
@@ -555,8 +633,8 @@ export function zainstalujPodpis(k) {
     try { return k.blobPdf(scalPdf(o.map(x => x.bajty))); }
     catch (e) { console.error('scalanie PDF', e); pokazToast('Nie udało się połączyć dokumentów w jeden plik — pobieram je osobno'); await pobierzOsobno(); return null; }
   }
-  async function drukuj() { zaznaczOd(); const b = await plikDoWydruku(); if (!b) return; const u = URL.createObjectURL(b), w = window.open(u, '_blank'); if (!w) k.pobierzBlob(b, 'Dokumenty_do_wydruku.pdf'); setTimeout(() => URL.revokeObjectURL(u), 120000); }
-  async function pobierzWydruk() { zaznaczOd(); const b = await plikDoWydruku(); b && k.pobierzBlob(b, 'Dokumenty_do_wydruku.pdf'); }
+  async function drukuj() { zaznaczOd(); const b = await plikDoWydruku(); if (!b) return; const u = URL.createObjectURL(b), w = window.open(u, '_blank'); if (!w) k.pobierzBlob(b, 'Dokumenty_do_wydruku.pdf'); setTimeout(() => URL.revokeObjectURL(u), 120000); poWydruku(); }
+  async function pobierzWydruk() { zaznaczOd(); const b = await plikDoWydruku(); if (b) { k.pobierzBlob(b, 'Dokumenty_do_wydruku.pdf'); poWydruku(); } }
 
   /* ---------------------------------- przypisanie plików do dokumentów ---------------------------------- */
   /** Nazwy, pod jakimi zapisuję pliki dokumentu: dokładnie takie, jak przy generowaniu (PDF, PDF.xades, a skany: nazwa dokumentu + numer strony). */
@@ -580,7 +658,7 @@ export function zainstalujPodpis(k) {
     m.podpisaniPliki = wszystkie;
     m.pierwotneNazwy = Object.assign({}, rec().pierwotneNazwy || {}, m.pierwotneNazwy || {}); if (nowa.length) m.pierwotneNazwy[i] = org; else delete m.pierwotneNazwy[i];
     m.metodaPodpisu = Object.assign({}, rec().metodaPodpisu || {}, m.metodaPodpisu || {}); if (nowa.length && metoda) m.metodaPodpisu[i] = metoda; if (!nowa.length) delete m.metodaPodpisu[i];
-    if (!zachowaj) { m.weryfikacje = Object.assign({}, rec().weryfikacje || {}, m.weryfikacje || {}); delete m.weryfikacje[i]; m.podpisane[i] = false; }      // nowy zestaw plików = sprawdzenie od nowa; dokument liczy się jako podpisany dopiero po pozytywnym sprawdzeniu
+    if (!zachowaj) { m.weryfikacje = Object.assign({}, rec().weryfikacje || {}, m.weryfikacje || {}); delete m.weryfikacje[i]; m.podpisane[i] = false; magUst.ustaw(kluczGotowej(), null); if (magUst.daj(kluczAuto(), false)) magUst.ustaw(kluczAuto(), false); }      // nowy zestaw plików = sprawdzenie od nowa; dokument liczy się jako podpisany dopiero po pozytywnym sprawdzeniu
     k.zapiszRekord();
   }
   /** Dodaje i/lub zdejmuje pliki dokumentu i wszystkie zapisane pliki nazywa na nowo (np. przy dodaniu drugiej strony skanu zmieniają się numery stron). */
@@ -692,6 +770,34 @@ export function zainstalujPodpis(k) {
       if (plikiDok(d.i).length && (!w || stary) && !sprawdzane.has(d.i)) await sprawdz(d.i);
     }
   }
+  function poPodpisaniu(tekst) { k.kurtyna() && k.kurtyna().swieto(); k.zorza() && k.zorza().flara(1); pokazToast(autopilot() && metodaAuto() ? 'Wszystko podpisane i sprawdzone — przygotowuję wiadomość do wysłania' : tekst); przewinDoWyslania(); autoWyslij(); }
+  /* AUTOPILOT (decyzja właściciela 14.12): gdy wszystko jest podpisane i sprawdzone, aplikacja SAMA przygotowuje wiadomość z zahasłowaną paczką — bez klikania „Wyślij” w oknie.
+     Tylko sposoby, które nie potrzebują osobnego okna ani gestu: wiadomość w folderze „delegacje” (Chrome, Edge) i plik .eml na komputerze (Chromium może poprosić o jedno kliknięcie
+     „Zapisz wiadomość”). Outlook (okno logowania), „pulpit” (okno „Zapisz jako”), samo otwarcie poczty i telefon zostają przy przycisku „Wyślij”. Raz na miesiąc: po „Cofnij wysłanie”
+     wysyła się już ręcznie (znacznik w pamięci miesiąca). Testy wyłączają autopilota (window.__bezAutopilota), poza testem autopilota. */
+  const autopilot = () => !window.__bezAutopilota;
+  const kluczAuto = () => 'auto-wys-' + magMiesiace.klucz(M().rok, M().mies);
+  const metodaAuto = () => { const m = metodaWysylki(); return m === 'folder' || (m === 'plik' && !matchMedia('(pointer:coarse)').matches) ? m : ''; };
+  function autoWyslij() {
+    if (!autopilot() || widok !== 'glowny' || !arkTresc.isConnected || wysylanie || !mozeWyslac() || magUst.daj(kluczAuto(), false)) return;
+    if (folderMozliwy() && (fol.stan === 'start' || fol.stan === 'gotowy')) return;      // folder jeszcze się ustala — wiadomość ma trafić do folderu, nie do Pobranych; spróbuję przy następnym odświeżeniu
+    if (daneWysylki === undefined) { wczytajDane(); return; }      // hasło i adres z serwera; po ich nadejściu odswiezWidok zawoła mnie jeszcze raz
+    const m = metodaAuto(); if (!m || !daneWysylki || !daneWysylki.ok) return;
+    magUst.ustaw(kluczAuto(), true);
+    setTimeout(() => { if (mozeWyslac() && !wysylanie) wyslij(m); }, 0);
+  }
+  /* PRZYGOTOWANA to nie WYSŁANA: gdy program prowadzi krok po kroku, gotowa wiadomość czeka na „Wiadomość wysłana”. Dopiero to ustawia status miesiąca i zgłasza go administratorowi — inaczej „Kompletność”
+     pokazywałaby wysłane dokumenty osoby, która wiadomości nigdy nie otworzyła. Zapamiętane w pamięci miesiąca: po ponownym uruchomieniu okno wraca do tego kroku. Zmiana podpisanego pliku kasuje gotową wiadomość. */
+  const kluczGotowej = () => 'wiad-' + miesiacKlucz();
+  const wiadomoscGotowa = () => !!M() && !wyslane() && wszystkoPodpisane() && !!magUst.daj(kluczGotowej(), null);
+  const tekstFolderu = duza => { const f = esc((fol.korzen || { name: NAZWA_FOLDERU }).name), p = esc(nazwaPodfolderu()); return `<b>Wiadomość gotowa w folderze „${f}” › „${p}”.</b> Zostały dwa kliknięcia:<ol class="as-lista"><li>Otwórz folder „${f}” (na Pulpicie), a w nim „${p}”, i <b>kliknij dwukrotnie</b> plik <span class="adr">${EML}</span> — otworzy się poczta z gotową wiadomością i paczką.</li><li>W poczcie kliknij <b>„Wyślij”</b>.</li></ol>${duza}`; };
+  const opisGotowej = () => { const g = magUst.daj(kluczGotowej(), null) || {}; return g.sposob === 'folder' ? tekstFolderu('') : g.sposob === 'plik' ? stanPoEml('') : `Wiadomość z paczką jest przygotowana${g.sposob === 'pulpit' ? ' (plik na pulpicie — kliknij go dwukrotnie)' : ' — sprawdź, czy ma załącznik, i wyślij ją z poczty'}.`; };
+  function poPrzygotowaniu() {
+    if (!autopilot()) { oznaczWyslane(); return; }
+    const p = paczkaInfo || {}, klucz = kluczGotowej(), g = { sposob: p.sposob, liczba: p.liczba, skrot: '' }; magUst.ustaw(klucz, g); k.odswiezHero(); odswiezWidok();
+    if (p.blob) k.skrotPaczki(p.blob).then(skrot => { if (magUst.daj(klucz, null)) magUst.ustaw(klucz, { ...g, skrot }); }).catch(() => { /* skrót policzy się przy potwierdzeniu */ });
+  }
+  function potwierdzWyslanie() { const g = magUst.daj(kluczGotowej(), null); if (!g || wyslane()) return; magUst.ustaw(kluczGotowej(), null); stanWysylki = ''; oznaczWyslane(g); pokazToast('Gotowe — miesiąc zamknięty'); }
   const przewinDoWyslania = () => { const e = $('.krok-k.k5, #asystent', arkTresc); if (e && widok === 'glowny' && e.scrollIntoView) e.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };      // wszystko sprawdzone: „Wyślij” ma być na widoku
   function potwierdz(i) {
     const w = weryfikacje()[i]; if (!w) return;
@@ -699,7 +805,7 @@ export function zainstalujPodpis(k) {
     uzbrojone.delete(i);
     zapiszWeryfikacje(i, Object.assign({}, w, { potwierdzone: true, potwierdzoneMimoOstrzezenia: mimo, kontrole: [...w.kontrole, { id: 'reczne', stan: 'ok', tekst: mimo ? 'Potwierdzone ręcznie przez Ciebie MIMO ostrzeżenia programu' : 'Podpis potwierdzony ręcznie przez Ciebie' }] }));
     k.odswiezPodpisy(); k.odswiezHero(); odswiezWidok();
-    if (wszystkoPodpisane()) { k.kurtyna() && k.kurtyna().swieto(); k.zorza() && k.zorza().flara(1); pokazToast('Wszystko podpisane — możesz wysłać dokumenty'); przewinDoWyslania(); }
+    if (wszystkoPodpisane()) poPodpisaniu('Wszystko podpisane — możesz wysłać dokumenty');
   }
 
   /* ---------------------------------- wgrywanie ---------------------------------- */
@@ -781,7 +887,7 @@ export function zainstalujPodpis(k) {
     if (!tenSam()) return;
     const ok = [...dotkniete].filter(i => M().podpisane[i]).length;
     if (k.zorza() && ok) k.zorza().flara(.22);
-    if (wszystkoPodpisane()) { k.kurtyna() && k.kurtyna().swieto(); k.zorza() && k.zorza().flara(1); pokazToast('Wszystko podpisane i sprawdzone — możesz wysłać dokumenty'); przewinDoWyslania(); }
+    if (wszystkoPodpisane()) poPodpisaniu('Wszystko podpisane i sprawdzone — możesz wysłać dokumenty');
     else if (!dotkniete.size) pokazToast('Żaden plik nie został przyjęty — powody są pod krokami');
     else pokazToast(ok === dotkniete.size ? `Sprawdzono ${ok} ${liczba(ok, 'dokument', 'dokumenty', 'dokumentów')} — podpisy w porządku` : `Sprawdzono ${dotkniete.size}: ${ok} w porządku, ${dotkniete.size - ok} do poprawy — szczegóły w kartach dokumentów`);
   }
@@ -941,13 +1047,13 @@ export function zainstalujPodpis(k) {
       const adres = h.adres;
       stanW('Przygotowuję zahasłowaną paczkę…'); await czekaj(40);      // pozwala narysować komunikat, zanim szyfrowanie zajmie procesor
       const zal = await zalaczniki(); if (!zal.length) { stanW('Nie ma plików do wysłania.', true); return; }
-      paczkaInfo = { liczba: zal.length, blob: null, sposob: metoda === 'plik' && matchMedia('(pointer:coarse)').matches ? 'telefon' : metoda };
+      paczkaInfo = { kl: miesiacKlucz(), liczba: zal.length, blob: null, sposob: metoda === 'plik' && matchMedia('(pointer:coarse)').matches ? 'telefon' : metoda };
       if (metoda === 'poczta') {      // otwieramy pocztę JAK NAJSZYBCIEJ po kliknięciu (przeglądarka pozwala na to tylko tuż po geście użytkownika), zanim szyfrowanie zajmie procesor
         const mailto = mailtoDo(adres, temat(), trescWiad(zal.length, h.format));
         otworzMailto(mailto); stanW('Otwieram pocztę i przygotowuję zahasłowaną paczkę…'); await czekaj(60);
         const blobP = await zrobPaczke(zal.map(z => ({ nazwa: z.nazwa, bajty: z.bajty })), h); paczkaInfo.blob = blobP;
         k.pobierzBlob(blobP, nazwaZip()); await czekaj(450);
-        oznaczWyslane();
+        poPrzygotowaniu();
         ostatniMailto = mailto; stanW(`Otworzyłem pocztę z gotową wiadomością (adresat, temat i treść są już wpisane). Zahasłowana paczka <span class="adr">${esc(nazwaZip())}</span> zapisała się w folderze Pobrane — <span class="adr">dołącz ją do wiadomości</span> (spinacz → ostatnio pobrane albo przeciągnij z paska pobierania) i wyślij. Jeśli poczta się nie otworzyła: <button type="button" class="przycisk maly" id="podp-otworz-poczte" data-akcja="otworz-mailto">Otwórz wiadomość</button>${blobP.size > LIMIT_POCZTY ? `<br><span class="zle">Uwaga: paczka waży ${mb(blobP.size)}, a poczta zwykle przyjmuje do 20–25 MB. Największe są zdjęcia — zrób skany do PDF (mniejsze pliki).</span>` : ''}`);
         pokazToast('Poczta otwarta — dołącz paczkę z folderu Pobrane i wyślij');
         return;
@@ -960,15 +1066,15 @@ export function zainstalujPodpis(k) {
         const eml = zbudujEml({ adres, temat: tem, tresc: tr, zalacznik: { nazwa: nazwaZip(), bajty: new Uint8Array(await blob.arrayBuffer()), typ: 'application/zip' } });
         const folMiesiaca = await podfolder(fol.korzen, nazwaPodfolderu());      // tam, gdzie leżą dokumenty tego miesiąca („delegacje” › „październik 2026”); każdy miesiąc ma własną wiadomość
         await zapiszPlik(folMiesiaca, EML, eml);      // wprost do folderu (File System Access API): bez pobierania, więc bez ostrzeżenia o „niebezpiecznym pliku”
-        oznaczWyslane();
-        stanW(`<b>Wiadomość gotowa w folderze „${esc(fol.korzen.name)}” › „${esc(nazwaPodfolderu())}”.</b> Zostały dwa kliknięcia:<ol class="as-lista"><li>Otwórz folder „${esc(fol.korzen.name)}” (na Pulpicie), a w nim „${esc(nazwaPodfolderu())}”, i <b>kliknij dwukrotnie</b> plik <span class="adr">${EML}</span> — otworzy się poczta z gotową wiadomością i paczką.</li><li>W poczcie kliknij <b>„Wyślij”</b>.</li></ol>${duza}`);
+        poPrzygotowaniu();
+        stanW(tekstFolderu(duza));
         pokazToast('Wiadomość czeka w folderze „' + fol.korzen.name + '” › „' + nazwaPodfolderu() + '” — kliknij ją dwukrotnie');
         return;
       }
       if (metoda === 'pulpit') {
         const eml = zbudujEml({ adres, temat: tem, tresc: tr, zalacznik: { nazwa: nazwaZip(), bajty: new Uint8Array(await blob.arrayBuffer()), typ: 'application/zip' } });
         const wpis = await uchwyt.createWritable(); await wpis.write(new Blob([eml], { type: 'message/rfc822' })); await wpis.close();
-        oznaczWyslane();
+        poPrzygotowaniu();
         stanW(`Zapisałem wiadomość <span class="adr">${esc(uchwyt.name || 'PMT_wiadomosc_do_wyslania.eml')}</span> — ikona jest na pulpicie (albo tam, gdzie ją zapisałeś). <span class="adr">Kliknij ją dwukrotnie</span>: otworzy się poczta z adresatem, tematem, treścią i zahasłowaną paczką; kliknij tam „Wyślij”.${duza}`);
         pokazToast('Ikona wiadomości na pulpicie — kliknij ją dwukrotnie');
         return;
@@ -977,7 +1083,7 @@ export function zainstalujPodpis(k) {
         const mailto = mailtoDo(adres, tem, tr + `\n\n(Dołącz pobrany plik ${nazwaZip()})`);
         k.pobierzBlob(blob, nazwaZip()); await czekaj(450);      // pauza: przejście do poczty tuż po pobraniu potrafi je przerwać
         ostatniMailto = mailto; otworzMailto(mailto);
-        oznaczWyslane(); stanW(`Pobrałem zahasłowaną paczkę <span class="adr">${esc(nazwaZip())}</span> i otworzyłem pocztę z gotową wiadomością (adresat, temat i treść są już wpisane). <span class="adr">Dołącz paczkę</span> jako załącznik (folder Pobrane) i wyślij. Jeśli poczta się nie otworzyła, dotknij: <button type="button" class="przycisk maly" id="podp-otworz-poczte" data-akcja="otworz-mailto">Otwórz wiadomość</button>${duza}`);
+        poPrzygotowaniu(); stanW(`Pobrałem zahasłowaną paczkę <span class="adr">${esc(nazwaZip())}</span> i otworzyłem pocztę z gotową wiadomością (adresat, temat i treść są już wpisane). <span class="adr">Dołącz paczkę</span> jako załącznik (folder Pobrane) i wyślij. Jeśli poczta się nie otworzyła, dotknij: <button type="button" class="przycisk maly" id="podp-otworz-poczte" data-akcja="otworz-mailto">Otwórz wiadomość</button>${duza}`);
         return;
       }
       const eml = zbudujEml({ adres, temat: tem, tresc: tr, zalacznik: { nazwa: nazwaZip(), bajty: new Uint8Array(await blob.arrayBuffer()), typ: 'application/zip' } });
@@ -988,7 +1094,7 @@ export function zainstalujPodpis(k) {
         return;
       }
       k.pobierzBlob(blobEml, EML);
-      oznaczWyslane();
+      poPrzygotowaniu();
       stanW(stanPoEml(duza));
       pokazToast('Wiadomość gotowa — kliknij pobrany plik .eml, żeby ją wysłać');
     } catch (e) {
@@ -1000,14 +1106,14 @@ export function zainstalujPodpis(k) {
     }
     finally {
       wysylanie = false; const uzyte = sprawdzPoWyslaniu; sprawdzPoWyslaniu = null;
-      if (uzyte && wyslane()) hasloDoPaczki().then(o => { daneWysylki = o; daneWysylkiTs = Date.now(); if (o.ok && (o.haslo !== uzyte.haslo || o.adres !== uzyte.adres || o.format !== uzyte.format)) stanW('<span class="zle">Uwaga: administrator zmienił właśnie hasło do paczek (albo ich szyfr) — ta paczka ma poprzednie ustawienia. Kliknij „Cofnij wysłanie” na pulpicie i wyślij jeszcze raz.</span>'); }).catch(() => { /* bez sieci zostają dane z pamięci */ });
+      if (uzyte && (wyslane() || wiadomoscGotowa())) hasloDoPaczki().then(o => { daneWysylki = o; daneWysylkiTs = Date.now(); if (o.ok && (o.haslo !== uzyte.haslo || o.adres !== uzyte.adres || o.format !== uzyte.format)) stanW(`<span class="zle">Uwaga: administrator zmienił właśnie hasło do paczek (albo ich szyfr) — ta paczka ma poprzednie ustawienia. ${wyslane() ? 'Kliknij „Cofnij wysłanie” na pulpicie i wyślij jeszcze raz.' : 'Nie wysyłaj jej — kliknij „Przygotuj wiadomość jeszcze raz”.'}</span>`); }).catch(() => { /* bez sieci zostają dane z pamięci */ });
       if (okno && !oknoZostaje) { try { okno.close(); } catch (e) { /* zamknięte */ } } if (przycisk() && mozeWyslac()) przycisk().disabled = false; }
   }
-  function oznaczWyslane() { dzwiek.efekt('wyslano'); const m = M(); m.wyslane = true; m.wyslaneKiedy = new Date().toISOString(); k.zapiszRekord(); k.odswiezHero(); k.zorza() && k.zorza().flara(.7); odswiezWidok(); zglosWyslanie(); }
+  function oznaczWyslane(g) { dzwiek.efekt('wyslano'); const m = M(); m.wyslane = true; m.wyslaneKiedy = new Date().toISOString(); k.zapiszRekord(); k.odswiezHero(); k.zorza() && k.zorza().flara(.7); odswiezWidok(); zglosWyslanie(g); }
   /** „Kto złożył”: zgłasza administratorowi samo zdarzenie (miesiąc, liczba plików, skrót paczki, sposób) — w tle, bez czekania i bez błędów dla użytkownika. Dokumenty nie opuszczają urządzenia tą drogą. */
-  function zglosWyslanie() {
-    const p = paczkaInfo, { rok, mies } = M(); if (!p || !p.blob || !k.zglosZlozenie) return;
-    k.skrotPaczki(p.blob).then(skrot => k.zglosZlozenie(rok, mies, { liczba: p.liczba, skrot, sposob: p.sposob, podpis: sposobPodpisuTeraz() })).catch(() => { /* zgłoszenie nie może zepsuć wysyłki */ });
+  function zglosWyslanie(g) {      // g: wiadomość przygotowana wcześniej (także przed ponownym uruchomieniem, gdy paczki nie ma już w pamięci)
+    const { rok, mies } = M(), p = paczkaInfo && paczkaInfo.blob && paczkaInfo.kl === miesiacKlucz() ? paczkaInfo : g && g.skrot ? g : null; if (!p || !k.zglosZlozenie) return;
+    (p.blob ? k.skrotPaczki(p.blob) : Promise.resolve(p.skrot)).then(skrot => k.zglosZlozenie(rok, mies, { liczba: p.liczba, skrot, sposob: p.sposob, podpis: sposobPodpisuTeraz() })).catch(() => { /* zgłoszenie nie może zepsuć wysyłki */ });
   }
 
   /* ---------------------------------- zdarzenia ---------------------------------- */
@@ -1021,7 +1127,11 @@ export function zainstalujPodpis(k) {
     else if (a === 'folder-zapisz') zapiszDokumentyWFolderze();
     else if (a === 'folder-wznow') wznowFolder(true);
     else if (a === 'folder-zmien') zmienFolderRoboczy();
-    else if (a === 'sposob') { ustawSposobPodpisu(b.dataset.sposob); odswiezAsystenta(); }
+    else if (a === 'wstecz') wroc();
+    else if (a === 'mam-podpisane') { if (sposobWybrany() === 'reczny') { skany = true; nastepnyEkran(); } else ruszylaTura(); }
+    else if (a === 'bez-folderu') ustawBezFolderu(true);
+    else if (a === 'z-folderem') ustawBezFolderu(false);
+    else if (a === 'sposob') { ustawSposobPodpisu(b.dataset.sposob); poGov = null; skany = null; nastepnyEkran(); if (autopilot() && b.dataset.sposob === 'gov' && !folderMozliwy() && !pobrane().size && !pobieranieTrwa) pobierzOsobno(); }      // AUTOPILOT: wybór gov.pl od razu pobiera dokumenty (to samo kliknięcie — przeglądarka pozwala pobrać)
     else if (a === 'wybierz-pliki') wybierzPliki();
     else if (a === 'wybierz-folder') { const inp = $('#plik-folder', arkTresc); if (inp) inp.click(); }
     else if (a === 'pobierz-do-podpisu') pobierzOsobno();
@@ -1030,9 +1140,10 @@ export function zainstalujPodpis(k) {
     else if (a === 'pobrane-rada-ok') { try { localStorage.setItem('pmt-ui-pobrane-rada', '1'); } catch (e) { /* bez pamięci przeglądarki podpowiedź wróci przy następnym otwarciu */ } const r = $('#kk-pobrane-rada', arkTresc); if (r) r.remove(); }
     else if (a === 'glowny') pokaz('glowny');
     else if (a === 'wyslij') { const m = dostepneMetody().includes(b.dataset.metoda) ? b.dataset.metoda : 'plik'; wyslij(m, m === 'outlook' ? otworzOknoLogowania() : null, m === 'pulpit' ? zapytajOMiejsceZapisu() : null); }      // okno logowania otwieramy tu, w obsłudze kliknięcia (inaczej zablokuje je przeglądarka)
+    else if (a === 'potwierdz-wyslanie') potwierdzWyslanie();
     else if (a === 'wyslij-plik') wyslij('plik', null);
     else if (a === 'ustaw-haslo') k.ustawHaslo(() => { daneWysylki = undefined; wejscia.otworzWyslij(); });      // po ustawieniu (albo „Później”) wracamy do wysyłki; dane do paczki pobierają się od nowa
-    else if (a === 'zapisz-eml') { if (!gotowyEml) return; const g = gotowyEml; gotowyEml = null; k.pobierzBlob(g.blob, EML); oznaczWyslane(); stanW(stanPoEml(g.duza)); pokazToast('Wiadomość zapisana — kliknij pobrany plik .eml, żeby ją wysłać'); }
+    else if (a === 'zapisz-eml') { if (!gotowyEml) return; const g = gotowyEml; gotowyEml = null; k.pobierzBlob(g.blob, EML); poPrzygotowaniu(); stanW(stanPoEml(g.duza)); pokazToast('Wiadomość zapisana — kliknij pobrany plik .eml, żeby ją wysłać'); }
     else if (a === 'otworz-mailto') { if (ostatniMailto) otworzMailto(ostatniMailto); }
     else if (a === 'zmien-poczte') zmienPoczte();
     else if (a === 'eml-rada-ok') { try { localStorage.setItem('pmt-ui-eml-auto', '1'); } catch (e) { /* bez pamięci przeglądarki wskazówka wróci przy następnej wysyłce */ } const r = $('#eml-rada', arkTresc); if (r) r.outerHTML = '<span class="eml-rada-zrobione">Gotowe — przy włączonej opcji wiadomość będzie się od teraz otwierać sama.</span>'; stanWysylki = $('#podp-wyslij-stan', arkTresc)?.innerHTML || stanWysylki; }
@@ -1053,10 +1164,11 @@ export function zainstalujPodpis(k) {
     else if (a === 'anuluj-reczne') { uzbrojone.delete(Number(b.dataset.i)); odswiezWidok(); }
     else if (a === 'szczegoly') { const i = Number(b.dataset.i); if (otwarte.has(i)) otwarte.delete(i); else otwarte.add(i); odswiezWidok(); }
   });
+  arkTresc.addEventListener('click', e => { if (e.target.closest('#asystent a#otworz-gov')) setTimeout(ruszylaTura, 60); });      // po otwarciu gov.pl (nowa karta) karta pokazuje następną rzecz: wczytanie podpisanych plików
   arkTresc.addEventListener('click', e => {
     if (e.target.closest('.dok-k-g') && widok === 'glowny') { const kt = e.target.closest('.dok-k'); const i = Number(kt && kt.dataset.i); if (kt && !kt.classList.contains('st-czeka') && !kt.classList.contains('st-trwa')) { if (otwarte.has(i)) otwarte.delete(i); else otwarte.add(i); odswiezWidok(); } }
   });
-  arkTresc.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('wyniki-det') && !e.target.querySelector('.wynik.zle,.wynik.brak,.wynik small.uwaga')) wynikiOtwarte = e.target.open; }, true);
+  arkTresc.addEventListener('toggle', e => { const c = e.target.classList; if (c && c.contains('as-pomoc')) pomocOtwarta = e.target.open; else if (c && c.contains('asyst-dok') && e.target.open && !kar && podgladI === null) uruchomKaruzele(); if (e.target.classList && e.target.classList.contains('wyniki-det') && !e.target.querySelector('.wynik.zle,.wynik.brak,.wynik small.uwaga')) wynikiOtwarte = e.target.open; }, true);
   arkTresc.addEventListener('change', async e => {
     const inp = e.target.closest('[data-wgraj]');
     if (inp) { const pliki = [...inp.files]; inp.value = ''; await przyjmij(pliki); return; }
@@ -1087,8 +1199,9 @@ export function zainstalujPodpis(k) {
   /* ---------------------------------- wejścia ---------------------------------- */
   const wejscia = {
     /** fokus (opcjonalnie): numer dokumentu, od którego okno ma zacząć — z probówki na pulpicie: karuzela ustawia go z przodu, na liście karta mignie i przewinie się na środek. */
-    otworz(fokus) { wczytajKlientaMs(); const cel = Number.isInteger(fokus) && fokus >= 0 && fokus < k.razemDok() ? fokus : null; widok = 'glowny'; wgrane = []; otwarte = new Set(); stanWysylki = ''; daneWysylki = undefined; gotowyEml = null; widziane = {}; podgladI = null; fokusI = cel; if (cel !== null) { przodI = cel; setTimeout(() => { if (fokusI === cel) fokusI = null; }, 1600); } zapamietajStany(); k.otworzArkusz(widokGlowny(), null, { szeroki: true }); uruchomKaruzele(); inicjujFolder();
+    otworz(fokus) { wczytajKlientaMs(); const cel = Number.isInteger(fokus) && fokus >= 0 && fokus < k.razemDok() ? fokus : null; widok = 'glowny'; wgrane = []; otwarte = new Set(); stanWysylki = ''; daneWysylki = undefined; gotowyEml = null; poGov = null; skany = null; ekranByl = ''; pomocOtwarta = null; uwagaByla = ''; widziane = {}; podgladI = null; fokusI = cel; if (cel !== null) { przodI = cel; setTimeout(() => { if (fokusI === cel) fokusI = null; }, 1600); } zapamietajStany(); k.otworzArkusz(widokGlowny(), null, { szeroki: true, prowadzi: autopilot() && uzywaAsystenta() }); uruchomKaruzele(); inicjujFolder();
       if (cel !== null && widokKart === 'lista') { const c = $(`.dok-k[data-i="${cel}"]`, arkTresc); if (c) c.scrollIntoView({ block: 'center' }); } if (wszystkoPodpisane() && !wyslane()) wczytajDane(); ujednolicStare().then(() => !folderMozliwy() && uzywaAsystenta() ? przyjmijRozliczenie() : null).then(dokonczSprawdzanie).then(odswiezWidok).catch(e => console.error('nazwy plików', e)); },
+    wiadomoscGotowa,
     otworzWyslij() { this.otworz(); },      // „Wyślij” jest krokiem 5 w tym samym oknie co pobieranie, podpis i wgrywanie
   };
   return wejscia;

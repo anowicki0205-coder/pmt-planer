@@ -47,6 +47,17 @@ export const NAZWA_FOLDERU = 'delegacje';
 /** Folder „delegacje”: gdy wskazany folder już tak się nazywa (wielkość liter bez znaczenia), używamy go; inaczej tworzymy „delegacje” w jego środku (albo otwieramy, jeśli już tam jest). */
 export const korzenDelegacji = async uchwyt => String(uchwyt.name || '').toLowerCase() === NAZWA_FOLDERU ? uchwyt : uchwyt.getDirectoryHandle(NAZWA_FOLDERU, { create: true });
 
+/** Sprawdza wskazany albo zapamiętany folder: 'sam' (to jest „delegacje”), 'w-srodku' („delegacje” już w nim leży) albo '' (trzeba utworzyć). Gdy folderu nie ma już na dysku, rzuca NotFoundError. */
+export async function saDelegacje(uchwyt) {
+  for await (const x of uchwyt.keys()) { void x; break; }      // samo zapytanie o zawartość: usunięty folder zgłasza tu błąd
+  if (String(uchwyt.name || '').toLowerCase() === NAZWA_FOLDERU) return 'sam';
+  try { await uchwyt.getDirectoryHandle(NAZWA_FOLDERU); return 'w-srodku'; } catch (e) { if (e && e.name === 'NotFoundError') return ''; throw e; }
+}
+/** Usuwa plik zapisany wcześniej przez aplikację, ale tylko nietknięty (ten sam odcisk) — zmienionego albo podpisanego pliku użytkownika nie rusza. */
+export async function usunNietkniety(folder, nazwa, odc) {
+  try { const p = await (await folder.getFileHandle(nazwa)).getFile(); if (odcisk(p) === odc) await folder.removeEntry(nazwa); } catch (e) { /* pliku nie ma albo jest otwarty w innym programie — zostaje */ }
+}
+
 /** Podfolder (tworzy, jeśli go nie ma) — tu leżą dokumenty jednego miesiąca. */
 export const podfolder = (uchwyt, nazwa) => uchwyt.getDirectoryHandle(nazwa, { create: true });
 

@@ -193,6 +193,34 @@ INSTALACJA NA TELEFONIE (PWA) I iOS / SAFARI
   pobieranie PDF z karty „Pliki”) — to trzeba zobaczyć na prawdziwym urządzeniu. Minimum praktyczne: iOS 16.4+.
 
 DOKUMENTY DO PODPISU: PODPISZ → WGRAJ → SPRAWDZENIE → WYŚLIJ
+  PRZEWODNIK KROK PO KROKU (decyzja właściciela: program prowadzi przez cały proces; sposób podpisu do wyboru przy każdym uruchomieniu):
+    · Jeden pasek w całym procesie: Ustaw → Generuj → Podpisz → Wyślij (ten sam na pulpicie, w kreatorze i w oknie podpisu). Główny przycisk: „Rozlicz krok po kroku”.
+    · Ustaw: 1) kwota (z podanym zakresem), 2) dni wolne w kalendarzu + tryb pracy i silnik. Kreator korzysta z tych samych ustawień co pulpit; kwota wpisana już na pulpicie → od razu dni wolne.
+      Po pierwszym zapisaniu „Moich danych” kreator otwiera się sam.
+    · Podpisz: pytanie „Jak chcesz podpisać dokumenty?” przy KAŻDYM uruchomieniu i w każdym miesiącu (sessionStorage „RRRR-MM:gov”), poprzedni wybór ma znaczek „ostatnio”. Potem karta
+      pokazuje już tylko wybraną drogę (przełącznika nie ma — zmiana przez „Wstecz”).
+      Najpierw FOLDER (Chrome, Edge na komputerze): ekran „Przygotuj folder „delegacje” na pulpicie” z rysunkiem okna wyboru i trzema ponumerowanymi miejscami (Pulpit → Nowy folder → Wybierz folder).
+      Przeglądarka NIE pozwala stronie samej zajrzeć na pulpit ani założyć tam folderu, dlatego użytkownik wskazuje go raz; potem program przy każdym otwarciu okna sam sprawdza, czy folder jest na miejscu
+      i czy leżą w nim dokumenty do podpisu (brakujące zapisuje jeszcze raz; usunięty folder → wyjaśnienie i ten sam ekran; „Pracuj bez folderu” → pliki przez „Pobrane”).
+      Każda droga ma dwa ekrany: „podpisz” (gov.pl albo wydruk) i „wczytaj” (podpisane pliki albo skany).
+      gov.pl: „tura 1 z 2” przy 6+ poleceniach; po „Otwórz gov.pl” karta przechodzi na „Podpisane? Wczytaj pliki tutaj” i czeka, aż wrócą wszystkie pliki z tej tury. Pomoc i podgląd dokumentów zwinięte; dokument z problemem rozwija listę sam.
+    · Wyślij: PRZYGOTOWANA to nie WYSŁANA — miesiąc ma status „wysłane”, a administrator zgłoszenie dopiero po „Wiadomość wysłana” (poza Outlookiem, który wysyła sam). Gotowa wiadomość pamiętana
+      w ustawieniach konta (wiad-RRRR-MM: sposób, liczba plików, skrót paczki); po ponownym uruchomieniu główny przycisk mówi „Dokończ wysyłkę”. Zmiana podpisanego pliku kasuje gotową wiadomość.
+    · Podpisane pliki z innych miesięcy, leżące w folderze głównym „delegacje”, nie podpinają się do nowego miesiąca (podpis.js: zInnegoMiesiaca).
+    · Wygląd: każdy krok ma ten sam szkielet (szerokość okna, pasek z linią postępu, biała karta, na jej dole „Wstecz” po lewej i jeden duży przycisk po prawej).
+    · Po ponownym generowaniu z folderu miesiąca znikają nieaktualne, nietknięte pliki aplikacji (cudzych i podpisanych program nie rusza), a stare podpisane pliki nie wczytują się do nowych dokumentów.
+    · Kod: js/przewodnik.js, js/przewodnik_rysunki.js, js/podpis.js, js/folder.js, js/aplikacja.js (prowadz). Testy: testy/autopilot_app.js, testy/folder_sprawdzanie_app.js.
+  AUTOPILOT (14.12, decyzja właściciela — jak najmniej klikania od generowania do wysyłki):
+    · „Sprawdź, zanim wygeneruję” pokazuje się tylko przy pierwszym generowaniu i gdy coś się zmieniło od ostatniego potwierdzenia (imię i nazwisko, PESEL, adres, tryb pracy, auto)
+      albo kwota różni się o ponad połowę od ostatniej (ochrona przed literówką). Bez zmian: toast „Dane bez zmian od ostatniego razu — generuję …” i generowanie od razu.
+    · po generowaniu okno „Dokumenty do podpisu” otwiera się samo.
+    · bez folderu (Firefox, Safari, telefon): kliknięcie „Elektronicznie — gov.pl” od razu pobiera dokumenty (bez osobnego „Pobierz dokumenty”).
+    · gdy wszystkie podpisy są wczytane i sprawdzone, wiadomość z zahasłowaną paczką przygotowuje się SAMA: w folderze „delegacje” (Chrome, Edge z folderem) albo jako plik .eml
+      na komputerze (Chrome/Edge mogą poprosić o jedno kliknięcie „Zapisz wiadomość”). Outlook, „pulpit”, samo otwarcie poczty i telefon — dalej przycisk „Wyślij”.
+      Raz na miesiąc: po „Cofnij wysłanie” autopilot nie powtarza wysyłki (znacznik auto-wys-RRRR-MM w ustawieniach konta).
+    · gov.pl nadal przyjmuje najwyżej 5 plików naraz — przy 6+ poleceniach podpis idzie w dwóch turach (właściciel: osobne pliki dla księgowości, bez łączenia w jeden PDF).
+    · Kod: js/aplikacja.js (autopilot, odciskPotwierdzenia, koniec generuj), js/podpis.js (poPodpisaniu, autoWyslij, akcja „sposob”). Test: testy/autopilot_app.js.
+      Pozostałe testy mają autopilota wyłączonego (window.__bezAutopilota w testy/wspolne.js; opcja otworz({ autopilot: true }) go włącza).
   AKTUALNIE (11.11): okno to ASYSTENT w KAŻDEJ przeglądarce — jedna rzecz do zrobienia naraz, jeden duży przycisk, pasek postępu. Poniższy opis „czterech kroków” dotyczy widoku klasycznego
   (przełącznik „Pokaż wszystkie kroki naraz” pod „Inne sposoby i szczegóły”). Najwygodniej w Microsoft Edge albo Google Chrome na komputerze: aplikacja sama zapisuje dokumenty w folderze „delegacje” i sama
   wczytuje podpisane pliki. W Firefoksie, Safari i na telefonie: „Pobierz dokumenty” → podpis → przeciągnij podpisane pliki (albo CAŁY folder, np. „Pobrane”) w dowolne miejsce okna albo „Wybierz podpisane pliki” /

@@ -701,3 +701,24 @@ Część backend / silnik / program / CI — zrobiona (każdy pakiet z recenzją
   Panel w ramce na cały ekran (admin.html#w-aplikacji); hasło paczek pobiera aplikacja (haslo_paczki) i podaje ramce przez postMessage (tylko ta sama strona). „Zamknij” chowa ramkę, pliki zostają do odświeżenia.
   Testy: admin_w_aplikacji (9), backend_gs_test (266, Ustawienia mają teraz 6 wierszy).
 
+## 14.12.2026 — autopilot: generowanie → podpis → wysyłka
+- Decyzje właściciela: osobne pliki dla księgowości (bez łączenia w jeden PDF), oba sposoby podpisu, wszystkie trzy automaty.
+- Potwierdzenie danych pomijane, gdy odcisk (osoba, PESEL, adres, tryb, auto) bez zmian i kwota w granicach ±50% ostatniej (magUst 'potw-odcisk').
+- Po generowaniu okno podpisu otwiera się samo; bez folderu wybór „gov.pl” od razu pobiera dokumenty.
+- Po komplecie podpisów: autoWyslij (folder / .eml na komputerze), raz na miesiąc (magUst 'auto-wys-…'), po „Cofnij wysłanie” ręcznie.
+- Testy: autopilot_app (nowy); reszta z wyłączonym autopilotem (window.__bezAutopilota w wspolne.js).
+
+## 28.12.2026 — przewodnik krok po kroku (js/przewodnik.js)
+- Prośba właściciela: program prowadzi przez cały proces, sposób podpisu do wyboru przy każdym uruchomieniu.
+- Jeden pasek Ustaw → Generuj → Podpisz → Wyślij; kreator kwoty i dni wolnych; „Jak chcesz podpisać?” raz na uruchomienie i miesiąc (sessionStorage), poprzedni wybór „ostatnio”.
+- Poprawka autopilota: przygotowana wiadomość NIE oznacza już „wysłane”; status i zgłoszenie do administratora po „Wiadomość wysłana” (magUst 'wiad-RRRR-MM').
+- Poprawka: podpisane pliki z poprzednich miesięcy w folderze głównym „delegacje” podpinały się do nowego miesiąca (zInnegoMiesiaca).
+- Chmurka „Szybka instrukcja” tylko w widoku „wszystkie kroki naraz” (w asystencie karta mówi to samo).
+- Druga runda tego samego dnia (uwagi właściciela: nie widać okna o folderze na pulpicie; po wyborze sposobu podpisu karta pytała o niego drugi raz; dopracować graficznie):
+  • ekran folderu z rysunkiem okna Windows (js/przewodnik_rysunki.js) i sprawdzaniem przy każdym otwarciu (podpis.js: wznowFolder, uzupelnijFolder, folderZniknal; folder.js: saDelegacje, usunNietkniety);
+  • „Pracuj bez folderu” (pmt-ui-bez-folderu) i powrót „Wolę folder”; „Zmień folder” porzuca stare miejsce dopiero po wskazaniu nowego;
+  • przełącznik gov.pl/Odręcznie usunięty, wszędzie „Wstecz” (podpis.js: wroc); podpis odręczny ma dwa ekrany jak gov.pl (druk-RRRR-MM);
+  • tura gov.pl trzyma się swoich plików (poGov = { nr, dok }): pierwszy wczytany plik z pięciu przerzucał kartę na „Otwórz gov.pl” z następną turą;
+  • jeden szkielet okna (.arkusz.prowadzi, podkrok, .as-akcja) także dla kwoty, dni wolnych i sprawdzenia danych;
+  • chmurka „Szybka instrukcja” już nigdy w asystencie (także bez autopilota); usunięty martwy wariant „folderowy”.
+  Testy: folder_sprawdzanie_app (nowy), zaktualizowane folder, folder_reczny, asystent_pobieranie, asystent_telefon, pobrane, chmurka, autopilot.

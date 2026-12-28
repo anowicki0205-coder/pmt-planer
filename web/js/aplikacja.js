@@ -12,6 +12,7 @@ import { zainstalujRadePrzegladarki } from './przegladarka.js';
 import { zainstalujRadeOdswiezenia } from './odswiezanie.js';
 import { obslugiwany as przegladarkaMaFoldery } from './folder.js';
 import { zainstalujPodpis } from './podpis.js';
+import { zainstalujPrzewodnik, pasekKrokow } from './przewodnik.js';
 import { widowisko } from './widowisko.js';
 import { zainstalujHolo } from './holo.js';
 import { dzwiek } from './dzwiek.js';
@@ -930,7 +931,7 @@ function odswiezHero() {
   const k1 = $('#krok1'), mozeUst = gotowe && !M.demo;
   k1.classList.toggle('zmien', mozeUst); $('.k-tyt', k1).innerHTML = mozeUst ? `Ustaw${ik('i-pioro')}` : 'Ustaw';
   if (mozeUst) { k1.setAttribute('role', 'button'); k1.tabIndex = 0; k1.title = 'Zmień tryb pracy lub silnik (usunie wygenerowane dokumenty)'; } else { k1.removeAttribute('role'); k1.removeAttribute('tabindex'); k1.removeAttribute('title'); }
-  const nap = { ustaw: ['Generuj dokumenty', 'i-pioro'], podpisz: [`Podpisz ${razem} ${razem === 1 ? 'dokument' : razem < 5 ? 'dokumenty' : 'dokumentów'}`, 'i-pioro'], wyslij: ['Wyślij dokumenty', 'i-nawi'], wyslane: ['Dokumenty wysłane', 'i-ok'], przyklad: [PROFIL ? 'Wróć do swojego miesiąca' : 'Wpisz swoją kwotę', 'i-pioro'] }[e];
+  const nap = { ustaw: [autopilot() ? 'Rozlicz krok po kroku' : 'Generuj dokumenty', 'i-pioro'], podpisz: [`Podpisz ${razem} ${razem === 1 ? 'dokument' : razem < 5 ? 'dokumenty' : 'dokumentów'}`, 'i-pioro'], wyslij: [podpis.wiadomoscGotowa() ? 'Dokończ wysyłkę' : 'Wyślij dokumenty', 'i-nawi'], wyslane: ['Dokumenty wysłane', 'i-ok'], przyklad: [PROFIL ? 'Wróć do swojego miesiąca' : 'Wpisz swoją kwotę', 'i-pioro'] }[e];
   napis.textContent = nap[0]; $('.kropla-tresc use', btn).setAttribute('href', '#' + nap[1]);
   btn.classList.toggle('wyslij', e === 'wyslij'); btn.classList.toggle('gotowe', e === 'wyslane');
   $('#kA').classList.toggle('po', e === 'wyslane');
@@ -1627,7 +1628,7 @@ const peselPoprawny = p => {
   const mm = +p.slice(2, 4), r = [1900, 2000, 2100, 2200, 1800][Math.floor(mm / 20)] + +p.slice(0, 2), m = mm % 20, d = +p.slice(4, 6), dt = new Date(Date.UTC(r, m - 1, d));      // data urodzenia jak waliduj_pesel w silniku (miesiąc +80/+0/+20/+40/+60)
   return m >= 1 && d >= 1 && dt.getUTCFullYear() === r && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
 };
-function otworzMojeDane(pierwsze) {
+function otworzMojeDane(pierwsze, potem) {      // potem: co otworzyć po zapisaniu (przewodnik krok po kroku), gdy dane były pierwszym krokiem procesu
   const p = PROFIL || { imie: dostep.imieZSerwera(), pesel: '', adres: '', stanowisko: 'merchandiser', silnik_powyzej_900: true, tryb: 'tydzien' };
   /* adres w osobnych polach: z zapisanych części (jak je wpisano) albo, dla profilu sprzed tej zmiany, rozdzielony z jednego napisu (ten sam wzór, co w silniku) */
   const PUSTE = { typ: 'ulica', ulica: '', nr: '', lokal: '', kod: '', miasto: '' };
@@ -1783,6 +1784,7 @@ function otworzMojeDane(pierwsze) {
     zamknijArkusz(); odswiezProfilWNaglowku(); if (M && M.demo) await wyjdzZPrzykladu(true); else await przeladujMiesiac(M.rok, M.mies, true);
     if (planDni) rysujDzis(); else zapewnijPrzykladOkolicy();      // nowy adres = nowy przykład z jego okolicy
     pokazToast(planDni ? `Zapisano Twoje dane. Plan wizyt z programu (${planDni} ${planDni === 1 ? 'dzień' : 'dni'}) jest już w kaflu Dziś.` : sklepyZPliku && sklepyZPliku.length ? `Zapisano Twoje dane. Lista ${sklepyZPliku.length} sklepów z programu jest gotowa — ułóż z niej plan.` : 'Zapisano Twoje dane'); sygnal('profil');
+    if (potem && autopilot() && (planDni || !(sklepyZPliku && sklepyZPliku.length))) setTimeout(() => { if (!arkuszOtwarty && !RUCH.zewn && etapMiesiaca() === 'ustaw') potem(); }, 1200);
     if (!planDni && sklepyZPliku && sklepyZPliku.length) setTimeout(() => { if (!arkuszOtwarty) arkuszPlan(); }, 900);      // lista sklepów z programu: od razu pokazujemy okno „Plan wizyt” z gotową listą (zostaje „Ułóż plan”)
   });
 }
@@ -1853,9 +1855,10 @@ async function odswiezParametry() {
   else if (kw < MIN_KWOTA) blad = `Minimum to ${fmt(MIN_KWOTA, 0)} zł.`;
   else if (kw > w.maks) blad = `Za dużo: dla tylu dni maksimum to ${fmt(w.maks, 0)} zł. Odznacz dni wolne albo zmniejsz kwotę.`;
   if (!PROFIL) blad = 'Najpierw uzupełnij Moje dane.';
+  M.bladParametrow = blad;
   info.innerHTML = blad ? `<span class="zle">${blad}</span>` : '';   // tylko to, co trzeba poprawić — bez podsumowania dni, stawki i maksimum
   btn.classList.toggle('zablok', !!blad);
-  sygnal('parametry');
+  sygnal('parametry'); przewodnik.odswiez();
 }
 
 /* ====================== generowanie: prawdziwy silnik ====================== */
@@ -1881,7 +1884,8 @@ function arkuszPotwierdzenia(pr) {
     let potwierdzono = false;
     const wolne = [...M.wolne].sort((a, b) => a - b);
     const zakres = (() => { const w = []; let i = 0; while (i < wolne.length) { let j = i; while (j + 1 < wolne.length && wolne[j + 1] === wolne[j] + 1) j++; w.push(j - i >= 2 ? `${wolne[i]}–${wolne[j]}` : wolne.slice(i, j + 1).join(', ')); i = j + 1; } return w.join(', '); })();
-    otworzArkusz(`${naglowekArkusza('Sprawdź, zanim wygeneruję')}
+    let wstecz = false;
+    otworzArkusz(`${naglowekArkusza('Sprawdź, zanim wygeneruję')}${autopilot() ? pasekKrokow(2) : ''}
       <p class="ark-opis">Te dane trafią na dokumenty delegacji. Jeśli coś się nie zgadza, wróć i popraw.</p>
       <div class="potw"><p class="potw-kwota num" id="potw-kwota">${fmt(M.kwota)}<small>zł</small></p><p class="potw-pod">kwota do rozliczenia · ${cap(MIES[M.mies - 1])} ${M.rok}</p></div>
       <dl class="potw-lista">
@@ -1892,7 +1896,8 @@ function arkuszPotwierdzenia(pr) {
         <div><dt>Na dokumentach</dt><dd id="potw-osoba">${bezZnacznikow(PROFIL.imie)}</dd></div>
         <div><dt>PESEL</dt><dd id="potw-pesel" class="num">${bezZnacznikow(String(PROFIL.pesel || '').replace(/\s/g, ''))}</dd></div>
       </dl>
-      <div class="ark-dol"><button type="button" class="przycisk" data-zamknij>Popraw</button><button type="button" class="przycisk glowny" id="potwierdz-gen" data-pierwsze>Potwierdzam i generuję</button></div>`, () => res(potwierdzono));
+      <div class="ark-dol">${autopilot() ? `<button type="button" class="przycisk" id="potw-wstecz">${ik('i-lewo')}Wstecz</button>` : '<button type="button" class="przycisk" data-zamknij>Popraw</button>'}<button type="button" class="przycisk glowny" id="potwierdz-gen" data-pierwsze>Potwierdzam i generuję</button></div>`, () => { res(potwierdzono); if (wstecz) przewodnik.otworz('dni'); });
+    if (autopilot()) $('#potw-wstecz', arkTresc).addEventListener('click', () => { wstecz = true; zamknijArkusz(); });
     $('#potwierdz-gen', arkTresc).addEventListener('click', () => { potwierdzono = true; zamknijArkusz(); });
   });
 }
@@ -1919,7 +1924,7 @@ function arkuszBrakuMenedzera(d) {
 async function generuj() {
   if (generowanie) { silnik.przerwij(); wczytajPamiecSilnika(); return; }      // nowy worker zaczyna z pustą pamięcią: współrzędne domu i trasy wracają z zaszyfrowanego magazynu
   if (M && M.demo) { zacznijOdSwoich(); return; }      // dane pokazowe nigdy nie wchodzą w liczenie delegacji
-  if (!PROFIL) { otworzMojeDane(true); return; }
+  if (!PROFIL) { otworzMojeDane(true, prowadz); return; }
   if (!M || M.stan !== 'plan') return;      // wygenerowany miesiąc zmienia się tylko przez „od nowa” (kasuje też podpisane)
   const rok = M.rok, mies = M.mies, kl = magMiesiace.klucz(rok, mies), tenSam = () => M && !M.demo && M.rok === rok && M.mies === mies;      // M może się zmienić w trakcie (strzałki, okno roku, spóźniona odpowiedź silnika): zapis idzie zawsze pod miesiąc, dla którego liczymy
   M.kwota = parsujKwote($('#kwota-in').value);
@@ -2142,6 +2147,12 @@ async function przelaczTryb(tryb) {
   if (PROFIL) { PROFIL.tryb = tryb; PROFIL.tryb_wybrany = true; magProfil.zapisz(PROFIL); }
   zapiszUstMiesiaca(); M.wolne = new Set(); zapiszWolne(); await przeladujMiesiac(M.rok, M.mies, true);
 }
+function ustawSilnik(powyzej) {
+  if (!M || M.stan !== 'plan') return;
+  if (generowanie) { pokazToast('Poczekaj, aż skończę generować dokumenty'); return; }
+  M.silnik = powyzej; if (PROFIL) { PROFIL.silnik_powyzej_900 = M.silnik; magProfil.zapisz(PROFIL); odswiezProfilWNaglowku(); }
+  zapiszUstMiesiaca(); odswiezParametry();
+}
 const zapiszWolne = () => magUst.ustaw('wolne-' + magMiesiace.klucz(M.rok, M.mies), M.wolne.size ? [...M.wolne].sort((a, b) => a - b) : null);
 /** Miesiąc z zapamiętanymi ustawieniami („od nowa”, zmiana trybu po wygenerowaniu) trzyma bieżący wybór — bez wpisu miesiąc idzie za profilem (po udanym generowaniu wpis znika). */
 const zapiszUstMiesiaca = () => { if (!M || M.demo) return; const k = 'ust-' + magMiesiace.klucz(M.rok, M.mies); if (magUst.daj(k, null) || !PROFIL) magUst.ustaw(k, { tryb: M.tryb, silnik: M.silnik }); };      // bez Moich danych wybór nie ma gdzie trwać poza miesiącem
@@ -2234,6 +2245,8 @@ const podpis = zainstalujPodpis({ $, $$, ik, arkTresc, bezZnacznikow, bezOgonkow
   zglosZlozenie: (r, m, o) => dostep.zglosZlozenie(r, m, o), skrotPaczki: b => dostep.skrotPaczki(b),
   M: () => M, PROFIL: () => PROFIL, nazwyDok, klucz, kluczPodp, zapiszRekord, odswiezPodpisy, odswiezHero, ilePodpisanych, razemDok, zorza: () => zorza, kurtyna: () => kurtyna,
   otworzArkusz, zmienArkusz, zamknijArkusz, ustawHaslo: po => arkuszZmianyHasla(true, dostep.telefonDoZmianyHasla(), po) });
+const przewodnik = zainstalujPrzewodnik({ $, ik, arkTresc, fmt, bezZnacznikow, MIES, MIES_D, M: () => M, minKwota: () => MIN_KWOTA, naglowekArkusza, otworzArkusz, zmienArkusz, zamknijArkusz, parsujKwote, ustawKwote, ustawSilnik,
+  przelaczTryb, przelaczWolne, odswiezParametry, generuj });
 const arkuszPodpis = i => M && M.demo ? demoToast() : podpis.otworz(i), arkuszWyslij = () => M && M.demo ? demoToast() : podpis.otworzWyslij();
 /** Pamięć silnika żyje tylko w workerze (jej trwała kopia jest w zaszyfrowanym magazynie konta). Przy zmianie konta czyścimy ją w workerze (najwyżej 4 s — brak silnika nie blokuje startu),
  *  a przed przeładowaniem (wylogowanie, „Usuń dane”) worker i tak ginie: zamykamy go i kasujemy jeszcze dawną, jawną bazę IDBFS wersji sprzed szyfrowania pamięci silnika,
@@ -2314,10 +2327,12 @@ function arkuszUstawienia() {
 /** Klik w dużą kwotę: w przykładzie → własny miesiąc z kursorem w polu kwoty; po wygenerowaniu → zmiana kwoty (z potwierdzeniem, bo kasuje dokumenty). */
 function kliknietoKwote() { if (!M) return; if (M.demo) zacznijOdSwoich(); else if (M.stan === 'gotowe') arkuszOdNowa(true); }
 function cofnijWyslanie() { M.wyslane = false; M.wyslaneKiedy = ''; zapiszRekord(); odswiezHero(); dostep.zglosCofniecie(M.rok, M.mies).catch(() => {}); pokazToast('Przywrócono stan przed wysyłką'); }      // „kto złożył”: administrator widzi cofnięcie
+/** Krok „Ustaw” i dalej: przewodnik pyta po kolei o kwotę i dni wolne, potem generuje i otwiera okno podpisu (js/przewodnik.js). W testach bez autopilota — od razu generowanie, z polami na pulpicie. */
+function prowadz() { if (!autopilot() || !PROFIL || generowanie) return generuj(); if (M && M.stan === 'plan' && !M.demo) przewodnik.otworz(); }
 async function klikGlowny() {
   const e = etapMiesiaca();
   if (e === 'przyklad') return zacznijOdSwoich();
-  if (e === 'ustaw') return generuj();
+  if (e === 'ustaw') return prowadz();
   if (e === 'podpisz') return arkuszPodpis();
   if (e === 'wyslij') return arkuszWyslij();
   pokazToast('Dokumenty są już wysłane');
@@ -2402,7 +2417,7 @@ function zdarzenia() {
   kwotaKlik.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); kliknietoKwote(); } });
   $('#parametry').addEventListener('click', e => {
     const t = e.target.closest('[data-tryb]'); if (t) { przelaczTryb(t.dataset.tryb); return; }
-    const s = e.target.closest('[data-silnik]'); if (s && M.stan === 'plan') { if (generowanie) { pokazToast('Poczekaj, aż skończę generować dokumenty'); return; } M.silnik = s.dataset.silnik === '1'; if (PROFIL) { PROFIL.silnik_powyzej_900 = M.silnik; magProfil.zapisz(PROFIL); odswiezProfilWNaglowku(); } zapiszUstMiesiaca(); odswiezParametry(); }
+    const s = e.target.closest('[data-silnik]'); if (s) ustawSilnik(s.dataset.silnik === '1');
   });
   let tK = 0;
   const wej = $('#kwota-in');
@@ -2752,7 +2767,7 @@ async function start() {
   /* powiadomienie przy uruchomieniu: w przeglądarce bez folderów — „w pełni działa w Edge i Chrome” (js/przegladarka.js) */
   zainstalujRadePrzegladarki({ doc, obslugujeFoldery: przegladarkaMaFoldery, dotyk: () => matchMedia('(pointer:coarse)').matches, arkTlo });
   /* „Szybka instrukcja” w oknie podpisu, przy „Otwórz gov.pl”: podpisz na gov.pl → wróć i wgraj → Wyślij (js/chmurka.js) */
-  const chmurka = zainstalujChmurke({ doc, arkTlo, arkTresc, stan: () => ({ podpisanych: M ? M.podpisane.slice(0, M.polecenia.length).filter(Boolean).length : 0, miesiac: M ? `${M.rok}-${dwa(M.mies)}` : '' }) });
+  const chmurka = zainstalujChmurke({ doc, arkTlo, arkTresc, stan: () => ({ podpisanych: M ? M.podpisane.slice(0, M.polecenia.length).filter(Boolean).length : 0, miesiac: M ? `${M.rok}-${dwa(M.mies)}` : '', wylaczona: autopilot() && !!$('#asystent', arkTresc) }) });      // w asystencie krok po kroku karta sama pokazuje, co dalej; chmurka zostaje w widoku „wszystkie kroki naraz”
   chmurka.odswiez();
   const rozmowa = zainstalujRozmowe({ $, doc, root, otworzArkusz, naglowekArkusza, zamknijArkusz, arkTresc, ik, kontekst: kontekstRozmowy, zamknijDymki, pomoc, lekko: () => grafikaProgramowa().programowa && !window.__deszczPelny,
     arkuszPodpis, arkuszWyslij, otworzMojeDane, arkuszZmianyHasla, ustawZakladke, wybierzDzien, ustawMotyw, motywTeraz, prognoza: punkty => dostep.prognozaPogody(punkty) });
@@ -2784,7 +2799,7 @@ async function start() {
   dodajPodpowiedzi();
   zapewnijPrzykladOkolicy();      // przykład z okolicy domu (kafel Dziś bez planu): liczy się w tle, dopiero gdy wejście na pulpit się uspokoiło
   if (PROFIL && PROFIL.imie) setTimeout(() => pokazToast(`${powitanie()}, ${PROFIL.imie.split(' ')[0]}`), 1800);
-  const potem = () => { if (!PROFIL && !(M && M.demo)) otworzMojeDane(true); };
+  const potem = () => { if (!PROFIL && !(M && M.demo)) otworzMojeDane(true, prowadz); };
   if (sesja && sesja.telefon) arkuszZmianyHasla(true, sesja.haslo, potem); else potem();
   sprawdzDostep(); setInterval(sprawdzDostep, dostep.PULS_CO_MIN * 60000); setInterval(nowyDzien, 60000); addEventListener('focus', nowyDzien);
   doc.addEventListener('visibilitychange', () => { if (doc.hidden) return; nowyDzien(); if (Date.now() - ostatniPuls > 5 * 60000) sprawdzDostep(); });

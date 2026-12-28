@@ -77,9 +77,9 @@ const path = require('path'), fs = require('fs'), { pathToFileURL } = require('u
     return /Następny krok: podpisanie/.test(a) && /wygenerowanie/.test(b2) && /przykładowy miesiąc/.test(c2); })());
 
   /* =============== poradniki i zgłoszenia =============== */
-  ok('poradnik: jak wygenerować (3 kroki), jak podpisać (4 kroki z przyciskiem), jak wysłać', (() => {
+  ok('poradnik: jak wygenerować (3 kroki), jak podpisać (5 kroków — najpierw wybór sposobu — z przyciskiem), jak wysłać', (() => {
     const g = o('jak wygenerować dokumenty?'), p = o('jak podpisać dokumenty?'), w = o('jak wysłać dokumenty?');
-    return g.id === 'jak-generowanie' && (g.html.match(/<li>/g) || []).length === 3 && p.id === 'jak-podpis' && (p.html.match(/<li>/g) || []).length === 4 && p.akcje.some(a => a.id === 'podpis') && w.id === 'jak-wysylka'; })());
+    return g.id === 'jak-generowanie' && (g.html.match(/<li>/g) || []).length === 3 && p.id === 'jak-podpis' && (p.html.match(/<li>/g) || []).length === 5 && /Wybierz sposób/.test(p.html) && p.akcje.some(a => a.id === 'podpis') && w.id === 'jak-wysylka'; })());
   ok('poradnik: urlop, kwota, pliki, instalacja, uwaga, trasy, tryb', ['jak zaznaczyć urlop?', 'jak zmienić kwotę?', 'gdzie są moje pliki?', 'jak zainstalować aplikację na telefonie?', 'coś nie działa', 'dlaczego te miejscowości?', 'czym jest tryb wieczory?']
     .map(q => id(q)).join(',') === 'jak-wolne,jak-kwota,gdzie-pliki,instalacja,uwaga,trasy,tryb', ['jak zaznaczyć urlop?', 'jak zmienić kwotę?', 'gdzie są moje pliki?', 'jak zainstalować aplikację na telefonie?', 'coś nie działa', 'dlaczego te miejscowości?', 'czym jest tryb wieczory?'].map(q => id(q)).join(','));
   ok('akcje poradników: instalacja → „instalacja”, uwaga → „uwaga”, dane → „dane”', o('jak zainstalować na telefonie').akcje[0].id === 'instalacja' && o('zgłoś błąd').akcje[0].id === 'uwaga' && o('jak wygenerować dokumenty?').akcje.some(a => a.id === 'dane'));

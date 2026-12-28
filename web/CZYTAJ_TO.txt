@@ -193,6 +193,16 @@ INSTALACJA NA TELEFONIE (PWA) I iOS / SAFARI
   pobieranie PDF z karty „Pliki”) — to trzeba zobaczyć na prawdziwym urządzeniu. Minimum praktyczne: iOS 16.4+.
 
 DOKUMENTY DO PODPISU: PODPISZ → WGRAJ → SPRAWDZENIE → WYŚLIJ
+  PRZEWODNIK KROK PO KROKU (decyzja właściciela: program prowadzi przez cały proces; sposób podpisu do wyboru przy każdym uruchomieniu):
+    · Jeden pasek w całym procesie: Ustaw → Generuj → Podpisz → Wyślij (ten sam na pulpicie, w kreatorze i w oknie podpisu). Główny przycisk: „Rozlicz krok po kroku”.
+    · Ustaw: 1) kwota (z podanym zakresem), 2) dni wolne w kalendarzu + tryb pracy i silnik. Kreator korzysta z tych samych ustawień co pulpit; kwota wpisana już na pulpicie → od razu dni wolne.
+      Po pierwszym zapisaniu „Moich danych” kreator otwiera się sam.
+    · Podpisz: pytanie „Jak chcesz podpisać dokumenty?” przy KAŻDYM uruchomieniu i w każdym miesiącu (sessionStorage „RRRR-MM:gov”), poprzedni wybór ma znaczek „ostatnio”; przełącznik zostaje na karcie.
+      gov.pl: „tura 1 z 2” przy 6+ poleceniach; po „Otwórz gov.pl” karta przechodzi na „Podpisane? Wczytaj pliki tutaj”. Pomoc i podgląd dokumentów zwinięte; dokument z problemem rozwija listę sam.
+    · Wyślij: PRZYGOTOWANA to nie WYSŁANA — miesiąc ma status „wysłane”, a administrator zgłoszenie dopiero po „Wiadomość wysłana” (poza Outlookiem, który wysyła sam). Gotowa wiadomość pamiętana
+      w ustawieniach konta (wiad-RRRR-MM: sposób, liczba plików, skrót paczki); po ponownym uruchomieniu główny przycisk mówi „Dokończ wysyłkę”. Zmiana podpisanego pliku kasuje gotową wiadomość.
+    · Podpisane pliki z innych miesięcy, leżące w folderze głównym „delegacje”, nie podpinają się do nowego miesiąca (podpis.js: zInnegoMiesiaca).
+    · Kod: js/przewodnik.js, js/podpis.js, js/aplikacja.js (prowadz). Test: testy/autopilot_app.js.
   AUTOPILOT (14.12, decyzja właściciela — jak najmniej klikania od generowania do wysyłki):
     · „Sprawdź, zanim wygeneruję” pokazuje się tylko przy pierwszym generowaniu i gdy coś się zmieniło od ostatniego potwierdzenia (imię i nazwisko, PESEL, adres, tryb pracy, auto)
       albo kwota różni się o ponad połowę od ostatniej (ochrona przed literówką). Bez zmian: toast „Dane bez zmian od ostatniego razu — generuję …” i generowanie od razu.

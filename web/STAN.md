@@ -707,3 +707,10 @@ Część backend / silnik / program / CI — zrobiona (każdy pakiet z recenzją
 - Po generowaniu okno podpisu otwiera się samo; bez folderu wybór „gov.pl” od razu pobiera dokumenty.
 - Po komplecie podpisów: autoWyslij (folder / .eml na komputerze), raz na miesiąc (magUst 'auto-wys-…'), po „Cofnij wysłanie” ręcznie.
 - Testy: autopilot_app (nowy); reszta z wyłączonym autopilotem (window.__bezAutopilota w wspolne.js).
+
+## 28.12.2026 — przewodnik krok po kroku (js/przewodnik.js)
+- Prośba właściciela: program prowadzi przez cały proces, sposób podpisu do wyboru przy każdym uruchomieniu.
+- Jeden pasek Ustaw → Generuj → Podpisz → Wyślij; kreator kwoty i dni wolnych; „Jak chcesz podpisać?” raz na uruchomienie i miesiąc (sessionStorage), poprzedni wybór „ostatnio”.
+- Poprawka autopilota: przygotowana wiadomość NIE oznacza już „wysłane”; status i zgłoszenie do administratora po „Wiadomość wysłana” (magUst 'wiad-RRRR-MM').
+- Poprawka: podpisane pliki z poprzednich miesięcy w folderze głównym „delegacje” podpinały się do nowego miesiąca (zInnegoMiesiaca).
+- Chmurka „Szybka instrukcja” tylko w widoku „wszystkie kroki naraz” (w asystencie karta mówi to samo).

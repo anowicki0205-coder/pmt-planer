@@ -2051,8 +2051,8 @@ html:not(.szklo-blur) .kafel.szklo.k-qr>.pod{opacity:0}
 .as-karta .as-strefa:hover,.as-karta .as-strefa.nad{background:#E9E6FF;border-color:#7A3FE0;color:#2A1180}
 .as-przelacz{justify-self:start;margin-top:.1rem}
 .as-akcja{display:flex;align-items:center;gap:.9rem;flex-wrap:wrap}
-.asyst-inne{margin:.15rem 0 .2rem;color:#fff}
-.asyst-inne>summary{cursor:pointer;font-size:.88rem;font-weight:650;padding:.3rem .2rem;list-style:revert;opacity:.92}
+.asyst-inne,.asyst-dok{margin:.15rem 0 .2rem;color:#fff}
+.asyst-inne>summary,.asyst-dok>summary{cursor:pointer;font-size:.88rem;font-weight:650;padding:.3rem .2rem;list-style:revert;opacity:.92}
 .asyst-inne-tresc{display:grid;gap:.5rem;margin-top:.35rem}
 .asyst-inne-tresc>section{display:grid;gap:.35rem;justify-items:start;padding:.7rem .85rem;border-radius:16px;background:#fff;color:#1B1840;box-shadow:inset 0 0 0 1px rgb(90 60 220/.12)}
 .asyst-inne-tresc>section>b{display:flex;align-items:center;gap:.45rem;font-size:.95rem}
@@ -2514,3 +2514,31 @@ html.zyje .horyzont .pl2{translate:calc(var(--px)*-38px) calc(var(--py)*-9px);tr
 .panel-admina iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#050A14}
 .panel-admina-zamknij{position:absolute;top:max(.8rem,env(safe-area-inset-top));right:max(.8rem,env(safe-area-inset-right));z-index:1;height:2.4rem;padding:0 1rem}
 html.bez-przewijania,html.bez-przewijania body{overflow:hidden}
+
+/* ====================== przewodnik krok po kroku (js/przewodnik.js) ====================== */
+#przewodnik{gap:.9rem}
+.as-podkrok{font-size:.8rem!important;font-weight:650;letter-spacing:.02em;color:#6A4BD0}
+.prz-kwota{display:flex;align-items:baseline;gap:.5rem;width:100%;padding:.5rem 1.1rem;border-radius:18px;background:#F6F4FF;box-shadow:inset 0 0 0 1.6px #C9C1F5;color:#2A1180}
+.prz-kwota:focus-within{box-shadow:inset 0 0 0 2.4px #7A3FE0}
+.prz-kwota input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:clamp(2rem,8vw,2.8rem);font-weight:640;letter-spacing:-.03em;color:inherit;padding:.15rem 0}
+.prz-kwota input::placeholder{color:#B9B0E6}
+.prz-kwota span{font-size:1.4rem;color:#4A4670}
+.prz-blad{color:#B3203F;font-weight:640}
+.prz-kal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.3rem;width:100%}
+.prz-dn{text-align:center;font-size:.74rem;font-weight:650;color:#6B668F}
+.prz-d{display:grid;place-items:center;min-height:44px;border:0;border-radius:12px;font:inherit;font-weight:620;color:#2A1180;background:#EEF0FF;box-shadow:inset 0 0 0 1px rgb(90 60 220/.18)}
+button.prz-d{cursor:pointer}
+button.prz-d:hover{background:#E0DBFF}
+button.prz-d[aria-pressed="true"]{background:#7A3FE0;color:#fff;box-shadow:none;text-decoration:line-through}
+.prz-d.nie{background:transparent;box-shadow:none;color:#A39FBE;font-weight:500}
+.prz-opcja{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem .8rem}
+.prz-opcja>span{min-width:6.2rem;font-size:.9rem;font-weight:640;color:#4A4670}
+#prz-dol{align-items:center}
+#prz-dol .as-duzy{min-height:50px}
+/* okno podpisu: mniej rzeczy naraz — pomoc i dokumenty zwinięte, „ostatnio” przy poprzednim sposobie podpisu */
+.as-pomoc{width:100%;border-top:1px solid rgb(90 60 220/.14);padding-top:.5rem}
+.as-pomoc>summary{cursor:pointer;list-style:revert;font-size:.9rem;font-weight:640;color:#4A3DB0;min-height:1.8rem}
+.as-pomoc>div{display:grid;gap:.6rem;justify-items:start;padding-top:.45rem}
+.as-ostatnio{font-style:normal;font-size:.72rem;font-weight:650;padding:.12rem .55rem;border-radius:999px;background:#E3DBFF;color:#4A1FB8}
+.asyst-dok>#dok-obszar{margin-top:.5rem}
+@media (max-width:560px){.as-kroki{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.3rem}.as-kroki li{flex-direction:column;gap:.15rem;padding:.35rem .1rem;border-radius:16px;font-size:.74rem}#prz-dol{flex-wrap:nowrap}#prz-dol .as-duzy{flex:1;padding:.6rem .8rem;font-size:1.02rem;white-space:nowrap}.prz-opcja .as-sposoby{width:100%}.prz-opcja .as-sposoby button{flex:1;justify-content:center;padding:.5rem .4rem;min-height:44px}}

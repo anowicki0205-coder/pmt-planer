@@ -64,9 +64,9 @@ export function zainstalujChmurke({ doc = document, arkTlo, arkTresc, stan }) {
 
   /** Pokazuje, chowa albo przestawia chmurkę — wołane po każdej zmianie zawartości okna, przewinięciu i zmianie rozmiaru. */
   function odswiez() {
-    const s = stan();      // { podpisanych, miesiac: 'RRRR-MM' }
+    const s = stan();      // { podpisanych, miesiac: 'RRRR-MM', wylaczona: przewodnik krok po kroku mówi to samo na karcie }
     miesiac = s.miesiac || '';
-    const a = arkTlo.classList.contains('otwarty') ? gov() : null;
+    const a = arkTlo.classList.contains('otwarty') && !s.wylaczona ? gov() : null;
     if (!a) poKliknieciu = false;
     const krok = biezacyKrok({ gdzieGov: !!a, podpisanych: s.podpisanych, poKliknieciu });
     const ukryta = czytaj(), widac = !!krok && ukryta !== 'nigdy' && ukryta !== miesiac && innerWidth >= 700;      // na wąskim ekranie (telefon) karta pod spodem i tak pokazuje te same kroki, a chmurka zasłaniałaby przycisk i pole wgrywania
